@@ -29,9 +29,11 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"     # HTTP/3
     environment:
       # blank/unset DOMAIN -> ":80" (plain HTTP on the IP); a set DOMAIN gets automatic HTTPS
       DOMAIN: ${DOMAIN:-:80}
+      REDIRECT_FROM: ${REDIRECT_FROM:-http://redirect.invalid}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

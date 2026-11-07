@@ -26,6 +26,9 @@ Every push to `main` then runs the checks, copies the code to the VPS and runs
 Manual deploy instead: copy the folder to the VPS and run `docker compose up -d --build` there.
 
 ## 3. Domain + HTTPS
+Until your own domain is ready, the Hostinger name of the VPS works too (e.g. `DOMAIN=srv2137805.hstgr.cloud`),
+and `REDIRECT_FROM=http://<VPS IP>` sends the bare IP there. HTTPS also turns on HTTP/2 and HTTP/3 (UDP 443).
+
 1. Point the domain's **A record** at the VPS IP (Hostinger DNS or wherever the domain lives).
 2. In `/opt/auto-insurance/.env` set `DOMAIN=yourdomain.com` and `APP_URL=https://yourdomain.com`.
 3. `docker compose up -d` — Caddy fetches the certificate on its own.

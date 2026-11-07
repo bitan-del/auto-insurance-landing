@@ -1,6 +1,13 @@
 # DOMAIN comes from .env (e.g. DOMAIN=quotes.example.com). Unset = plain HTTP on :80 by IP,
-# set = automatic HTTPS for that domain (its DNS A record must point at the VPS first).
+# set = automatic HTTPS for that domain (its DNS A record must point at the VPS first), served over
+# HTTP/2 and HTTP/3 (QUIC, UDP 443), which cut the round trips on a long-distance connection.
 {$DOMAIN::80} {
 	encode zstd gzip
 	reverse_proxy app:8080
+}
+
+# Old addresses (e.g. REDIRECT_FROM=http://2.24.86.207, the bare IP) send visitors to the main address.
+# Unset, this answers only for a name that never resolves, so it does nothing.
+{$REDIRECT_FROM:http://redirect.invalid} {
+	redir https://{$DOMAIN}{uri} 308
 }

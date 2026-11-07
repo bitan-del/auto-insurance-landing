@@ -7847,7 +7847,9 @@ function serveStatic(req, res, urlPath) {
     // (bump the ?v= query in markup when a media file is replaced).
     const mediaExts = [".png", ".jpg", ".jpeg", ".webp", ".svg", ".ico", ".mp4", ".pdf", ".woff", ".woff2", ".ttf"];
     const isMedia = mediaExts.includes(ext);
-    const cache = isMedia ? "public, max-age=86400" : "no-cache";
+    // a ?v=<content hash> URL names one exact version of the file, so the browser can keep it for a year
+    const versioned = /[?&]v=[A-Za-z0-9_-]{6,}/.test(String(req.url || "")) && (ext === ".js" || ext === ".css");
+    const cache = versioned ? "public, max-age=31536000, immutable" : isMedia ? "public, max-age=86400" : "no-cache";
     const headers = { "Content-Type": MIME[ext] || "application/octet-stream", "Cache-Control": cache };
     /* HEAT MAP PREVIEW. The admin draws the real page under its taps by loading it in an iframe
        with ?nh_heatmap=1 — and a real page load is a VISIT: our tracker would count it, the Meta
@@ -20393,8 +20395,13 @@ const handleRequest = async (req, res) => {
   // ----- ADMIN: dashboard page -----
   if (method === "GET" && (url === "/admin" || url === "/admin/")) {
     if (!requireAuthPage(req, res)) return;
-    // never cache the dashboard shell, so deploys show up without a hard refresh
-    return sendCompressed(req, res, 200, { "Content-Type": "text/html", "Cache-Control": "no-store, no-cache, must-revalidate" }, ADMIN_HTML);
+    /* The shell is ~1 MB (~340 KB compressed) and was re-downloaded on every visit; from India to the US
+       server that alone was 2-4 s. It is fixed per deploy, so it is revalidated instead: the browser keeps it
+       and asks each time (no-cache), an unchanged build answers 304 with no body, and a deploy changes the
+       ETag (ADMIN_BUILD hashes the source), so new code still shows up without a hard refresh. */
+    const tag = '"admin-' + ADMIN_BUILD + '"';
+    if (String(req.headers["if-none-match"] || "") === tag) { res.writeHead(304, { ETag: tag, "Cache-Control": "private, no-cache" }); return res.end(); }
+    return sendCompressed(req, res, 200, { "Content-Type": "text/html", "Cache-Control": "private, no-cache", ETag: tag }, ADMIN_HTML);
   }
 
   // ----- ADMIN: GrapesJS visual landing-page builder (admin-authed; ?slug= to edit) -----
@@ -28191,7 +28198,17 @@ function clearDateRange(){
   if(f) f.value=""; if(t) t.value="";
   DATA_ETAG=""; load();
 }
+/* One load at a time. At start-up (and when a 15s tick lands mid-load) a second call used to fire the same
+   requests again in parallel, before the first had an ETag to send, so everything downloaded twice. A call
+   made while one is running now runs once after it, so a date-range change is still picked up. */
+var LOAD_BUSY = false, LOAD_AGAIN = false;
 async function load(){
+  if (LOAD_BUSY) { LOAD_AGAIN = true; return; }
+  LOAD_BUSY = true;
+  try { await loadOnce(); }
+  finally { LOAD_BUSY = false; if (LOAD_AGAIN) { LOAD_AGAIN = false; load(); } }
+}
+async function loadOnce(){
   let r;
   /* This runs every 15s for as long as the dashboard is open, and the payload is ~2.3 MB
      of lead rows. Sending If-None-Match means an unchanged poll comes back as a bodyless
@@ -40458,7 +40475,7 @@ document.addEventListener("visibilitychange",function(){
   loadAnalytics();
 });
 </script>
-<script src="/js/jev-compare.js" defer></script>
+<script src="/js/jev-compare.js?v=__JVC_VER__" defer></script>
 </body></html>`;
 
 /* Build fingerprint of the dashboard shell. The page polls data every 15s but its own JS
@@ -40517,4 +40534,5 @@ setInterval(() => { try { flowsOnAbandoned(); } catch (e) { console.error("[flow
 })();
 
 const ADMIN_BUILD = crypto.createHash("sha1").update(ADMIN_HTML_SRC).digest("hex").slice(0, 12);
-const ADMIN_HTML = ADMIN_HTML_SRC.split("__NH_BUILD__").join(ADMIN_BUILD);
+const JVC_VER = (() => { try { return crypto.createHash("md5").update(fs.readFileSync(path.join(ROOT, "js", "jev-compare.js"))).digest("hex").slice(0, 10); } catch { return "0"; } })();
+const ADMIN_HTML = ADMIN_HTML_SRC.split("__NH_BUILD__").join(ADMIN_BUILD).split("__JVC_VER__").join(JVC_VER);
