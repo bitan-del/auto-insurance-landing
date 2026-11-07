@@ -70,10 +70,36 @@ Open http://localhost:4000 and http://localhost:4000/admin (user `admin`, passwo
   secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (`VPS_PATH` optional). Skips the deploy until set.
 - Server settings live in `/opt/auto-insurance/.env` on the VPS (template: `.env.example`).
 
+## LIVE (2026-11-07)
+- **Server:** Hostinger VPS **srv2137805** (`2.24.86.207`, new Hostinger account, Ubuntu 22.04.5,
+  2 CPU / 7.8 GiB / 95 GB). Docker 29.9 + compose plugin from Docker's apt repo, enabled on boot.
+  NOT srv1607524 (`187.127.155.30`) — that is an older, unrelated server of the owner's; never deploy there.
+- **URL:** http://2.24.86.207 (plain HTTP until a domain is set). Admin: http://2.24.86.207/admin.
+- **On the server:** `/opt/auto-insurance` (code from `git archive HEAD`, deployed commit c7a7d56) +
+  `/opt/auto-insurance/.env` (mode 600). DB on the `auto-insurance_data` volume.
+- **Admin password:** only in the server `.env` and its copy `~/Desktop/auto insurance/.env.vps`
+  (gitignored). The local test password in `.env` does NOT work on the server.
+- **SSH:** key `~/.ssh/auto_insurance_vps` on the owner's Mac (comment `auto-insurance-deploy`),
+  installed in the VPS root `authorized_keys`.
+- **Verified from outside:** `/` + landing pages 200; `/admin` → 302 login; wrong and local-test
+  passwords 401, server password 200; data API 401 without cookie. No Nutriherbs/VedRoots pixel and no
+  Wigzo key in any page. App ~67 MB RAM idle, 0 errors in app/Caddy logs. Real reboot: both containers
+  came back on their own (`restart: unless-stopped`, docker enabled).
+- **Manual deploy** (until GitHub auto-deploy is wired):
+  `git archive HEAD | ssh -i ~/.ssh/auto_insurance_vps root@2.24.86.207 'tar -x -C /opt/auto-insurance'`
+  then `ssh … 'cd /opt/auto-insurance && docker compose up -d --build'`.
+- Still Nutriherbs **content**: the pages are the shilajit pages, so their text keeps Nutriherbs'
+  WhatsApp number (wa.me/918588088955), nutriherbs.in mentions and one og:image URL on
+  first.try.nutriherbs.in. Goes away when the car-insurance page replaces them.
+- Pre-existing (also in the Nutriherbs original, same line): boot warns `[admin] 1 escape(s) inside
+  ADMIN_HTML_SRC will be eaten` — `\D` in a template literal at ~line 29607 becomes `D`.
+
 ## Open / next
-- [ ] Owner buys the VPS; then add SSH key, create `.env` (new ADMIN_PASS, APP_URL), first deploy.
-- [ ] Owner sends the domain → A record to the VPS, `DOMAIN` + `APP_URL` in `.env`.
-- [ ] GitHub: no remote yet — create a private repo (owner's call) and add the VPS secrets.
+- [x] VPS bought (srv2137805) and the copy deployed — see LIVE.
+- [ ] Owner sends the domain → A record to `2.24.86.207`, then `DOMAIN` + `APP_URL=https://…` in
+      the server `.env` (and `.env.vps`), `docker compose up -d` → Caddy gets HTTPS.
+- [ ] GitHub repo exists (bitan-del/auto-insurance-landing, private). Auto-deploy needs repo secrets
+      `VPS_HOST=2.24.86.207`, `VPS_USER=root`, `VPS_SSH_KEY` (owner's OK first — it uploads a server key).
 - [ ] Fine-tune: car-insurance landing page as `/`; click-out to the owner's main affiliate link with
       click tracking (+ subid passthrough); Meta event on click-out (this copy's pixel + CAPI);
       block Rohit's states — Tier 1 AK CA ND NV SD WY (never), Tier 2 FL GA and Tier 3 AL HI RI
