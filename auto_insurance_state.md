@@ -134,6 +134,30 @@ Open http://localhost:4000 and http://localhost:4000/admin (user `admin`, passwo
   2 / Tier 3, KPIs (today / 7 / 30 days), by state, by ad (utm_source / campaign / content), latest 100.
 - **Test:** `tools/clickout-fixture.mjs` (also in the deploy workflow).
 
+## Jev compare — which creative / which video sells more (2026-11-07, later)
+- Admin → Insights → Analytics → **Ads & creatives** → "Jev · which creative will work better?". Owner chose
+  Ferum AI and "sale = an order placed".
+- **Jev 1.14 reads the pictures itself** (docs.typesafe.ai/images, changelog 14 Oct 2026): images go in the
+  request's `assets` map (base64 JPEG/PNG, 280–1568 px a side, request ≤ 32 MiB) with header
+  `TypeSafe-Danger-Zone-Images: true`; TypeSafe calls it "Dreamer-ready", not production-ready (said in the panel).
+  **No native video**: TypeSafe's advice is ordered frames with times, which is what we send.
+- **Browser** (`src/js/jev-compare.js`, loaded by the admin page, owns `#jevBody`): images → JPEG ≤ 1024 px
+  (small ones scaled up to 280); videos → ~6 frames (0.3 s, 1.5 s, 3 s, ½, ¾, end) ≤ 768 px via `<video>`+canvas
+  (WebM with unknown length is probed first). No server image library needed.
+- **Server** (`src/server/jev-compare.js`, wired after clickouts): one System One request per comparison —
+  `best` Choice over the creatives (calibrated chance each is best), `worth_<k>` Noul (test budget?), and 0–4
+  Score per creative on atomic dimensions (images: scroll-stop, clarity, trust, fit; videos: 3-second hook,
+  clarity, trust, call to action) combined with fixed weights in code. `max_tokens_exceeded` → retry with
+  `TypeSafe-Danger-Zone-Long-Context: true`, then (videos) 5 and 3 frames. Runs + small thumbnails stored
+  (`jev_compare_runs`, `jev_images`). Context (product, audience, market notes from the ad research) is
+  remembered in `jev_compare_context`; notes can be switched off per run.
+- Key: existing write-only `jev_api_key` (`apikey_…`), pasted in the panel. `JEV_ENDPOINT` env overrides the
+  URL (tests). The old single-ad forecast (buyer grade / ROAS / RTO, built on Nutriherbs' India COD data) is
+  still in `server.js` but no longer drawn (`jevMaybeLoad` / `jevRender` hand over to `window.jvcMount`).
+- **Test:** `tools/jev-compare-fixture.mjs` — a stand-in System One that enforces the documented request rules
+  (header, every asset referenced, base64 JPEG/PNG, 5-level scores) and forces the long-context retry.
+  Browser-checked with real MP4s (6 frames each) and PNGs. **Not yet run against the real Jev** (no key here).
+
 ## Open / next
 - [x] VPS bought (srv2137805) and the copy deployed — see LIVE.
 - [ ] Owner sends the domain → A record to `2.24.86.207`, then `DOMAIN` + `APP_URL=https://…` in
@@ -144,6 +168,9 @@ Open http://localhost:4000 and http://localhost:4000/admin (user `admin`, passwo
 - [ ] Owner pastes the affiliate link in Admin → Click-outs (until then /go shows a holding page).
 - [ ] Owner sets this site's Meta pixel + CAPI token (`META_PIXEL_ID`, `META_CAPI_TOKEN` in the server `.env`).
 - [ ] Add the business name + contact email to `src/privacy.html` before ads run.
+- [ ] Owner pastes the TypeSafe (Jev) key in the Jev panel, then a first real comparison to confirm Jev 1.14's
+      answers (only a stand-in has been called so far).
+- [ ] Later: link each compared creative to its Meta ad and score Jev's pick against real orders.
 - [ ] Remove or hide Nutriherbs-only features in the panel (COD, Shiprocket, Razorpay, WhatsApp
       recovery, voice calls, CRM/courier) once the click-out funnel works.
 

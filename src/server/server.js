@@ -40,6 +40,7 @@ import { dakiyaCfg, sendAdminText, campaignOverview, campaignDetail, campaignAna
 import { createPages, isValidSlug } from "./pages.js";
 import { trackerScript } from "./tracker.js";
 import { createClickouts } from "./clickout.js";
+import { createJevCompare } from "./jev-compare.js";
 import { sourceOf, metaPlatform } from "./attribution.js";
 import { attributionRollupRepair, ATTRIBUTION_VERSION } from "./attribution-rollup.js";
 
@@ -10271,6 +10272,8 @@ let _adPaperForceAt = 0;
 
 // Auto-insurance click-out funnel: ZIP check, /go redirect to the affiliate offer, /admin/clicks.
 const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, isAuthed, send, sendCompressed, readBody });
+// Jev compare: which creative / which video will sell more, Jev 1.14 reading the pictures itself (see jev-compare.js).
+const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 
 const handleRequest = async (req, res) => {
   const { method } = req;
@@ -10279,6 +10282,7 @@ const handleRequest = async (req, res) => {
   diagRequest(req, res, url);            // slow-request timing; see the DIAG block above
 
   if (await clickouts.handle(req, res, method, url, ip)) return;
+  if (await jevCompare.handle(req, res, method, url)) return;
 
 
 
@@ -27852,7 +27856,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
         <div class="apanel"><h3>Packs &amp; payment</h3><div id="amisc"></div></div>
       </section>
       <section class="aset" data-aset="ads">
-        <div class="apanel" id="jevPanel"><h3>Jev · will this ad work? <span class="muted">check an ad before you run it: who will buy, ROAS, delivered and returned</span></h3><div id="jevBody"></div></div>
+        <div class="apanel" id="jevPanel"><h3>Jev · which creative will work better? <span class="muted">compare ad images, or videos, before you spend: Jev looks at the pictures and frames itself</span></h3><div id="jevBody"></div></div>
         <div class="apanel" id="creativePanel" hidden><h3>Creatives on this page <span class="muted">what is running, how it is doing, and what to do about it</span></h3><div id="creativeBody"></div></div>
         <div class="apanel" id="combinedAdsPanel" hidden><h3>Total ad spend <span class="muted">Meta + Google, with GST &mdash; your true cost per order</span></h3><div id="combinedAdsBody"></div></div>
         <div class="apanel" id="metaAdsPanel" hidden><h3>Meta Ads <span class="muted">spend, ROAS &amp; profit (Facebook + Instagram)</span></h3><div id="metaAdsBody"></div></div>
@@ -31479,7 +31483,7 @@ function nhTitle(name, view){
   var el = v.querySelector(':scope > .vtitle');
   if (!el){ el = document.createElement('div'); el.className = 'vtitle'; v.insertBefore(el, v.firstChild); }
   el.innerHTML = '<h2>' + esc(t[0]) + '</h2><span>' + esc(t[1]) + '</span>';
-  document.title = t[0] + ' · Nutriherbs';
+  document.title = t[0] + ' · Ferum AI';
 }
 /* ── The filter bar's range pills drive the same #arange select and date boxes the rest of the page reads. ── */
 var AF_CUSTOM = false;   // Custom stays open until a preset is picked (a load finishing mid-pick must not shut it)
@@ -38002,6 +38006,7 @@ var JEV_Q = { grade:'Who will buy', roas:'ROAS (sales ÷ ad spend)', delivery:'O
 function jevPage(){ return ((document.getElementById('apage') || {}).value) || ''; }
 function jevMaybeLoad(){
   if (typeof ASET !== 'undefined' && ASET !== 'ads' && ASET !== 'all') return;
+  if (window.jvcMount) { window.jvcMount(); return; }   // the compare tool (/js/jev-compare.js) owns the panel now
   var p = jevPage();
   var busy = JEV.data && ((JEV.data.library && JEV.data.library.build && JEV.data.library.build.running) || JEV.data.backtestRunning);
   if (p !== JEV.page || Date.now() - JEV.at > (busy ? 4000 : 60000)) jevLoad();
@@ -38133,6 +38138,7 @@ function jevAccuracy(d){
     + '<div class="jv-acch">' + btn + '</div>' + table + '</details>';
 }
 function jevRender(){
+  if (window.jvcMount) return;   // the compare tool owns the panel; a late reply from the old forecast must not draw over it
   var body = document.getElementById('jevBody'); if (!body) return;
   var d = JEV.data;
   if (!d){ body.innerHTML = '<p class="amuted">Loading…</p>'; return; }
@@ -40452,6 +40458,7 @@ document.addEventListener("visibilitychange",function(){
   loadAnalytics();
 });
 </script>
+<script src="/js/jev-compare.js" defer></script>
 </body></html>`;
 
 /* Build fingerprint of the dashboard shell. The page polls data every 15s but its own JS

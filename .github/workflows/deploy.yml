@@ -43,6 +43,8 @@ jobs:
           node --test tools/landing-defaults.mjs
           # the click-out funnel: ZIP tiers, blocked states, offer redirect, admin login
           node --test tools/clickout-fixture.mjs
+          # Jev compare: images/frames sent the way TypeSafe documents, ranking, video fallback
+          node --test tools/jev-compare-fixture.mjs
 
       - name: Skip deploy (no VPS configured yet)
         if: env.VPS_HOST == ''
