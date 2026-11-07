@@ -29,3 +29,6 @@ src/server/config.json
 
 # this copy: server settings for docker compose (never commit)
 .env
+# server credentials kept on this Mac (e.g. .env.vps = the VPS .env), never commit
+.env.*
+!.env.example
