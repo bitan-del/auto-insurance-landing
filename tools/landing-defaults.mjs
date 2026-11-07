@@ -75,18 +75,17 @@ test("every landing page carries the Insights defaults", { timeout: 90000 }, asy
         checked++;
       }
     }
-    // routes that build their HTML themselves rather than through the static route
-    for (const route of ["/ashwagold-10g", "/shiprocket", "/secure", "/secure-dark", "/ashwagold-magic"]) {
-      const r = await fetch(base + route);
-      if (r.status !== 200) continue;
-      const html = await r.text();
-      assert.equal(count(html, "/js/heat.js"), 1, route + " heat.js");
-      assert.equal(count(html, "/js/replay.js"), 1, route + " replay.js");
+    // the Nutriherbs product pages this copy started from stay gone (they used to be routes here)
+    for (const route of ["/ashwagold-10g", "/ashwagold-classic", "/shiprocket", "/secure", "/secure-dark", "/ashwagold-magic",
+      "/shilajit-resin", "/new", "/light", "/testo-test", "/Glutathione", "/glutathione-2", "/glutathione-classic",
+      "/glutathione-glow", "/titanik-horse-gold", "/ohyes-tablets", "/order", "/thank-you-cod", "/thank-you-prepaid",
+      "/privacy-policy", "/terms", "/shipping-returns", "/light.html", "/titanik.html"]) {
+      const r = await fetch(base + route, { redirect: "manual" });
+      assert.equal(r.status, 404, route + " must be gone, got " + r.status);
     }
     const home = await (await fetch(base + "/")).text();
     assert.equal(count(home, "/js/heat.js"), 1, "home page heat.js");
     assert.equal(count(home, "/js/replay.js"), 1, "home page replay.js");
-    assert.ok(checked >= 5, "expected several landing pages, checked " + checked);
 
     // 2: a builder page
     const mk = await fetch(base + "/api/admin/pages", {
@@ -105,12 +104,12 @@ test("every landing page carries the Insights defaults", { timeout: 90000 }, asy
     assert.ok(bhtml.includes('localStorage.setItem("nh_sid"'), "builder tracker uses the shared nh_sid");
 
     // 4: the heat map preview blocks every outgoing request
-    for (const u of ["/Glutathione?nh_heatmap=1", "/ashwagold-10g?nh_heatmap=1", "/shilajit-resin?nh_heatmap=1", "/secure?nh_heatmap=1", "/p/ci-defaults?nh_heatmap=1"]) {
+    for (const u of ["/?nh_heatmap=1", "/p/ci-defaults?nh_heatmap=1"]) {
       const r = await fetch(base + u);
       const csp = r.headers.get("content-security-policy") || "";
       assert.ok(csp.includes("connect-src 'none'"), u + " must block outgoing requests, got: " + csp);
     }
-    for (const u of ["/Glutathione", "/p/ci-defaults"]) {
+    for (const u of ["/", "/p/ci-defaults"]) {
       const r = await fetch(base + u);
       assert.equal(r.headers.get("content-security-policy"), null, u + " must not carry the preview policy normally");
     }

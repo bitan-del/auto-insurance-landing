@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NUTRIHERBS backend — zero external dependencies (Node >= 22.5).
+   FERUM AI backend (started as a copy of the Nutriherbs backend) — zero external dependencies (Node >= 22.5).
    - serves the static landing page
    - stores every lead (partial + completed) in SQLite (data/nutriherbs.db)
    - /admin  : password-protected dashboard of all leads/orders
@@ -4175,22 +4175,9 @@ function pagePath(href) {
   } catch { return "/"; }
 }
 // Friendly label for a page path (falls back to the path itself).
+// The Nutriherbs product pages were removed from this copy; only the placeholder home is left.
 const PAGE_LABELS = {
-  "/": "Main landing · first.try.nutriherbs.in/",
-  "/ashwagold-10g": "AshwaGold 10g · first.try.nutriherbs.in/ashwagold-10g",
-  "/ashwagold-classic": "AshwaGold 10g — original white · first.try.nutriherbs.in/ashwagold-classic",
-  "/shilajit-resin": "Shilajit Resin — editorial landing · first.try.nutriherbs.in/shilajit-resin",
-  "/new": "Shilajit Resin — editorial landing (old /new slug, 301s) · first.try.nutriherbs.in/new",
-  "/testo-test": "The Testo Test — testosterone screen + matched plan · first.try.nutriherbs.in/testo-test",
-  "/secure": "AshwaGold — ₹99 partial-COD (white) · first.try.nutriherbs.in/secure",
-  "/secure-dark": "AshwaGold — ₹99 partial-COD (dark) · first.try.nutriherbs.in/secure-dark",
-  "/Glutathione": "Skin Glow L-Glutathione (pink editorial, since 29 Sep) · first.try.nutriherbs.in/Glutathione",
-  "/glutathione-2": "Skin Glow — direct-response rebuild (was /Glutathione until 29 Sep) · first.try.nutriherbs.in/glutathione-2",
-  "/glutathione-classic": "Skin Glow — editorial original · first.try.nutriherbs.in/glutathione-classic",
-  "/glutathione-glow": "Skin Glow — AshwaGold editorial layout (pink + lime) · first.try.nutriherbs.in/glutathione-glow",
-  "/shiprocket": "AshwaGold — Shiprocket auto-fill checkout · first.try.nutriherbs.in/shiprocket",
-  "/order": "Order page · first.try.nutriherbs.in/order",
-  "/consultation-order": "Consultation · first.try.nutriherbs.in/consultation-order",
+  "/": "Home (placeholder)",
 };
 const pageLabel = (path) => PAGE_LABELS[path] || path;
 // The order form is usually an IFRAME inside a landing page, so a visit that lands on /order
@@ -4271,8 +4258,8 @@ function siteDomainMap() {
    instant these paths were the direct-response page that now lives at /glutathione-2, so the heat map
    files their older taps and scroll under /glutathione-2 and starts the new page's history here. */
 /* Stock shown as "Only N left" — per page, set at /admin/stock. Each page names how its sales are counted. */
+// Pages with a live stock counter. The only one was the Nutriherbs /Glutathione page, now removed.
 const STOCK_PAGES = {
-  "/Glutathione": { label: "L-Glutathione Skin Glow (pink page)", sold: (since) => db.prepare("SELECT COUNT(*) n FROM glu_orders WHERE created_at >= ? AND status IN ('placed','paid')").get(since).n || 0 },
 };
 function stockFor(page) {
   const def = page === "/Glutathione" ? { count: 11, since: "2026-09-29T17:43:00.000Z" } : { count: 0, since: new Date().toISOString() };
@@ -9776,12 +9763,9 @@ const NH_PIXEL_ID = "__META_PIXEL_ID__";
    Note this is a DIFFERENT pixel from the Nutriherbs one, so the rule that Fastrr owns
    InitiateCheckout on the AshwaGold pages is not in play — there is no double-count to create. */
 const ALT_EVENTS = { viewContent: false, next: "AddToCart", submit: "InitiateCheckout" };
+// Second domains that serve one page of ours. The original mapped vedroots.shop to the Nutriherbs
+// Titanik page (removed in this copy); add a row here to give this business a second domain.
 const ALT_DOMAINS = {
-  "vedroots.shop": {
-    home: "/titanik-horse-gold",
-    file: "titanik.html",
-    brand: { mark: VEDROOTS_MARK, favicon: VEDROOTS_FAVICON },
-  },
 };
 // The page's own assets, plus the only four endpoints it calls: the error beacon in its <head>,
 // the tracker, the geo-tier lookup, and the lead post.
@@ -10268,129 +10252,10 @@ const META_ASSET_CACHE = new Map();
 const META_LIFE = new Map();
 let _metaLifeLoaded = false;
 
+/* Code landing pages: route -> file under src/. The Nutriherbs product pages (AshwaGold, Shilajit
+   Resin, Glutathione, Titanik, Testo Test and their order / thank-you / policy pages) were removed
+   from this copy. "/" still serves src/index.html, a placeholder until the car-insurance page lands. */
 const PAGES = {
-  "/thank-you-cod": "thank-you-cod.html",
-  "/thank-you-prepaid": "thank-you-prepaid.html",
-  "/privacy-policy": "privacy-policy.html",
-  "/terms": "terms.html",
-  "/shipping-returns": "shipping-returns.html",
-  // /ashwagold-10g (the live Meta-ads URL) now serves the Light / Kapiva-style page —
-  // same content as /light — so the existing ad links keep working but show the better
-  // page. The old static clone (ashwagold-10g/index.html) stays in the repo, just not routed.
-  "/ashwagold-10g": "light.html",
-  "/ashwagold-10g/": "light.html",
-  // the original white AshwaGold static clone, kept reachable at its own URL after
-  // /ashwagold-10g was repointed to the Light page. Its <base href="/ashwagold-10g/">
-  // makes all its relative assets resolve correctly regardless of this URL.
-  "/ashwagold-classic": "ashwagold-10g/index.html",
-  /* The pure Shilajit Resin editorial page (black/white/gold, light + dark mode). Renamed
-     from /new on 21 Sep 2026 at the owner's request; /new still 301s here, because live ad
-     links and every historical visit row point at the old path. Its media lives under
-     /assets/ag/ and /assets/refine/. */
-  "/shilajit-resin": "shilajit-resin.html",
-  "/shilajit-resin/": "shilajit-resin.html",
-  /* The Testo Test — the testosterone screen on its own page: eight steps, a report, a matched
-     AshwaGold plan into the same checkout /new uses. Generated by
-     ~/vedraha-teardown/tools/bundle_testo.py; do not hand-edit. Owner asked for slug "testo test", 18 Sep 2026. */
-  "/testo-test": "testo-test.html",
-  "/testo-test/": "testo-test.html",
-  "/order": "order.html",
-  /* Nutriherbs Skin Glow — L-Glutathione + Multi-Vitamins. Self-contained under
-     src/glutathione/ (its own css/, js/ and assets/), so nothing it ships can collide with
-     the AshwaGold pages that share /css and /js. Its asset URLs are absolute /glutathione/…
-     rather than relative, which is why one file can answer on all four paths below without
-     a <base href> (a base would have turned every href="#" into a page reload).
-     PAGES is an exact, case-sensitive match, so the capital-G URL the team hands out and the
-     lowercase/trailing-slash forms all have to be listed or a mistyped case 404s.
-     ⚠️ Its "Buy Now" modal is FRONT-END ONLY — js/checkout.js ends at a "nothing has been
-     charged" panel and never posts anywhere. Wire it to /api/order before this takes paid
-     traffic, or every order placed on it is lost. */
-  /* SWAPPED 21 Sep 2026, on the owner's call: /Glutathione now serves the
-     direct-response rebuild (g2.html), and the editorial page it replaced is
-     kept live at /glutathione-classic. Nothing is deleted — the old page is one
-     URL away and /glutathione-2 still resolves, so every link ever shared for
-     either of them still lands somewhere sensible.
-
-     The rebuild copies the wireframe of the brand's own Funnelish funnel
-     (tryme.nutriherbs.in/GBNYSCOMBO): offer ribbon, reserved-cart clock,
-     scarcity line, press carousel, one pack on the landing and the order taken
-     on a SECOND PAGE rather than in a modal.
-
-     PAGES is an exact, case-sensitive match, so the capital-G URL the team
-     hands out and the lowercase/trailing-slash forms all have to be listed or
-     a mistyped case 404s. */
-  /* SWAPPED 29 Sep 2026 (owner): /Glutathione now serves the Skin Glow page in the AshwaGold
-     editorial layout (glutathione-glow.html). The direct-response rebuild it served before stays
-     live at /glutathione-2 below and still reports itself as "/glutathione-2" (NH_PAGE), so its
-     history does not merge with the new page's. /Glutathione/checkout is kept: recovery WhatsApps
-     link to it. */
-  "/Glutathione": "glutathione-glow.html",
-  "/Glutathione/": "glutathione-glow.html",
-  "/glutathione": "glutathione-glow.html",
-  "/glutathione/": "glutathione-glow.html",
-  /* The slug the rebuild was developed under. Kept because it is in this repo's
-     history, in the Insights page picker and in anything already bookmarked. */
-  "/glutathione-2": "glutathione/g2.html",
-  "/glutathione-2/": "glutathione/g2.html",
-  "/Glutathione-2": "glutathione/g2.html",
-  "/Glutathione-2/": "glutathione/g2.html",
-
-  /* Its checkout is a PAGE, not a modal — that is the shape of the funnel it
-     copies. Same js/checkout.js and the same five panels; window.NH_CO_LAYOUT
-     folds them into two steps. The landing page links to /Glutathione/checkout
-     with ?pack=pack-one|pack-two|pack-three; the /glutathione-2 spellings stay
-     so a link captured mid-development still works. */
-  "/Glutathione/checkout": "glutathione/g2-checkout.html",
-  "/Glutathione/checkout/": "glutathione/g2-checkout.html",
-  "/glutathione/checkout": "glutathione/g2-checkout.html",
-  "/glutathione/checkout/": "glutathione/g2-checkout.html",
-  "/glutathione-2/checkout": "glutathione/g2-checkout.html",
-  "/glutathione-2/checkout/": "glutathione/g2-checkout.html",
-  "/Glutathione-2/checkout": "glutathione/g2-checkout.html",
-
-  /* The editorial page that /Glutathione used to serve — quiet, wide,
-     typographic, its own five-step checkout MODAL rather than a checkout page.
-     Still fully live and still taking orders; it reports itself as
-     "/glutathione-classic" so its traffic does not merge with the rebuild's.
-     Named to match the /ashwagold-classic precedent. */
-  "/glutathione-classic": "glutathione/index.html",
-  "/glutathione-classic/": "glutathione/index.html",
-  "/Glutathione-classic": "glutathione/index.html",
-  /* Skin Glow in the AshwaGold editorial layout (owner, 29 Sep 2026): pink + lime on plum, its own
-     checkout drawer posting to the SAME /api/glu/* backend as /Glutathione (GLU_PACKS prices).
-     A single file derived from shilajit-resin.html by ~/vedraha-teardown/tools/build_glutathione_glow.py
-     — re-run that, never hand-edit this file. /Glutathione and /glutathione-classic are untouched. */
-  "/glutathione-glow": "glutathione-glow.html",
-  "/glutathione-glow/": "glutathione-glow.html",
-  "/Glutathione-glow": "glutathione-glow.html",
-  "/Glutathione-Glow": "glutathione-glow.html",
-  /* Titanik Horse Gold — same design system as light.html (shares /css/light.css and app.js),
-     different product. Formerly sold as Oh Yes; same formula, rebranded name and packaging, so
-     /ohyes-tablets 301s here (see below) rather than 404ing on any link already shared.
-     Packs are BOTTLE COUNTS (1/2/3), not grams, so they never collide with the AshwaGold packs
-     in app.js's FB_PACKS or the server's FB_SKU map. Nothing from Shiprocket runs on this page:
-     it captures a name and a number via /api/lead and the team calls back. */
-  "/titanik-horse-gold": "titanik.html",
-  "/titanik-horse-gold/": "titanik.html",
-  /* RoyalishVeda used to be served here. It now lives on the brand's own Shopify store at
-     royalishveda.com/pages/landing_page, where the order is taken by Shopify's checkout
-     instead of our /api/rv/order form, so the copy on this host was a second, divergent
-     version of a page that already had a better home. Removed 1 August 2026, with zero
-     orders ever taken through it (rv_orders was empty).
-
-     WHAT IS DELIBERATELY LEFT BEHIND, and why it must stay:
-
-     1. /assets/royalishveda/** — the Shopify page loads EVERY one of its images, both spin
-        clips and all four review reels from this host by absolute URL. Deleting that folder
-        takes the live Shopify page down to a wall of broken images. It goes only once the
-        media has been moved into Shopify Files and the template rewritten to point at it.
-
-     2. The /api/rv/order endpoint, RV_PACKS and the rv_orders table. Nothing calls the
-        endpoint now, but /api/admin/rv/orders and its admin board still read the table, and
-        ripping out the write path while leaving the read path is how you get a board that
-        throws. It is dead code, not broken code; retire it as its own change. */
-  // NOTE: /light is intentionally NOT routed here — it 301-redirects to /ashwagold-10g
-  // (which serves the same light.html). The file light.html is still used by that route.
 };
 
 /* Test-net sim's live paper trading: read-only calls on the real creatives, graded later. See adpaper.js. */
@@ -18290,7 +18155,7 @@ const handleRequest = async (req, res) => {
     // These always appear in the page selector, even with 0 visits in the window, so a live
     // ad-landing page (incl. /secure, the ₹99 partial-COD variant) is never hidden just
     // because it hasn't been hit yet in the chosen range.
-    const INTERNAL_PAGES = new Set(["/", "/ashwagold-10g", "/secure", "/secure-dark", "/ashwagold-classic", "/Glutathione", "/glutathione-2", "/glutathione-classic", "/glutathione-glow", "/shilajit-resin", "/testo-test"]);   // owner, 8 Sep 2026: "please add the glutathione page"; /new = the editorial AshwaGold page and /testo-test the Testo Test, 18 Sep 2026
+    const INTERNAL_PAGES = new Set(["/"]);   // Nutriherbs product pages removed from this copy 2026: "please add the glutathione page"; /new = the editorial AshwaGold page and /testo-test the Testo Test, 18 Sep 2026
     // shared with the delivery board so both tabs attribute an order to the same page
     const pageOf = visitPagePath;
     /* ⚠️ BOTH WHOLE-TABLE LOADS ARE GONE. This endpoint used to begin by pulling the newest 10,000
@@ -19298,7 +19163,7 @@ const handleRequest = async (req, res) => {
     const cutoff = new Date(istMid(startDay)).toISOString();
     const endIso = new Date(istMid(endDay) + 86400000).toISOString();
     const deviceLabel = (v) => [v.brand, v.model].filter(Boolean).join(" ") || v.device || "";
-    const INTERNAL_PAGES = new Set(["/", "/ashwagold-10g", "/ashwagold-classic", "/shilajit-resin", "/testo-test"]);
+    const INTERNAL_PAGES = new Set(["/"]);   // Nutriherbs product pages removed from this copy
     const pageOf = visitPagePath;   // same attribution as the Analytics tab and the delivery board
     const pageParam = (p.get("page") || "").trim();
     const inPage = inPageFor(pageParam);
@@ -19813,7 +19678,7 @@ const handleRequest = async (req, res) => {
       admin: { user: config.admin && config.admin.user, passwordSet: present(config.admin && config.admin.pass) },
       olaMaps: { keyPresent: !!olaKey() },
       targets: getTargets(),
-      pages: ["/", "/ashwagold-10g", "/ashwagold-classic", "/Glutathione", "/glutathione-classic", "/secure", "/secure-dark", "/shilajit-resin", "/testo-test"].map((p) => ({ path: p, url: "https://first.try.nutriherbs.in" + p })),
+      pages: ["/"].map((p) => ({ path: p, url: appUrl() + p })),
       generatedAt: new Date().toISOString(),
     }, { "Cache-Control": "no-store" });
   }
@@ -19837,7 +19702,7 @@ const handleRequest = async (req, res) => {
       // copy renders correctly at /p/<slug>. The original code page is untouched.
       if (method === "POST" && rest === "clone") {
         const body = await readBody(req);
-        const SITE = { "/": { file: "index.html", base: "/" }, "/ashwagold-10g": { file: "light.html", base: "/" }, "/shilajit-resin": { file: "shilajit-resin.html", base: "/" }, "/testo-test": { file: "testo-test.html", base: "/" }, "/ashwagold-classic": { file: "ashwagold-10g/index.html", base: "/ashwagold-10g/" }, "/Glutathione": { file: "glutathione-glow.html", base: "/" }, "/glutathione-2": { file: "glutathione/g2.html", base: "/glutathione/" }, "/glutathione-classic": { file: "glutathione/index.html", base: "/glutathione/" } };
+        const SITE = { "/": { file: "index.html", base: "/" } };   // Nutriherbs product pages removed from this copy
         const src = SITE[body.source];
         if (!src) return send(res, 400, { error: "unknown source page" });
         if (!isValidSlug(String(body.slug || "").toLowerCase())) return send(res, 400, { error: "invalid slug" });
@@ -21231,108 +21096,9 @@ const handleRequest = async (req, res) => {
     return sendCompressed(req, res, 200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }, renderTrackPage(order, st, history));
   }
 
-  // ----- pretty routes for the standalone pages -----
-
-  // /light was a duplicate of the Light page now served at /ashwagold-10g — 301 so any
-  // old link still works and it no longer clutters the landing-page list.
-  if (method === "GET" && /^\/light\/?$/.test(url.split("?")[0])) {
-    res.writeHead(301, { Location: "/ashwagold-10g", "Cache-Control": "no-cache" });
-    return res.end();
-  }
-
-  /* /new was the editorial page's original slug. It carries live ad traffic, so it 301s rather
-     than 404s, query string preserved so an fbclid/utm on an old creative still lands attributed.
-     Analytics note: rows recorded before the rename stay under "/new" — the funnel board shows
-     both paths until the old traffic ages out. */
-  if (method === "GET" && /^\/new\/?$/.test(url.split("?")[0])) {
-    const qs = url.includes("?") ? "?" + url.split("?").slice(1).join("?") : "";
-    res.writeHead(301, { Location: "/shilajit-resin" + qs, "Cache-Control": "no-cache" });
-    return res.end();
-  }
-
-  /* Oh Yes was rebranded to Titanik Horse Gold — same formula, new name and packaging. The old
-     URL was live for a few hours, so 301 rather than 404 in case it reached an ad or a WhatsApp
-     blast. Query string is preserved so an fbclid/utm on the old link still lands attributed. */
-  if (method === "GET" && /^\/ohyes-tablets\/?$/.test(url.split("?")[0])) {
-    const qs = url.includes("?") ? "?" + url.split("?").slice(1).join("?") : "";
-    res.writeHead(301, { Location: "/titanik-horse-gold" + qs, "Cache-Control": "no-cache" });
-    return res.end();
-  }
-
-  // ----- ₹99-partial-COD variants: the SAME landing page, but the COD option requires a ₹99
-  // online advance (balance on delivery). /secure = the white (light) page, /secure-dark = the
-  // dark (index) page. Served with a flag injected — no file duplication (no drift). Each has its
-  // own URL so ads / analytics attribute it. -----
-  {
-    const SECURE_PAGES = { "/secure": "light.html", "/secure-dark": "index.html" };
-    const securePath = (url.split("?")[0].replace(/\/+$/, "") || "/");
-    if (method === "GET" && SECURE_PAGES[securePath]) {
-      try {
-        let html = inlineLocalCss(fs.readFileSync(path.join(ROOT, SECURE_PAGES[securePath]), "utf8"));
-        html = html.replace(/<\/head>/i, '<script>window.NH_FORCE_ADVANCE=99;</script></head>');
-        return sendLandingPage(req, res, html, securePath);
-      } catch { /* fall through to 404 */ }
-    }
-  }
-
-  /* ----- WHICH PAGE GETS THE SHIPROCKET CHECKOUT -----
-     Both /ashwagold-10g and /shiprocket render the SAME file (light.html); the only difference has
-     ever been whether the Fastrr SDK is injected into it. So this is a swap, not two pages.
-
-     shiprocket_on_main = "1" (default, what the owner asked for):
-        /ashwagold-10g -> Shiprocket auto-fill checkout   (the live Meta-ads URL)
-        /shiprocket    -> plain page, embedded COD/Razorpay form
-     shiprocket_on_main = "0" reverts to the previous arrangement exactly.
-
-     It is a SETTING and not a hardcode on purpose: /ashwagold-10g takes all the paid traffic, and
-     the Shiprocket path only completed its first real order today. If conversions drop, this flips
-     back in seconds via POST /api/admin/shiprocket/on-main instead of waiting on a deploy. ----- */
-  if (method === "GET") {
-    const _p = (url.split("?")[0].replace(/\/+$/, "") || "/");
-    const _onMain = getSetting("shiprocket_on_main") !== "0";
-    const _isSrPage = _onMain ? (_p === "/ashwagold-10g") : (_p === "/shiprocket");
-    if (_isSrPage) {
-    try {
-      const ui = getSetting("shiprocket_env") === "staging" ? SR_UI.staging : SR_UI.prod;
-      const srCfg = { configured: !!((getSetting("shiprocket_api_key") || process.env.SHIPROCKET_API_KEY) && (getSetting("shiprocket_api_secret") || process.env.SHIPROCKET_API_SECRET)), ui };
-      let html = inlineLocalCss(fs.readFileSync(path.join(ROOT, "light.html"), "utf8"));
-      // LAZY-LOAD the Fastrr checkout SDK: previously shopify.js + shopify.css loaded in <head> on
-      // every visit and pre-booted an external checkout iframe (fastrr-boost-ui.pickrr.com) before
-      // anyone clicked Buy — that background third-party app made the page sluggish. Now we only
-      // ship NH_SR + shiprocket.js; shiprocket.js injects the Fastrr SDK on the first Buy click.
-      // preconnect just warms the DNS/TLS so that first click is still fast.
-      const inject =
-        '<link rel="preconnect" href="' + ui + '" crossorigin>' +
-        '<link rel="preconnect" href="https://fastrr-boost-ui.pickrr.com" crossorigin>' +
-        '<script>window.NH_SR=' + JSON.stringify(srCfg).replace(/</g, "\\u003c") + ';</script>' +
-        '<script src="/js/shiprocket.js" defer></script>';
-      html = html.replace(/<\/head>/i, inject + "</head>");
-      return sendLandingPage(req, res, html, _p);
-    } catch (e) { console.error("[shiprocket] serve failed:", e.message); /* fall through to the plain page */ }
-    }
-    /* The OTHER page falls through to the normal static route, which already maps both paths to
-       light.html — so it renders exactly as it did before Shiprocket existed, embedded form and
-       all. Nothing else needs to change to "remove" the checkout from it. */
-    if (_p === "/shiprocket" && _onMain) return serveStatic(req, res, "/light.html");
-  }
-
-  // ----- /ashwagold-magic: clone of the white ad page that checks out via Razorpay Magic
-  // Checkout (1-click, Razorpay collects the address). Same inject-into-light.html pattern as
-  // /shiprocket -> zero drift, live /ashwagold-10g untouched. /js/magic.js intercepts the buy CTAs
-  // and opens the Magic modal. Needs Magic Checkout ACTIVATED on the Razorpay account to go live. -----
-  if (method === "GET" && (url.split("?")[0].replace(/\/+$/, "") || "/") === "/ashwagold-magic") {
-    try {
-      const rz = config.razorpay || {};
-      const magicCfg = { keyId: rz.keyId || "", configured: !!(rz.keyId && rz.keySecret) };
-      let html = inlineLocalCss(fs.readFileSync(path.join(ROOT, "light.html"), "utf8"));
-      const inject =
-        '<script>window.NH_MAGIC=' + JSON.stringify(magicCfg).replace(/</g, "\\u003c") + ';</script>' +
-        '<script src="https://checkout.razorpay.com/v1/checkout.js"></script>' +
-        '<script src="/js/magic.js" defer></script>';
-      html = html.replace(/<\/head>/i, inject + "</head>");
-      return sendLandingPage(req, res, html, "/ashwagold-magic");
-    } catch (e) { console.error("[magic] serve failed:", e.message); /* fall through to 404 */ }
-  }
+  /* The original served its Nutriherbs product pages here too: /light, /new and /ohyes-tablets
+     redirects, the /secure and /secure-dark partial-COD variants, the Shiprocket and Razorpay Magic
+     checkout versions of the AshwaGold page. All removed with those pages in this copy. */
 
   // ===== Shiprocket Checkout — CUSTOM (headless) integration (no Shopify) =====
   // 1) Catalog APIs Shiprocket pulls to sync our product/variants (we own the ids).
@@ -21632,7 +21398,7 @@ process.on("unhandledRejection", (err) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Nutriherbs server on http://localhost:${PORT}`);
+  console.log(`Ferum AI server on http://localhost:${PORT}`);
   console.log(`Admin panel:           http://localhost:${PORT}/admin  (user: ${config.admin.user})`);
   console.log(`WhatsApp provider:     ${config.whatsapp.provider}   | abandon after ${config.abandonMinutes} min`);
   // Register the orders/create webhook so NATIVE nutriherbs.in orders reach the confirm flow.
@@ -26218,14 +25984,19 @@ function extractBolnaOutcome(body) {
 // nh_session cookie and this redirects to /admin. No external assets -> instant render.
 const LOGIN_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Sign in — Nutriherbs</title>
+<title>Sign in — Ferum AI</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f4f2;
     font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#111}
   .card{width:min(92vw,340px);background:#fff;border:1px solid #e3e3df;padding:32px 28px}
-  .mark{width:28px;height:28px;background:#e1261c;margin-bottom:22px}
-  h1{font-size:15px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 2px}
+  /* Fe, iron: element 26, the trace element found in every human. Drawn as a periodic-table tile. */
+  .mark{position:relative;width:46px;height:46px;background:#111;color:#fff;margin-bottom:20px;
+    display:grid;place-items:center;font-weight:700;font-size:21px;letter-spacing:.02em}
+  .mark small{position:absolute;top:4px;left:5px;font-size:8px;font-weight:500;color:#e8a07f}
+  .mark::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#b4452b}
+  h1{font-size:15px;letter-spacing:.14em;text-transform:uppercase;margin:0 0 6px}
+  p.tag{margin:0 0 4px;font-size:13px;line-height:1.45;color:#333}
   p.sub{margin:0 0 22px;font-size:12px;color:#777;letter-spacing:.04em}
   label{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#777;margin:14px 0 6px}
   input{width:100%;padding:11px 12px;border:1px solid #ccc;border-radius:0;font-size:14px;background:#fff}
@@ -26237,8 +26008,9 @@ const LOGIN_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>
   .err{margin-top:14px;font-size:12px;color:#e1261c;min-height:14px}
 </style></head><body>
   <form class="card" id="f" autocomplete="on">
-    <div class="mark"></div>
-    <h1>Nutriherbs Admin</h1>
+    <div class="mark" aria-hidden="true"><small>26</small>Fe</div>
+    <h1>Ferum AI</h1>
+    <p class="tag">Traced in every human. Tracked in every click.</p>
     <p class="sub">Sign in to continue</p>
     <label for="u">Username</label>
     <input id="u" name="username" autocomplete="username" autofocus required/>
@@ -26267,7 +26039,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<title>Nutriherbs — Leads & Orders</title>
+<title>Ferum AI — Leads & Orders</title>
 <style>
   /* Vignelli x OpenAI — light, Swiss-grid, monochrome with functional accents.
      Legacy token NAMES (--gold/--green/--red) are remapped so inline var() in the
@@ -27661,7 +27433,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
 </style></head>
 <body>
 <header>
-  <h1>NUTRIHERBS</h1>
+  <h1>FERUM AI</h1>
   <div class="tabs">
     <button class="tab is-active" id="tabHome" onclick="showTab('home')">Home</button>
     <div class="navgroup"><button class="navtop">Orders<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
@@ -33030,43 +32802,8 @@ function renderPagesList(){
        url   — where the page actually is. Without it the row links to this host, as before.
        clone — the local path to copy when the address above is not on this host.
      noClone stays what it was: nothing here to copy, so only "open" is offered. */
-  var SITE=[{path:"/",label:"Main landing (dark)"},{path:"/ashwagold-10g",label:"AshwaGold 10g (Light page)"},{path:"/ashwagold-classic",label:"AshwaGold 10g (original white clone)"},
-    {path:"/shilajit-resin",label:"Shilajit Resin — editorial landing (black/gold, light + dark)"},
-    {path:"/testo-test",label:"The Testo Test — 8-step testosterone screen, report + matched AshwaGold plan"},
-    /* Skin Glow (L-Glutathione + Multi-Vitamins). The URL the team hands out is the
-       capital-G one; server.js routes the lowercase and trailing-slash forms to the same file. */
-    {path:"/Glutathione",label:"Skin Glow — L-Glutathione (pink editorial, live since 29 Sep)",clone:"/Glutathione"},
-    {path:"/glutathione-2",label:"Skin Glow — previous direct-response page",clone:"/glutathione-2"},
-    {path:"/glutathione-classic",label:"Skin Glow — editorial original",clone:"/glutathione-classic"},
-    {path:"/glutathione-glow",label:"Skin Glow — AshwaGold editorial layout (pink + lime)"},
-    {path:"/secure",label:"₹99 partial-COD — white (/secure)",noClone:true},{path:"/secure-dark",label:"₹99 partial-COD — dark (/secure-dark)",noClone:true},
-    {path:"/shiprocket",label:"Shiprocket checkout (white clone)",noClone:true},{path:"/ashwagold-magic",label:"Razorpay Magic checkout (white clone)",noClone:true},
-    /* VedRoots. This app serves it from titanik.html, but its real home is vedroots.shop — the
-       bare domain 302s to /titanik-horse-gold. The file is ours, so it is still clonable. */
-    {path:"vedroots.shop",label:"VedRoots — Titanik Horse Gold",url:"https://vedroots.shop/titanik-horse-gold",clone:"/titanik-horse-gold"},
-    /* RoyalishVeda, three pages, none of them code-managed here: all are Liquid templates on the
-       brand's own Shopify theme (store nbzmtv-07, layout rv-landing), and the copy of the brand
-       page that used to live on this host was deleted. Nothing here to clone — edit them in the
-       theme with the Shopify CLI.
-         page.landing-page.liquid     brand page, both products    -> /pages/landing_page
-         product.rv-resin.liquid      Pure Shilajit Resin only     -> ?view=rv-resin
-         product.rv-sticks.liquid     Shilajit Honey Sticks only   -> ?view=rv-sticks
-
-       ⚠️ THE TWO PRODUCT PAGES ARE ?view= URLS, NOT /pages/ ONES, and the links below said
-       /pages/… until they were caught 404ing from this card. A page.*.liquid template is only
-       reachable once a PAGE RECORD exists in admin with a matching handle, and nothing we can
-       drive creates Page records (neither the theme CLI nor the theme MCP; it needs the admin UI or
-       an Admin token with write_content). An alternate PRODUCT template needs nothing created —
-       Shopify renders templates/product.SUFFIX.liquid for any product URL carrying ?view=SUFFIX.
-       page.landing-resin / page.landing-sticks are on the theme and ready, so if the two Pages are
-       ever created, point these rows at the prettier /pages/ URLs and both will work.
-
-       The product pages take paid traffic for a single SKU and check out natively through Shopify,
-       so their visits and Purchases report under the "royalishveda" connected site rather than as
-       landing pages on this host. */
-    {path:"royalishveda.com/pages/landing_page",label:"RoyalishVeda — brand page, both products (on Shopify)",url:"https://royalishveda.com/pages/landing_page",noClone:true},
-    {path:"royalishveda.com/products/pure-shilajit-resin?view=rv-resin",label:"RoyalishVeda — Pure Shilajit Resin, product page (on Shopify)",url:"https://royalishveda.com/products/pure-shilajit-resin?view=rv-resin",noClone:true},
-    {path:"royalishveda.com/products/shilajit-honey-sticks?view=rv-sticks",label:"RoyalishVeda — Shilajit Honey Sticks, product page (on Shopify)",url:"https://royalishveda.com/products/shilajit-honey-sticks?view=rv-sticks",noClone:true}];
+  /* The Nutriherbs, VedRoots and RoyalishVeda pages listed here in the original were removed from this copy. */
+  var SITE=[{path:"/",label:"Home — placeholder until the car-insurance page is built"}];
   var siteHtml='<div class="submini" style="margin-top:20px">Site pages <span style="text-transform:none;letter-spacing:0;font-weight:400">(code-managed via GitHub — clone to edit a copy in the builder)</span></div>'+
     '<table class="vtable"><tbody>'+SITE.map(function(s){
       return '<tr><td><b>'+esc(s.path)+'</b></td><td>'+esc(s.label)+'</td>'+

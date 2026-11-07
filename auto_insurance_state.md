@@ -94,6 +94,25 @@ Open http://localhost:4000 and http://localhost:4000/admin (user `admin`, passwo
 - Pre-existing (also in the Nutriherbs original, same line): boot warns `[admin] 1 escape(s) inside
   ADMIN_HTML_SRC will be eaten` — `\D` in a template literal at ~line 29607 becomes `D`.
 
+## Ferum AI + Nutriherbs pages removed (2026-11-07, later)
+- **Name:** the panel is **Ferum AI** (owner's spelling; "Fe", iron, the trace element in every human).
+  Login page: periodic-table "Fe / 26" tile + tagline *"Traced in every human. Tracked in every click."*;
+  admin `<title>` and header, and the boot log line, say Ferum AI.
+- **Removed:** every Nutriherbs product page and its files — AshwaGold (dark, light, classic, /secure,
+  /shiprocket, /ashwagold-magic), Shilajit Resin (+ /new), Testo Test, Glutathione (all 4 pages +
+  checkout), Titanik (+ /ohyes-tablets, vedroots.shop ALT_DOMAINS row), /order, thank-you and policy
+  pages; `src/css/`, page scripts (app, magic, shiprocket, ohyes-lead, titanik-lead), product images
+  under `src/assets/` (kept `assets/ivr/` voice clips) and `src/tools/` image scripts. ~115 MB.
+- **Server:** `PAGES`, `PAGE_LABELS`, `STOCK_PAGES`, `ALT_DOMAINS`, both `INTERNAL_PAGES`, the settings
+  `pages` list, the builder clone `SITE` list and the admin "Site pages" list now hold only `/`.
+- **Home `/`:** `src/index.html`, a neutral noindex placeholder ("Compare auto insurance quotes —
+  being set up") until the car-insurance page replaces it.
+- **Test:** `tools/landing-defaults.mjs` now asserts every old Nutriherbs URL returns 404.
+- Left on purpose: Nutriherbs **backend** features (orders, WhatsApp/voice recovery, Shiprocket,
+  Razorpay, CRM) and their labels — removed as their own change once the click-out funnel works.
+- `/js/track.js` / `/js/site-track.js` answer 404 until a connected site is added in Settings (the
+  Nutriherbs storefront row they fell back to is gone) — expected.
+
 ## Open / next
 - [x] VPS bought (srv2137805) and the copy deployed — see LIVE.
 - [ ] Owner sends the domain → A record to `2.24.86.207`, then `DOMAIN` + `APP_URL=https://…` in
