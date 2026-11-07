@@ -158,6 +158,17 @@ Open http://localhost:4000 and http://localhost:4000/admin (user `admin`, passwo
   (header, every asset referenced, base64 JPEG/PNG, 5-level scores) and forces the long-context retry.
   Browser-checked with real MP4s (6 frames each) and PNGs. **Not yet run against the real Jev** (no key here).
 
+## Speed (2026-11-07, later)
+- **Address is now https://srv2137805.hstgr.cloud** (Hostinger's name for the VPS; Let's Encrypt cert via
+  Caddy). `http://2.24.86.207` 308-redirects there (`REDIRECT_FROM`). HTTP/1.1, HTTP/2 and HTTP/3 (UDP 443)
+  are on. Server `.env` and `.env.vps`: `DOMAIN=srv2137805.hstgr.cloud`, `APP_URL=https://srv2137805.hstgr.cloud`.
+- Measured from India (RTT 250-370 ms to Boston; the server itself answers in ~0.3 s, idle CPU): the panel's
+  12 start-up API calls 5.1 s on HTTP/1.1 -> 1.5 s on one HTTP/2 connection; admin repeat visit 2.4-3.7 s
+  (340 KB every time) -> 1.0 s (304, ETag = ADMIN_BUILD); landing 1.3 s -> 0.8 s.
+- `?v=<hash>` .js/.css cached a year; admin `load()` runs one at a time.
+- Further: Cloudflare in front once the real domain exists (TLS ends near India); trimming the Nutriherbs-only
+  admin features would shrink the ~1 MB admin script (first visit 2.4 s).
+
 ## Open / next
 - [x] VPS bought (srv2137805) and the copy deployed — see LIVE.
 - [ ] Owner sends the domain → A record to `2.24.86.207`, then `DOMAIN` + `APP_URL=https://…` in
