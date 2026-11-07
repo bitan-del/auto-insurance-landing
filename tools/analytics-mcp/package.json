@@ -1,0 +1,14 @@
+{
+  "name": "nutriherbs-analytics-mcp",
+  "version": "1.0.0",
+  "description": "MCP server exposing the Nutriherbs admin analytics + orders data as tools for Claude.",
+  "type": "module",
+  "bin": { "nutriherbs-analytics-mcp": "index.js" },
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^3.23.8"
+  }
+}

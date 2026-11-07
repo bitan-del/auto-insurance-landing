@@ -1,0 +1,291 @@
+/* ==========================================================================================
+   Titanik Horse Gold — palette skin. Loaded AFTER light.css.
+
+   light.css is shared with /ashwagold-10g (the live paid-traffic page), so NOTHING in it is
+   edited here. It is written entirely against custom properties — 37 uses of var(--green)
+   alone — so re-pointing those variables restyles this page and leaves AshwaGold untouched.
+
+   Direction: primary colour is WHITE, accents taken off the packaging — the bottle's black
+   body and its gold lettering. Two golds on purpose: a bright one for fills and badges, and
+   a deeper one for text, because #D4AF37 on white is about 2.6:1 and fails on body copy.
+   ========================================================================================== */
+:root {
+  --bg:         #ffffff;
+  --bg-soft:    #faf9f6;   /* warm near-white; replaces the olive wash */
+  --bg-soft-2:  #ffffff;
+  --ink:        #0c0c0c;   /* the bottle's black */
+  --ink-2:      #3d3d3d;
+  --muted:      #7c7c7c;
+  --line:       #eeedea;
+  --line-2:     #dcdbd6;
+
+  /* Primary CTA reads as the bottle itself: black fill, white type. */
+  --green:      #111111;
+  --green-d:    #000000;
+  --green-soft: #fdf7e6;   /* pale gold wash behind badges + chips */
+
+  --gold:       #c9a227;   /* bright gold — fills, borders, big display type */
+  --gold-deep:  #856410;   /* gold that actually passes contrast on white */
+  --gold-soft:  #fdf7e6;
+  --save:       #856410;
+}
+
+/* Primary CTA takes the packaging gold rather than the bottle black. Black was the safe choice and
+   it read as furniture: the same ink as the headings, the announce bar and the final panel, so the
+   one thing a visitor is meant to click looked like everything else on the page. Gold is already
+   this page's accent — stars, pack flag, announce hairline — so it belongs, and it is the only
+   colour here that nothing else competes with.
+
+   Type stays #0c0c0c, NOT white: white on this gold is about 2.4:1 and fails outright, while
+   near-black is 8.1:1 and clears AAA. That inversion is the treatment .pack__flag already uses.
+   The shadow is gold-tinted too — a neutral drop shadow under a gold pill greys the edge. */
+.btn--gold {
+  background: var(--gold); color: #0c0c0c;
+  box-shadow: 0 6px 18px rgba(201, 162, 39, .38);
+}
+.btn--gold:hover {
+  background: #b8901f;                      /* one step down, still unmistakably the same gold */
+  box-shadow: 0 9px 26px rgba(201, 162, 39, .5);
+}
+/* Same call to action, so the sticky bar and the nav pill take the same fill. light.css gives the
+   nav price chip a white-translucent background, which vanishes on gold — invert it to a dark
+   scrim, matching what the arrow affordance below does. */
+.sticky-buy__btn {
+  background: var(--gold); color: #0c0c0c;
+  box-shadow: 0 6px 18px rgba(201, 162, 39, .42);
+}
+.nav__cta-price { background: rgba(0, 0, 0, .14); }
+
+/* Accents that should read gold rather than black. */
+.green-text      { color: var(--gold-deep); }
+.hero__eyebrow   { color: var(--gold-deep); }
+.announce .dot   { background: var(--gold); }
+.price-off,
+.pack__save      { color: var(--gold-deep); background: var(--green-soft); }
+.bchip__ic       { background: var(--green-soft); color: var(--gold-deep); }
+.bchip:hover .bchip__ic { background: var(--gold); color: #111; }
+.stars           { color: var(--gold); }
+
+/* The recommended pack gets the gold treatment instead of a black outline. */
+.pack--best      { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201, 162, 39, .16); }
+.pack__flag      { background: var(--gold); color: #111; }
+.pack__flag--alt { background: #111; color: var(--gold); }
+
+/* A gold hairline under the announce bar ties the black band to the packaging. */
+.announce { border-bottom: 2px solid var(--gold); }
+
+/* ---- form-fill: make the lead card the loudest thing on the page ---- */
+.order__card {
+  border: 1px solid var(--line-2);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .04), 0 22px 60px rgba(0, 0, 0, .10);
+}
+/* Full-width submit — a half-width primary next to a ghost "Back" loses taps on mobile. */
+#placeLead { flex: 2 1 auto; font-size: 1.02rem; }
+.field__hint { display: block; margin-top: 5px; font-size: .76rem; color: var(--muted); }
+
+/* Reassurance directly under the button, where the hesitation actually happens. */
+.lead-reassure {
+  margin: 12px 0 0; text-align: center; font-size: .8rem; font-weight: 600;
+  color: var(--gold-deep); line-height: 1.5;
+}
+
+/* Success state: gold-framed so it clearly reads as "done". */
+#leadDone {
+  background: var(--green-soft); border: 1px solid var(--gold);
+  border-radius: var(--r); padding: 18px 18px 20px;
+}
+
+/* The doctor portrait replaces the lab video in the science block. Portrait crop, because
+   the source is a tall studio shot and object-fit: cover on a wide box beheads it. */
+.split__photo {
+  display: block; width: 100%; height: auto; border-radius: var(--r-lg);
+  background: var(--bg-soft); object-fit: cover;
+}
+
+/* ==========================================================================================
+   SEED-INSPIRED LAYOUT PASS
+   The reference (seed.com) reads as a stack of rounded panels floating on a tinted canvas,
+   with pill CTAs that carry a circular arrow, and one full-bleed dark band that breaks the
+   rhythm. Everything below is layout/skin only — no markup or copy was changed for it, so
+   the content and the lead form are exactly as they were.
+   ========================================================================================== */
+
+/* 1. Tinted canvas, panels float on top of it. --bg stays white because the panels use it. */
+body { background: #efeeea; }
+
+/* Each top-level block becomes its own rounded panel. The announce bar and sticky nav are
+   deliberately excluded — they must stay edge-to-edge. */
+main > section,
+main > .benefit-chips {
+  background: var(--bg);
+  border-radius: 30px;
+  margin: 14px 14px 0;
+  overflow: hidden;
+}
+main > section:last-of-type { margin-bottom: 14px; }
+/* light.css alternates section tints; on a tinted canvas that reads as dirt, so flatten it
+   and let the gap between panels do the separating instead. */
+main > .section--soft { background: var(--bg); }
+@media (min-width: 900px) {
+  main > section, main > .benefit-chips { margin: 18px 22px 0; border-radius: 38px; }
+  main > section:last-of-type { margin-bottom: 18px; }
+}
+
+/* 2. Pill CTAs with the circular arrow affordance from the reference. */
+.btn { border-radius: 999px; }
+.btn--gold, .btn--ghost { display: inline-flex; align-items: center; gap: 10px; }
+.btn--gold::after {
+  content: "\203A";                 /* single right angle quote — reads as a chevron */
+  display: grid; place-items: center;
+  width: 22px; height: 22px; flex: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .16);           /* dark scrim: the button under it is gold now */
+  font-size: .95em; line-height: 1; padding-bottom: 2px;
+}
+/* The block CTA inside the form centres its label; keep the arrow tucked beside it. */
+.btn--block { justify-content: center; }
+/* No arrow on the sticky bar or nav pill — they are compact and it crowds them. */
+.nav__cta::after, .sticky-buy__btn::after { display: none; }
+
+/* 3. One dark immersive band, like the reference's underwater panel. The science block is
+      the natural place for it: it is the "why trust this" beat. */
+main > .split {
+  background: #0c0c0c;
+  color: #f2f1ee;
+}
+main > .split .section__title { color: #ffffff; }
+main > .split p { color: #c9c7c1; }
+main > .split .checklist li { color: #e8e6e0; }
+main > .split .ic--green { color: var(--gold); }
+/* The button on this band used to need its own gold override to escape the black. Now that gold
+   is the CTA everywhere, it inherits — the override would only be a second place to keep in sync. */
+
+/* 3b. Written reviews sit where the "Inside our facility" video used to. That clip belongs to
+       the Shilajit resin line, so it was off-product here; five short quotes do the same job
+       — proof, right before the FAQ — and cost nothing to load. Own classes rather than
+       light.css's `.review`, which is built around a 9:13 video card.
+
+       These came off the brand's Google Business page, so the tiles are dressed as Google review
+       snippets: Roboto, Google's own greys, #fbbc04 stars and the four-colour mark. That means
+       deliberately NOT inheriting the page's Manrope/gold — a card in the site's own typeface
+       would not read as a quote from somewhere else, which is the whole point. */
+.voices__wall { display: grid; gap: 16px; margin-top: 22px; }
+.voice {
+  margin: 0; display: flex; flex-direction: column; gap: 12px;
+  font-family: Roboto, system-ui, Arial, sans-serif;
+  background: #fff; border: 1px solid #dadce0; border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(60,64,67,.08); padding: 18px 20px;
+}
+.voice blockquote { margin: 0; font-size: .875rem; line-height: 1.55; color: #3c4043; }
+
+/* Card header: avatar, name, source mark — Google's own row order. */
+.gr__head { display: flex; align-items: center; gap: 10px; }
+.gr__avatar {
+  flex: none; width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  color: #fff; font-size: .875rem; font-weight: 500; line-height: 1;
+}
+.gr__avatar--1 { background: #1a73e8; }
+.gr__avatar--2 { background: #0b8043; }
+.gr__avatar--3 { background: #c5221f; }
+.gr__avatar--4 { background: #7b1fa2; }
+.gr__avatar--5 { background: #e37400; }
+.gr__name { flex: 1 1 auto; min-width: 0; font-size: .875rem; font-weight: 500; color: #202124; }
+
+.gr__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.gr__mark { flex: none; width: 18px; height: 18px; }
+.gr__mark--lg { width: 24px; height: 24px; }
+
+/* Google's star amber, not the page's gold — same reason as the typeface. */
+.gr__stars { color: #fbbc04; letter-spacing: 1px; font-size: .95rem; line-height: 1; }
+.star--off { color: #dadce0; }
+
+/* Rating strip above the wall. Honest arithmetic: these five average exactly 4.8. */
+.gr__summary {
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+  font-family: Roboto, system-ui, Arial, sans-serif; margin-top: 4px;
+}
+.gr__score { font-size: 1.35rem; font-weight: 500; color: #202124; line-height: 1; }
+.gr__meta { font-size: .82rem; color: #5f6368; }
+/* "Results may vary" belongs WITH the testimonials, not only in the footer bar — that is where
+   a reader forms the expectation, and where an ad reviewer looks for it. */
+.voices__note {
+  max-width: 62ch; margin: 22px auto 0; text-align: center;
+  font-size: .78rem; line-height: 1.6; color: var(--muted);
+}
+@media (min-width: 700px) { .voices__wall { grid-template-columns: repeat(2, 1fr); } }
+/* Three up, and the trailing pair centred instead of left-hanging. */
+@media (min-width: 1000px) {
+  .voices__wall { grid-template-columns: repeat(6, 1fr); }
+  .voice { grid-column: span 2; }
+  .voice:nth-child(4) { grid-column: 2 / span 2; }
+  .voice:nth-child(5) { grid-column: 4 / span 2; }
+}
+
+/* 3c. Policy popups. The Legal column used to navigate away — and on vedroots.shop it navigated
+       nowhere, since that host serves one page and bounces the rest back. A dialog keeps the
+       reader on the page, which for a legal check mid-purchase is what you want anyway.
+       z-index clears everything else that floats: the WhatsApp FAB (55), its popup (56) and the
+       sticky buy bar (65) — the scrim must cover all three or they punch through the dialog. */
+.policy { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; }
+.policy[hidden] { display: none; }
+.policy__scrim { position: absolute; inset: 0; background: rgba(12, 12, 12, .55); }
+.policy__panel {
+  position: relative; display: flex; flex-direction: column;
+  width: min(680px, 100%); max-height: min(82vh, 760px);
+  background: #fff; border-radius: var(--r-lg); overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .3);
+}
+.policy__bar {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 18px; border-bottom: 1px solid var(--line); background: #fff;
+}
+.policy__title { flex: 1 1 auto; margin: 0; font-size: 1.05rem; letter-spacing: -.01em; }
+.policy__x {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: 50%; background: #fff; cursor: pointer; color: var(--ink-2);
+}
+.policy__x:hover { background: var(--bg-soft); color: var(--ink); }
+.policy__x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.policy__body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 18px 20px 24px; }
+.policy__body:focus-visible { outline: none; }
+.policy__body h3 { font-size: .95rem; margin: 18px 0 6px; color: var(--ink); }
+.policy__body h3:first-child { margin-top: 0; }
+.policy__body p, .policy__body li { font-size: .875rem; line-height: 1.65; color: var(--ink-2); }
+.policy__body p { margin: 0 0 10px; }
+.policy__body ul { margin: 0 0 10px; padding-left: 18px; }
+.policy__body li { margin-bottom: 6px; }
+.policy__body a { color: var(--gold-deep); text-decoration: underline; }
+/* The page must not scroll behind an open dialog. */
+body.is-locked { overflow: hidden; }
+
+/* Support column carries a phone and hours now, so it needs a non-link line. */
+.footer__hours { display: block; font-size: .82rem; color: var(--muted); margin-top: 2px; }
+
+/* 4. Display type: the reference runs large, tight and calm. */
+.hero__title { letter-spacing: -.02em; line-height: 1.06; }
+.section__title { letter-spacing: -.015em; }
+.section__lead { max-width: 58ch; }
+
+/* 5. Panels sit on a tinted canvas, so the card shadows inside them can soften. */
+.order__card { box-shadow: 0 1px 3px rgba(0,0,0,.04), 0 18px 44px rgba(0,0,0,.07); }
+
+/* ==========================================================================
+   6. MOBILE CTA — note, not a rule.
+
+   The mobile CTA on this page is the sticky "Order karein" bar, not an in-form button. That is
+   light.css's design and it needs no override here: below 900px it hides
+   `.step__actions [data-next]` and `button[type="submit"]`, and hides the whole `.step__actions`
+   row when it has no Back button; `.sticky-buy` is shown ONLY below 900px. So mobile gets the bar,
+   desktop gets the in-form button.
+
+   On the AshwaGold page initStickyBuy() completes that design by wiring the bar to #orderForm and
+   relabelling it per step. It keys off #orderForm, so on this page — whose form is #leadForm on
+   purpose, so app.js's initOrderForm and initFbPixel skip it — it made the bar visible and then
+   early-returned: the bar just scrolled to the form while the in-form buttons stayed hidden, so
+   mobile had no working CTA at all.
+
+   That is fixed in js/titanik-lead.js by driving the form FROM the bar, the same way app.js does
+   for AshwaGold. Deliberately NOT by restoring the in-form buttons: that would put two competing
+   CTAs on one small screen.
+   ========================================================================== */

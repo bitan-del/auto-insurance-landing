@@ -1,0 +1,31 @@
+# runtime / local DB (Litestream owns prod; local is throwaway)
+src/data/
+data/
+
+# deps (project is zero-dependency, but just in case)
+**/node_modules/
+
+# OS / editor cruft
+.DS_Store
+*.log
+
+# large local artifacts
+live-source.zip
+*.zip
+
+# recovery scratch + local tooling
+src/_recover/
+**/.claude/
+
+# local secrets (prod uses Cloud Run env + Secret Manager, never a file)
+src/server/config.json
+
+# never commit local OS cruft
+.DS_Store
+**/.DS_Store
+
+# golden-output baselines for tools/analytics-golden.sh — machine-local, regenerated on demand
+.golden/
+
+# this copy: server settings for docker compose (never commit)
+.env

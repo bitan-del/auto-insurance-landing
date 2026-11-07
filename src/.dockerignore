@@ -1,0 +1,13 @@
+# keep secrets, local data and junk out of the image
+server/config.json
+data/
+*.log
+server/server.out.log
+node_modules
+.git
+.gitignore
+.claude
+tools
+README.md
+DEPLOY.md
+_recover/

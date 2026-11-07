@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Nutriherbs Page Builder</title>
+
+<!--
+  GrapesJS visual landing-page editor.
+  CDN versions (verified on unpkg, 2026):
+    grapesjs                 0.23.2  -> dist/grapes.min.js, dist/css/grapes.min.css  (global: grapesjs)
+    grapesjs-preset-webpage  1.0.3   -> dist/index.js  (UMD global: window["grapesjs-preset-webpage"])
+    grapesjs-blocks-basic    1.0.2   -> dist/index.js  (UMD global: window["gjs-blocks-basic"])
+  Served at /admin/builder behind admin basic-auth; same-origin fetches carry credentials.
+-->
+
+<link rel="stylesheet" href="https://unpkg.com/grapesjs@0.23.2/dist/css/grapes.min.css" />
+<style>
+  :root{
+    --nh-bg:#ffffff;
+    --nh-text:#111418;
+    --nh-muted:#6b7280;
+    --nh-border:#e5e7eb;
+    --nh-accent:#1f9d55;
+    --nh-accent-dark:#178045;
+    --nh-soft:#f6f7f9;
+    --nh-bar-h:56px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--nh-text);
+    background:var(--nh-soft);
+  }
+
+  /* ---- Top toolbar ---- */
+  #nh-bar{
+    position:fixed;top:0;left:0;right:0;height:var(--nh-bar-h);
+    display:flex;align-items:center;gap:10px;
+    padding:0 14px;
+    background:var(--nh-bg);
+    border-bottom:1px solid var(--nh-border);
+    z-index:50;
+  }
+  #nh-bar .nh-brand{
+    font-weight:700;font-size:14px;letter-spacing:.2px;
+    white-space:nowrap;margin-right:6px;color:var(--nh-text);
+  }
+  #nh-bar .nh-brand span{color:var(--nh-accent);}
+  #nh-bar label{font-size:11px;color:var(--nh-muted);display:flex;flex-direction:column;gap:2px;flex:0 0 auto;}
+  /* high specificity + fixed height so GrapesJS's grapes.min.css can't bleed in and balloon
+     these toolbar inputs into a tall white slab */
+  #nh-bar label input[type=text]{
+    font-size:13px;height:34px;line-height:1.2;padding:6px 9px;border:1px solid var(--nh-border) !important;
+    border-radius:6px;background:#fff;color:var(--nh-text);outline:none;display:block;width:auto;
+    box-sizing:border-box;margin:0;font-family:inherit;
+  }
+  #nh-bar label input[type=text]:focus{border-color:var(--nh-accent) !important;}
+  #nh-bar label input[readonly]{background:var(--nh-soft);color:var(--nh-muted);cursor:not-allowed;}
+  #nh-slug{width:150px;}
+  #nh-title{width:240px;}
+  /* device switcher */
+  .nh-devs{display:flex;gap:4px;margin-right:4px;flex:0 0 auto;}
+  .nh-devs button{font-size:14px;line-height:1;padding:7px 9px;border:1px solid var(--nh-border);background:#fff;border-radius:6px;cursor:pointer;color:var(--nh-text);}
+  .nh-devs button:hover{background:var(--nh-soft);}
+  .nh-devs button.is-active{background:var(--nh-text);border-color:var(--nh-text);color:#fff;}
+
+  .nh-spacer{flex:1 1 auto;}
+
+  #nh-bar button{
+    font-size:13px;font-weight:600;cursor:pointer;
+    padding:8px 14px;border-radius:6px;border:1px solid var(--nh-border);
+    background:#fff;color:var(--nh-text);white-space:nowrap;
+  }
+  #nh-bar button:hover{background:var(--nh-soft);}
+  #nh-bar button.nh-primary{background:var(--nh-accent);border-color:var(--nh-accent);color:#fff;}
+  #nh-bar button.nh-primary:hover{background:var(--nh-accent-dark);border-color:var(--nh-accent-dark);}
+  #nh-bar button:disabled{opacity:.5;cursor:default;}
+
+  #nh-status{
+    font-size:12px;max-width:340px;line-height:1.3;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  #nh-status.ok{color:var(--nh-accent-dark);}
+  #nh-status.err{color:#dc2626;white-space:normal;}
+  #nh-status.busy{color:var(--nh-muted);}
+
+  /* ---- Editor area fills below the bar ---- */
+  #nh-editor-wrap{
+    position:fixed;top:var(--nh-bar-h);left:0;right:0;bottom:0;
+  }
+  #gjs{height:100%;border:0;}
+
+  /* GrapesJS panels read better on a light admin */
+  .gjs-one-bg{background-color:#fdfdfd;}
+
+  /* ---- Fatal-error screen ---- */
+  #nh-fatal{
+    position:fixed;inset:0;z-index:200;display:none;
+    align-items:center;justify-content:center;background:#fff;padding:24px;
+  }
+  #nh-fatal .box{
+    max-width:480px;text-align:center;
+  }
+  #nh-fatal h2{margin:0 0 10px;font-size:18px;}
+  #nh-fatal p{margin:0 0 8px;color:var(--nh-muted);font-size:14px;line-height:1.5;}
+  #nh-fatal code{background:var(--nh-soft);padding:2px 5px;border-radius:4px;font-size:12px;}
+</style>
+</head>
+<body>
+
+<div id="nh-bar">
+  <div class="nh-brand">Nutri<span>herbs</span> Builder</div>
+
+  <div class="nh-devs" id="nh-devs">
+    <button type="button" data-dev="Desktop" class="is-active" title="Desktop">🖥</button>
+    <button type="button" data-dev="Tablet" title="Tablet">▭</button>
+    <button type="button" data-dev="Mobile" title="Mobile">▮</button>
+  </div>
+
+  <label>Slug
+    <input type="text" id="nh-slug" placeholder="summer-offer" autocomplete="off" autocapitalize="off" spellcheck="false" />
+  </label>
+  <label>Title
+    <input type="text" id="nh-title" placeholder="Page title" autocomplete="off" spellcheck="false" />
+  </label>
+
+  <button type="button" id="nh-save-draft">Save draft</button>
+  <button type="button" id="nh-publish" class="nh-primary">Save &amp; publish</button>
+  <button type="button" id="nh-preview">Preview</button>
+
+  <span class="nh-spacer"></span>
+
+  <span id="nh-status"></span>
+  <button type="button" id="nh-back">Back</button>
+</div>
+
+<div id="nh-editor-wrap">
+  <div id="gjs"></div>
+</div>
+
+<div id="nh-fatal">
+  <div class="box">
+    <h2>Editor failed to load</h2>
+    <p id="nh-fatal-msg">The page builder could not load its assets from the CDN. Check your connection and reload.</p>
+    <p><button type="button" onclick="location.reload()" style="cursor:pointer;padding:8px 16px;border-radius:6px;border:1px solid #e5e7eb;background:#1f9d55;color:#fff;font-weight:600;">Reload</button></p>
+  </div>
+</div>
+
+<!-- Load GrapesJS core + plugins from CDN -->
+<script src="https://unpkg.com/grapesjs@0.23.2/dist/grapes.min.js"></script>
+<script src="https://unpkg.com/grapesjs-preset-webpage@1.0.3/dist/index.js"></script>
+<script src="https://unpkg.com/grapesjs-blocks-basic@1.0.2/dist/index.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  var WA_NUMBER = '918588088955';
+  var SLUG_RE = /^[a-z0-9]([a-z0-9-]{0,78}[a-z0-9])?$/;
+
+  // ---- DOM refs ----
+  var elSlug   = document.getElementById('nh-slug');
+  var elTitle  = document.getElementById('nh-title');
+  var btnDraft = document.getElementById('nh-save-draft');
+  var btnPub   = document.getElementById('nh-publish');
+  var btnPrev  = document.getElementById('nh-preview');
+  var btnBack  = document.getElementById('nh-back');
+  var elStatus = document.getElementById('nh-status');
+
+  function setStatus(msg, kind) {
+    elStatus.textContent = msg || '';
+    elStatus.className = kind || '';
+    elStatus.title = msg || '';
+  }
+
+  function fatal(msg) {
+    var box = document.getElementById('nh-fatal');
+    if (msg) document.getElementById('nh-fatal-msg').textContent = msg;
+    box.style.display = 'flex';
+  }
+
+  // ---- Resolve plugin globals defensively (UMD names can drift) ----
+  function pickGlobal(names) {
+    for (var i = 0; i < names.length; i++) {
+      if (window[names[i]]) return window[names[i]];
+    }
+    return null;
+  }
+
+  if (typeof window.grapesjs === 'undefined') {
+    fatal('GrapesJS core did not load from the CDN (grapes.min.js). Check your connection and reload.');
+    return;
+  }
+
+  var presetPlugin = pickGlobal([
+    'grapesjs-preset-webpage', 'grapesjsPresetWebpage', 'gjsPresetWebpage'
+  ]);
+  var basicPlugin = pickGlobal([
+    'gjs-blocks-basic', 'grapesjs-blocks-basic', 'grapesjsBlocksBasic', 'gjsBlocksBasic'
+  ]);
+
+  if (!presetPlugin || !basicPlugin) {
+    fatal('A GrapesJS plugin failed to load from the CDN (preset-webpage / blocks-basic). Check your connection and reload.');
+    return;
+  }
+
+  var plugins = [basicPlugin, presetPlugin];
+  var pluginsOpts = {};
+  pluginsOpts[(typeof basicPlugin === 'function') ? basicPlugin : 'gjs-blocks-basic'] = {
+    flexGrid: true
+  };
+  pluginsOpts[(typeof presetPlugin === 'function') ? presetPlugin : 'grapesjs-preset-webpage'] = {
+    // keep the default modal export button etc.
+    blocksBasicOpts: { flexGrid: true }
+  };
+
+  // ---- Init editor ----
+  var editor;
+  try {
+    editor = window.grapesjs.init({
+      container: '#gjs',
+      fromElement: false,
+      height: '100%',
+      width: 'auto',
+      storageManager: { type: null },     // we save manually via our REST API
+      plugins: plugins,
+      pluginsOpts: pluginsOpts,
+      deviceManager: {
+        devices: [
+          { name: 'Desktop', width: '' },
+          { name: 'Tablet',  width: '768px', widthMedia: '992px' },
+          { name: 'Mobile',  width: '375px', widthMedia: '575px' }
+        ]
+      }
+    });
+  } catch (e) {
+    fatal('GrapesJS failed to initialise: ' + (e && e.message ? e.message : e));
+    return;
+  }
+
+  // ---- Custom blocks (category "Nutriherbs") ----
+  var bm = editor.BlockManager;
+  var CAT = 'Nutriherbs';
+
+  bm.add('nh-order-form', {
+    label: 'Order form',
+    category: CAT,
+    media: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm1 4h8v2H8V8zm0 4h8v2H8v-2zm0 4h5v2H8v-2z"/></svg>',
+    content: '<iframe src="/order" style="width:100%;min-height:780px;border:0;display:block"></iframe>'
+  });
+
+  bm.add('nh-whatsapp', {
+    label: 'WhatsApp button',
+    category: CAT,
+    media: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18a8 8 0 0 1-4.1-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8 8 0 1 1 12 20zm4.4-5.6c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a6.5 6.5 0 0 1-3.2-2.8c-.2-.4.2-.4.6-1.2.1-.2 0-.3 0-.4l-.7-1.7c-.2-.5-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3-.7.7-.9 1.7-.6 2.7.6 1.9 1.9 3.4 3.7 4.4 1.7 1 2.5.9 3.4.8.5-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1l-.4-.2z"/></svg>',
+    content: {
+      type: 'link',
+      content: 'Chat on WhatsApp',
+      attributes: {
+        href: 'https://wa.me/' + WA_NUMBER,
+        target: '_blank',
+        rel: 'noopener'
+      },
+      style: {
+        display: 'inline-block',
+        'background-color': '#25D366',
+        color: '#ffffff',
+        'font-weight': '700',
+        'text-decoration': 'none',
+        padding: '14px 28px',
+        'border-radius': '999px',
+        'font-size': '16px',
+        'text-align': 'center'
+      }
+    }
+  });
+
+  bm.add('nh-section', {
+    label: 'Section',
+    category: CAT,
+    media: '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+    content: {
+      tagName: 'section',
+      style: {
+        padding: '60px 20px',
+        width: '100%'
+      },
+      components: [{
+        tagName: 'div',
+        style: { 'max-width': '1100px', margin: '0 auto' },
+        components: [{ type: 'text', content: 'Section content' }]
+      }]
+    }
+  });
+
+  bm.add('nh-heading', {
+    label: 'Heading',
+    category: CAT,
+    media: '<svg viewBox="0 0 24 24" width="22" height="22"><text x="3" y="18" font-size="18" font-weight="700" fill="currentColor">H</text></svg>',
+    content: { tagName: 'h2', type: 'text', content: 'Your headline here', style: { 'font-size': '32px', margin: '0 0 12px' } }
+  });
+
+  bm.add('nh-paragraph', {
+    label: 'Paragraph',
+    category: CAT,
+    media: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M4 6h16v2H4zm0 4h16v2H4zm0 4h10v2H4z"/></svg>',
+    content: { tagName: 'p', type: 'text', content: 'Write a short paragraph describing your offer.', style: { 'line-height': '1.6', margin: '0 0 12px' } }
+  });
+
+  bm.add('nh-button', {
+    label: 'Button',
+    category: CAT,
+    media: '<svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="8" width="18" height="8" rx="4" fill="currentColor"/></svg>',
+    content: {
+      type: 'link',
+      content: 'Order now',
+      attributes: { href: '#' },
+      style: {
+        display: 'inline-block',
+        'background-color': '#1f9d55',
+        color: '#ffffff',
+        'font-weight': '700',
+        'text-decoration': 'none',
+        padding: '14px 28px',
+        'border-radius': '8px',
+        'font-size': '16px'
+      }
+    }
+  });
+
+  // ---- Device switcher (our own buttons -> reliable; GrapesJS panel buttons can be flaky) ----
+  var devBtns = document.querySelectorAll('#nh-devs button');
+  function syncDev(name) {
+    for (var i = 0; i < devBtns.length; i++) devBtns[i].classList.toggle('is-active', devBtns[i].getAttribute('data-dev') === name);
+  }
+  for (var di = 0; di < devBtns.length; di++) {
+    devBtns[di].addEventListener('click', function () {
+      var name = this.getAttribute('data-dev');
+      try { editor.setDevice(name); } catch (e) {}
+      syncDev(name);
+    });
+  }
+  editor.on('change:device', function () { try { syncDev(editor.getDevice()); } catch (e) {} });
+
+  // ---- Edit mode detection ----
+  var params = new URLSearchParams(window.location.search);
+  var editSlug = params.get('slug');
+  var isEditMode = !!editSlug;
+
+  if (isEditMode) {
+    elSlug.value = editSlug;
+    elSlug.setAttribute('readonly', 'readonly');
+  }
+
+  // Strip a full HTML document down to body content + collect inline <style>.
+  function importHtmlDoc(raw) {
+    var html = String(raw || '');
+    var css = '';
+    try {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      // gather styles from anywhere in the doc
+      var styles = doc.querySelectorAll('style');
+      for (var i = 0; i < styles.length; i++) css += styles[i].textContent + '\n';
+      var bodyHtml = doc.body ? doc.body.innerHTML : html;
+      editor.setComponents(bodyHtml);
+      if (css.trim()) editor.setStyle(css);
+    } catch (e) {
+      // last-resort: best-effort regex strip
+      var stripped = html
+        .replace(/<!doctype[^>]*>/gi, '')
+        .replace(/<\/?html[^>]*>/gi, '')
+        .replace(/<head[\s\S]*?<\/head>/gi, '')
+        .replace(/<\/?body[^>]*>/gi, '');
+      editor.setComponents(stripped);
+    }
+  }
+
+  function loadExisting() {
+    setStatus('Loading…', 'busy');
+    fetch('/api/admin/pages/' + encodeURIComponent(editSlug), { credentials: 'same-origin' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (data) {
+        if (data.title) elTitle.value = data.title;
+        if (data.slug)  elSlug.value = data.slug;
+
+        var loaded = false;
+        if (typeof data.editor_json === 'string' && data.editor_json.trim()) {
+          try {
+            editor.loadProjectData(JSON.parse(data.editor_json));
+            loaded = true;
+          } catch (e) { /* fall through to html import */ }
+        }
+        if (!loaded && data.html) {
+          importHtmlDoc(data.html);
+          loaded = true;
+        }
+        setStatus(loaded ? 'Loaded "' + (data.title || data.slug) + '"' : 'Loaded (empty page)', 'ok');
+      })
+      .catch(function (e) {
+        setStatus('Could not load page: ' + e.message, 'err');
+      });
+  }
+
+  if (isEditMode) loadExisting();
+
+  // ---- Build full standalone HTML document ----
+  function buildDoc() {
+    var title = elTitle.value.trim() || 'Nutriherbs';
+    var css = editor.getCss() || '';
+    var body = editor.getHtml() || '';
+    var safeTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<title>' + safeTitle + '</title><style>' + css + '</style></head><body>' +
+      body + '</body></html>';
+  }
+
+  // ---- Save / publish ----
+  var saving = false;
+
+  function save(status) {
+    if (saving) return;
+
+    var slug = elSlug.value.trim().toLowerCase();
+    elSlug.value = slug;
+
+    if (!SLUG_RE.test(slug)) {
+      setStatus('Invalid slug. Use lowercase letters, numbers and hyphens (e.g. summer-offer).', 'err');
+      elSlug.focus();
+      return;
+    }
+
+    var payload;
+    try {
+      payload = {
+        slug: slug,
+        title: elTitle.value.trim(),
+        html: buildDoc(),
+        status: status,
+        editorJson: JSON.stringify(editor.getProjectData())
+      };
+    } catch (e) {
+      setStatus('Could not serialise the page: ' + (e && e.message ? e.message : e), 'err');
+      return;
+    }
+
+    saving = true;
+    btnDraft.disabled = btnPub.disabled = true;
+    setStatus(status === 'published' ? 'Publishing…' : 'Saving draft…', 'busy');
+
+    fetch('/api/admin/pages', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) {
+        return r.text().then(function (txt) {
+          var json = null;
+          try { json = txt ? JSON.parse(txt) : null; } catch (e) { /* non-json body */ }
+          if (!r.ok) {
+            var msg = (json && (json.error || json.message)) || txt || ('HTTP ' + r.status);
+            throw new Error(msg);
+          }
+          return json || {};
+        });
+      })
+      .then(function () {
+        // On first publish of a new page, switch to edit mode so further saves update it.
+        if (!isEditMode) {
+          isEditMode = true;
+          editSlug = slug;
+          elSlug.setAttribute('readonly', 'readonly');
+          try {
+            history.replaceState(null, '', '?slug=' + encodeURIComponent(slug));
+          } catch (e) { /* ignore */ }
+        }
+        var verb = status === 'published' ? 'Published' : 'Saved';
+        setStatus(verb + ' — live at /p/' + slug, 'ok');
+      })
+      .catch(function (e) {
+        // Never lose work: editor state untouched, just surface the error.
+        setStatus('Save failed: ' + e.message, 'err');
+      })
+      .then(function () {
+        saving = false;
+        btnDraft.disabled = btnPub.disabled = false;
+      });
+  }
+
+  btnDraft.addEventListener('click', function () { save('draft'); });
+  btnPub.addEventListener('click', function () { save('published'); });
+
+  btnPrev.addEventListener('click', function () {
+    var slug = elSlug.value.trim().toLowerCase();
+    if (!SLUG_RE.test(slug)) {
+      setStatus('Enter a valid slug before previewing.', 'err');
+      elSlug.focus();
+      return;
+    }
+    window.open('/p/' + encodeURIComponent(slug), '_blank', 'noopener');
+  });
+
+  btnBack.addEventListener('click', function () { window.location.href = '/admin'; });
+
+})();
+</script>
+</body>
+</html>

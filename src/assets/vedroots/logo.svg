@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- VedRoots brand mark — SOURCE OF TRUTH for the geometry.
+     Two leaves meeting at a point form a V: V for Ved, leaves for the roots the brand is named
+     after. Filled mass rather than a monoline so it survives a 16px favicon, where the thin
+     stroked marks tested first turned to mush. Colours are the two Titanik golds (deep #856410
+     for the primary leaf, bright #c9a227 for the second) so it sits on the white canvas without
+     a contrast fix. Authored from scratch — no licence ambiguity, a couple of hundred bytes,
+     sharp at any size.
+     server.js inlines a copy of these two paths for the page <head>; keep them in step. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" role="img" aria-label="VedRoots">
+  <title>VedRoots</title>
+  <path d="M50 86 C33 68 22 44 25 18 C45 30 54 60 50 86 Z" fill="#856410"/>
+  <path d="M50 86 C67 68 78 44 75 18 C55 30 46 60 50 86 Z" fill="#c9a227"/>
+</svg>

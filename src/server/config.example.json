@@ -1,0 +1,27 @@
+{
+  "port": 4000,
+  "admin": { "user": "admin", "pass": "change-this-password" },
+  "abandonMinutes": 30,
+  "onlineDiscount": 20,
+  "businessNumber": "919999999999",
+  "whatsapp": {
+    "provider": "log",
+    "meta": {
+      "phoneNumberId": "",
+      "accessToken": "",
+      "template": "abandoned_cart",
+      "language": "en"
+    }
+  },
+  "shopify": {
+    "enabled": false,
+    "shop": "your-store.myshopify.com",
+    "accessToken": "shpat_xxxxxxxxxxxxxxxxxxxx",
+    "apiVersion": "2025-01",
+    "variants": { "10": "REPLACE_VARIANT_ID_10G", "20": "REPLACE_VARIANT_ID_20G", "50": "REPLACE_VARIANT_ID_50G" },
+    "tags": "ashwagold-landing,COD",
+    "webhookSecret": "paste-the-webhook-signing-secret-from-shopify"
+  },
+  "razorpay": { "keyId": "rzp_live_or_test_xxx", "keySecret": "your-razorpay-key-secret" },
+  "googleMaps": { "apiKey": "" }
+}

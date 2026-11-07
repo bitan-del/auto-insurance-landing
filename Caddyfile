@@ -1,0 +1,6 @@
+# DOMAIN comes from .env (e.g. DOMAIN=quotes.example.com). Unset = plain HTTP on :80 by IP,
+# set = automatic HTTPS for that domain (its DNS A record must point at the VPS first).
+{$DOMAIN::80} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}

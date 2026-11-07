@@ -1,0 +1,13 @@
+{
+  "name": "nutriherbs-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Static site server + leads/orders database + abandoned-cart WhatsApp worker for the Nutriherbs landing page.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Khaane ke aadhe ghante baad">
+  <rect width="800" height="600" fill="#faf7ef"/>
+  <circle cx="400" cy="290" r="150" fill="#fdf7e6"/>
+  <g fill="none" stroke="#0c0c0c" stroke-width="9" stroke-linecap="round">
+    <circle cx="330" cy="286" r="86"/>
+    <path d="M244 286 h172" stroke="#c9a227"/>
+    <path d="M330 286 v-58"/>
+  </g>
+  <g fill="none" stroke="#0c0c0c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M486 224 v90 a26 26 0 0 0 26 26 h0 a26 26 0 0 0 26 -26 v-90"/>
+    <path d="M512 224 v66"/>
+    <path d="M590 224 c0 44 -22 44 -22 74 v56" />
+    <path d="M590 224 c0 44 22 44 22 74 h-44"/>
+  </g>
+  <text x="400" y="500" font-family="Manrope, system-ui, sans-serif" font-size="40" font-weight="800" fill="#0c0c0c" text-anchor="middle">Khaane ke 30 min baad</text>
+</svg>

@@ -1,0 +1,66 @@
+name: Deploy to Hostinger VPS
+
+# A push to main runs the checks, then copies the code to the VPS and rebuilds the containers.
+# Needs three repository secrets: VPS_HOST (IP or hostname), VPS_USER (e.g. root) and
+# VPS_SSH_KEY (private key whose public half is in the VPS's authorized_keys). Optional:
+# VPS_PATH (default /opt/auto-insurance). Until VPS_HOST is set the deploy step is skipped.
+# The VPS keeps its own .env (see .env.example) and the `data` volume; neither is touched here.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false   # never interrupt an in-flight deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PATH: ${{ secrets.VPS_PATH || '/opt/auto-insurance' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node for regression checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check source attribution
+        run: |
+          node --check src/server/server.js
+          node --test tools/attribution-fixture.mjs
+          # every landing page (code or builder, incl. ones added later) carries the heat map +
+          # recording scripts, sends the ad parameters, and previews safely — see the file header
+          node --test tools/landing-defaults.mjs
+
+      - name: Skip deploy (no VPS configured yet)
+        if: env.VPS_HOST == ''
+        run: echo "VPS_HOST secret not set — checks passed, nothing deployed."
+
+      - name: Copy code to the VPS
+        if: env.VPS_HOST != ''
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          SSH="ssh -i $HOME/.ssh/deploy_key"
+          $SSH "$VPS_USER@$VPS_HOST" "mkdir -p '$VPS_PATH'"
+          rsync -az --delete --exclude .git --exclude .env -e "$SSH" ./ "$VPS_USER@$VPS_HOST:$VPS_PATH/"
+
+      - name: Rebuild and restart
+        if: env.VPS_HOST != ''
+        run: |
+          ssh -i ~/.ssh/deploy_key "$VPS_USER@$VPS_HOST" \
+            "cd '$VPS_PATH' && test -f .env && COMMIT_SHA=${{ github.sha }} docker compose up -d --build && docker image prune -f"

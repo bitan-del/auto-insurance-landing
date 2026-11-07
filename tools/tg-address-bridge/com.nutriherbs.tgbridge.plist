@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.nutriherbs.tgbridge</string>
+
+  <!-- Runs from ~/nutri-tg-bridge, NOT this repo copy on ~/Desktop. macOS TCC
+       denies a launchd agent access to Desktop unless its binary holds Full Disk
+       Access, and a venv python does not — the agent dies with
+       "PermissionError: Operation not permitted: .venv/pyvenv.cfg". Same reason
+       com.edith.listener runs from ~/edith. This repo stays the source of truth;
+       after editing a .py here, sync it:
+         cp bridge.py parse.py login.py ~/nutri-tg-bridge/
+         launchctl kickstart -k gui/$(id -u)/com.nutriherbs.tgbridge -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/bitan/nutri-tg-bridge/.venv/bin/python</string>
+    <string>/Users/bitan/nutri-tg-bridge/bridge.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/Users/bitan/nutri-tg-bridge</string>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <!-- Restart on a crash, but NOT on a clean exit: a clean exit here means the
+         session is gone or the config is wrong, and relaunching in a loop would
+         just hammer Telegram's auth. Fix the cause, then load it again. -->
+    <key>Crashed</key>
+    <true/>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+
+  <key>StandardOutPath</key>
+  <string>/Users/bitan/nutri-tg-bridge/bridge.out</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/bitan/nutri-tg-bridge/bridge.err</string>
+</dict>
+</plist>

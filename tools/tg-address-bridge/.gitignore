@@ -1,0 +1,8 @@
+.env
+runtime.json
+*.session
+*.session-journal
+__pycache__/
+.venv/
+bridge.out
+bridge.err

@@ -1,0 +1,4 @@
+rrweb-record-2.1.6.min.js and rrweb-player-2.1.6.min.{js,css} are unmodified builds of
+@rrweb/record 2.1.6 and rrweb-player 2.1.6 (https://github.com/rrweb-io/rrweb), taken from the
+npm registry, licensed MIT (see the package.json "license" field of each package).
+Only the trailing sourceMappingURL comment itself was removed, since the maps are not shipped.

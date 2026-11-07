@@ -1,0 +1,1384 @@
+/* ═══════════════════════════════════════════════════════════
+   Nutriherbs — Skin Glow Glutathione (PDP)
+   Layout measured from yourhappylife.com; copy & palette from nutriherbs.in.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Design tokens — Nutriherbs ───────────────────────────────
+   Sampled from nutriherbs.in: black CTAs, lime accent, warm beige
+   section fills, Helvetica Neue throughout.                      */
+:root{
+  --brand:#9DAA00;              /* olive-lime — sampled from the pack artwork */
+  --brand-bright:#B1BB33;
+  --brand-d:#7F8A00;             /* hover for olive buttons */
+  --brand-tint:rgba(157,170,0,.16);
+  --cta:#000;                   /* buttons                        */
+  --cta-hover:#2A2A2A;
+  --beige:#EDF0DD;              /* pale lime — artwork section fill */
+  --beige-soft:#F5F7EA;
+  --gold:#E2AE25;
+  --gold-tint:rgba(226,174,37,.12);
+  --star:#FFCF2A;
+  --success:#4CB561;
+  --buy:#E4720E;                /* purchase-only accent — reserved for Buy Now, used nowhere else */
+  --buy-bright:#F59321;
+  --buy-d:#C65E08;              /* Buy Now hover */
+  --buy-tint:rgba(228,114,14,.12);
+
+  --ink:#121212;
+  --ink-soft:rgba(18,18,18,.75);
+  --ink-muted:rgba(18,18,18,.55);
+  --near-black:#111;
+  --grey-700:#121212;
+  --grey-500:#6B6B6B;
+  --grey-300:#D8D8D8;
+  --line:#E9E9E9;
+  --marquee-bg:#121212;
+
+  --f8:#F7F7F7;
+  --fa:#FAFAFA;
+  --f5:#F4F4F4;
+
+  --container-lg:1860px;   /* hero is near-full-bleed; 1380 inner @1440, 1860 @1920 */
+  --container:1354px;
+  --gutter:21.6px;
+  --hero-gutter:30px;
+
+  --font:"Helvetica Neue","HelveticaNeue",Helvetica,Arial,sans-serif;
+  --font-head:"Helvetica Neue","HelveticaNeue",Helvetica,Arial,sans-serif;
+}
+
+/* ── Reset ────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;overflow-x:hidden}
+body{
+  margin:0;
+  font-family:var(--font);
+  font-size:13px;
+  font-weight:300;
+  line-height:1.65;
+  color:var(--ink);
+  background:#fff;
+  overflow-x:hidden;
+}
+
+img,video{max-width:100%;display:block}
+ul{margin:0;padding:0;list-style:none}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+h1,h2,h3,p{margin:0}
+input,select{font:inherit}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* max-width includes the gutters, so the inner content matches the source exactly */
+.container{max-width:calc(var(--container) + var(--gutter)*2);margin-inline:auto;padding-inline:var(--gutter)}
+.container--lg{
+  max-width:calc(var(--container-lg) + var(--hero-gutter)*2);
+  padding-inline:var(--hero-gutter);
+}
+.relative{position:relative}
+.index-section{position:relative}
+
+/* ═══════ 1. ANNOUNCEMENT BAR ═══════ */
+.announcement-section{background:var(--grey-700);height:41px;display:flex;align-items:center;overflow:hidden}
+.top-bar{width:100%;overflow:hidden}
+.announcement-section .container{overflow:hidden}
+.wrap-for{display:flex;gap:10.8px;width:max-content;animation:marquee-l 40s linear infinite}
+.scroll-wrapper{display:flex;gap:10.8px;align-items:center;flex:none}
+.scroll-wrapper span{color:#fff;font-size:14.4px;white-space:nowrap;padding-inline:10.8px;position:relative}
+.scroll-wrapper span+span::before{
+  content:"";position:absolute;left:-10.8px;top:50%;transform:translateY(-50%);
+  width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.6);
+}
+@keyframes marquee-l{from{transform:translateX(0)}to{transform:translateX(-25%)}}
+
+/* ═══════ 2. HEADER ═══════ */
+.helth-header{position:relative;z-index:60;background:#fff}
+.x-header{
+  max-width:calc(var(--container-lg) + var(--hero-gutter)*2);
+  margin-inline:auto;min-height:clamp(62px,4.4vw,86px);
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  padding-inline:clamp(20px,2.6vw,52px);position:relative;
+}
+/* Divider sits inside the container, not full-bleed */
+.helth-header::after{
+  content:"";display:block;height:1px;background:var(--line);
+  max-width:var(--container-lg);margin-inline:auto;
+}
+.header__burger{display:none;justify-self:start;color:var(--ink)}
+.header__primary-nav>ul{display:flex;gap:clamp(16px,1.9vw,38px);align-items:center}
+.header__primary-nav-item>a{
+  font-size:clamp(13px,0.98vw,19px);color:var(--ink);padding:4px 0;display:inline-block;
+  transition:color .18s;
+}
+.header__primary-nav-item>a:hover{color:var(--cta)}
+.header__logo{justify-self:center;display:block}
+/* Nutriherbs mark is ~1.66:1, so drive it off height to fit the header bar */
+.header__logo-image{height:clamp(36px,3vw,58px);width:auto;object-fit:contain}
+.header__secondary-nav>ul{display:flex;gap:clamp(14px,1.3vw,26px);justify-content:flex-end;align-items:center}
+.header__secondary-nav a{color:var(--ink);display:grid;place-items:center;transition:color .18s}
+.header__secondary-nav a svg{width:clamp(21px,1.4vw,27px);height:clamp(21px,1.4vw,27px)}
+.header__secondary-nav a:hover{color:var(--cta)}
+.header__cart-link{position:relative}
+.cart-count{
+  position:absolute;top:-5px;right:-7px;background:var(--cta);color:#fff;
+  font-size:10px;font-weight:700;min-width:16px;height:16px;border-radius:999px;
+  display:grid;place-items:center;padding-inline:3px;
+}
+
+/* Mega menu */
+.megamenu-outline{
+  position:absolute;top:calc(100% - 4px);left:var(--gutter);right:var(--gutter);
+  background:#fff;border-radius:25px;padding:24px 34px 34px;
+  box-shadow:0 20px 50px rgba(0,0,0,.10);
+  opacity:0;visibility:hidden;transform:translateY(-8px);
+  transition:opacity .22s,transform .22s,visibility .22s;z-index:70;
+}
+.megamenu-outline.is-open{opacity:1;visibility:visible;transform:translateY(0)}
+.megamenu-tabs-wrap{display:flex;gap:24px;margin-bottom:22px}
+.megamenu-tab{font-size:16px;color:#121212;cursor:pointer;padding-bottom:6px;border-bottom:2px solid transparent}
+.megamenu-tab.active{color:var(--cta);border-bottom-color:var(--cta)}
+.megamenu-inside{display:none;grid-template-columns:186px 1fr;gap:28px}
+.megamenu-inside.active{display:grid}
+.mm-side li{
+  font-size:15px;color:var(--grey-700);padding:9px 14px;border-radius:10px;cursor:pointer;transition:.18s;
+}
+.mm-side li:hover,.mm-side li.active{background:var(--beige);color:var(--cta);font-weight:600}
+.mm-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:16px}
+.mm-card{text-align:center}
+.mm-card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--f8)}
+.mm-card span{display:block;margin-top:8px;font-size:13px;color:var(--grey-700)}
+
+/* ═══════ 3. MAIN PRODUCT ═══════ */
+.section-spacing{padding-block:2.5rem}
+.section-spacing--tight{padding-block:clamp(18px,2vw,40px) clamp(28px,3vw,58px)}
+/* Column ratio measured off the source: 1.15 : 1 : 1 */
+.product{
+  display:grid;
+  grid-template-columns:1.15fr 1fr 1fr;
+  gap:0 clamp(26px,2.15vw,44px);
+  align-items:start;
+}
+
+/* ── Gallery ── */
+.product-gallery{display:flex;flex-direction:row-reverse;gap:clamp(10px,0.9vw,20px);position:relative;min-width:0}
+.product-gallery__image-list{
+  flex:1;min-width:0;aspect-ratio:1;border-radius:12px;
+  background:#fff;position:relative;overflow:hidden;
+}
+.product-gallery__image-list img{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  opacity:0;transition:opacity .28s ease;
+}
+.product-gallery__image-list img.is-active{opacity:1}
+.product-gallery__thumbnail-list{
+  width:clamp(44px,3vw,58px);flex:none;
+  display:flex;flex-direction:column;gap:clamp(9px,0.8vw,16px);
+  position:sticky;top:100px;align-self:flex-start;
+}
+.product-gallery__thumbnail-list button{
+  width:100%;aspect-ratio:1;border-radius:6px;overflow:hidden;
+  border:1px solid var(--line);padding:0;background:#fff;transition:border-color .18s;
+}
+.product-gallery__thumbnail-list button img{width:100%;height:100%;object-fit:contain}
+.product-gallery__thumbnail-list button.is-active{border-color:var(--ink);border-width:1.5px}
+
+/* ── Middle column ── */
+.entire-wrap{min-width:0;padding-top:clamp(6px,0.8vw,18px)}
+.freds{display:flex;align-items:center;gap:clamp(8px,0.65vw,13px)}
+.freds img{width:clamp(48px,3.9vw,76px);height:auto;object-fit:contain}
+.freds span{font-size:clamp(13px,0.93vw,18px);color:var(--cta)}
+.h1-promo{
+  margin-top:clamp(10px,0.9vw,18px);
+  font-size:clamp(24px,2vw,40px);font-weight:400;line-height:1.16;
+  letter-spacing:-.2px;color:var(--ink);
+}
+.pdp-desc-plain{
+  margin-top:clamp(10px,0.85vw,17px);
+  font-size:clamp(15px,0.99vw,20px);font-weight:300;line-height:1.62;color:#3B3B3B;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;
+}
+.pdp-desc-plain.is-expanded{-webkit-line-clamp:unset;overflow:visible}
+.pdp-desc-readmore{
+  margin-top:clamp(8px,0.7vw,15px);
+  font-size:clamp(14px,0.95vw,19px);font-weight:500;color:var(--cta);padding:0;
+}
+.pdp-desc-readmore:hover{text-decoration:underline;text-underline-offset:3px}
+/* Star rating directly under the title — social proof before the fold, not buried */
+.pdp-hero-rating{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  margin-top:clamp(8px,0.7vw,14px);
+  font-size:clamp(13px,0.9vw,17px);color:var(--ink);text-decoration:none;
+}
+.pdp-hero-rating .stars{font-size:clamp(15px,1vw,19px)}
+.pdp-hero-rating__txt strong{font-weight:700}
+.pdp-hero-rating__link{
+  color:var(--ink-soft);text-decoration:underline;text-underline-offset:3px;margin-left:2px;
+}
+/* Reassurance strip under the Buy button — COD + lab-tested + free shipping */
+.buy-reassure{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:8px 16px;margin-top:12px;
+}
+.buy-reassure__item{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:clamp(12px,0.82vw,15px);font-weight:500;color:var(--ink-soft);
+}
+.buy-reassure__item svg{color:var(--brand);flex:none}
+
+/* Tabs card */
+.product-tabs-wrapper{
+  margin-top:clamp(20px,1.9vw,40px);background:#fff;
+  border:1px solid #E3E3E3;border-radius:10px;overflow:hidden;
+}
+.tabs-nav{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #E3E3E3}
+.tab-btn{
+  min-height:clamp(44px,3.3vw,64px);display:grid;place-items:center;text-align:center;
+  font-size:clamp(13px,0.89vw,18px);font-weight:600;color:#2B2B2B;padding:10px 8px;
+  border-right:1px solid #E3E3E3;cursor:pointer;transition:background .18s,color .18s;
+}
+.tab-btn:last-child{border-right:0}
+.tab-btn.active{background:#121212;color:#fff}
+.tabs-pane-container{padding:clamp(14px,1.15vw,24px) clamp(16px,1.5vw,32px)}
+.tab-pane{display:none}
+.tab-pane.show{display:block}
+.tab-pane ul{list-style:disc;padding-left:clamp(20px,1.5vw,32px)}
+.tab-pane li{
+  font-size:clamp(14px,0.94vw,19px);font-weight:300;line-height:1.85;color:#2B2B2B;
+}
+.tab-pane li::marker{color:#555}
+
+/* ── Buy box ── */
+.product-info{
+  position:sticky;top:96px;min-width:0;
+  border:1px solid #E6E6E6;border-radius:16px;
+  padding:clamp(18px,1.75vw,36px);background:#fff;
+}
+.top-block{display:flex;gap:clamp(14px,1.2vw,26px);align-items:flex-start;justify-content:space-between}
+.seelable{
+  font-size:clamp(26px,2.15vw,44px);font-weight:400;color:var(--ink);
+  line-height:1.1;width:min-content;   /* forces the "Select / Pack" wrap */
+}
+.riew-wrap{display:flex;flex-direction:column;gap:clamp(8px,0.7vw,14px);align-items:flex-end;flex:none}
+.ratn-wrap{display:flex;align-items:center;gap:clamp(7px,0.55vw,11px)}
+.stars{color:#FFCF2A;font-size:clamp(15px,1.06vw,21px);letter-spacing:1.5px;line-height:1}
+.star-half{color:#F2E3AE}
+.reviews-link{
+  font-size:clamp(13px,0.92vw,18px);color:var(--ink);
+  text-decoration:underline;text-underline-offset:3px;
+}
+.bought-text{
+  display:flex;align-items:flex-start;gap:clamp(6px,0.5vw,10px);
+  font-size:clamp(12px,0.83vw,16px);font-weight:300;color:var(--ink);
+  max-width:clamp(150px,10.5vw,205px);text-align:left;line-height:1.35;
+}
+.bought-text svg{flex:none;width:clamp(17px,1.15vw,23px);height:clamp(17px,1.15vw,23px);margin-top:1px}
+
+/* Variant picker */
+.variant-picker{margin-top:clamp(16px,1.4vw,30px)}
+.variant-picker__option{border:0;margin:0;padding:0;min-width:0}
+.variant-picker__option-values{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(7px,0.62vw,13px);
+  padding-top:clamp(19px,1.45vw,30px);   /* headroom for the ribbons */
+}
+.block-swatch{
+  position:relative;display:flex;flex-direction:column;
+  border:1px solid #DCDCDC;border-radius:12px;background:#fff;
+  cursor:pointer;transition:border-color .18s,background .18s;text-align:center;min-width:0;
+}
+.block-swatch:hover{border-color:var(--ink)}
+.variant-tags{
+  position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+  width:88%;background:var(--brand);color:#000;
+  font-size:clamp(10.5px,0.72vw,14px);font-weight:700;line-height:1.25;
+  padding:clamp(4px,0.34vw,7px) 4px;border-radius:8px 8px 0 0;white-space:nowrap;
+}
+.oneclass{
+  flex:1;padding:clamp(13px,1.05vw,22px) clamp(5px,0.45vw,10px) clamp(12px,1vw,20px);
+  color:var(--ink-soft);display:flex;flex-direction:column;
+}
+.pack-name{font-size:clamp(13.5px,0.99vw,20px);font-weight:400;color:inherit;line-height:1.25}
+.pack-qty{font-size:clamp(11.5px,0.78vw,15px);font-weight:300;margin-top:2px}
+.pack-mrp{font-size:clamp(11.5px,0.79vw,16px);text-decoration:line-through;margin-top:clamp(10px,0.95vw,20px)}
+.pack-price{font-size:clamp(17px,1.3vw,26px);font-weight:400;color:var(--ink);line-height:1.25;margin-top:2px}
+.pack-off{font-size:clamp(11.5px,0.84vw,17px);font-weight:300;margin-top:3px}
+.capsule-per{
+  margin-top:auto;background:var(--cta);color:#fff;
+  font-size:clamp(11.5px,0.86vw,17px);font-weight:600;
+  padding:clamp(7px,0.6vw,12px) 4px;border-radius:0 0 11px 11px;line-height:1.2;
+}
+/* selected state */
+.block-swatch.is-selected{background:var(--brand-tint);border-color:var(--ink)}
+.block-swatch.is-selected .oneclass{color:var(--ink)}
+input[name="pack"]:focus-visible + .block-swatch{outline:2px solid var(--ink);outline-offset:2px}
+
+.mrp-note{font-size:clamp(12.5px,0.85vw,17px);font-weight:300;color:var(--ink);margin-top:clamp(12px,1.05vw,22px)}
+
+/* Offers */
+.ofafer-tab{
+  margin-top:clamp(14px,1.25vw,26px);
+  background:rgba(226,174,37,.10);border:1px solid rgba(226,174,37,.55);
+  border-radius:12px;padding:clamp(14px,1.25vw,26px);
+}
+.ofe-texg{font-size:clamp(14px,1vw,20px);font-weight:400;color:var(--ink)}
+.wrapess{display:flex;margin-top:clamp(8px,0.7vw,15px)}
+.get-offer{display:flex;align-items:center;gap:clamp(5px,0.45vw,9px);flex-wrap:wrap}
+.cart-icon-wrap,.ticket-icon{
+  flex:none;width:clamp(18px,1.25vw,25px);height:clamp(14px,0.95vw,19px);
+  border:1.6px solid #121212;border-radius:3px;position:relative;
+}
+.cart-icon-wrap::after,.ticket-icon::after{
+  content:"";position:absolute;top:50%;left:-1.6px;right:-1.6px;height:0;
+  border-top:1.6px dotted #121212;transform:translateY(-50%);
+}
+.cart-icon-wrap svg{display:none}
+.get-offer .keep-visible-text{font-size:clamp(16px,1.25vw,25px);font-weight:400;color:var(--ink)}
+.ruppeicon{margin-left:clamp(3px,0.25vw,5px)}
+.offer-note{font-size:clamp(10px,0.66vw,13px);font-weight:400;color:var(--grey-500);margin-left:clamp(4px,0.35vw,7px)}
+.bro-wrap{display:flex;flex-direction:column;margin-top:clamp(10px,0.9vw,19px)}
+.offer-tag-ul{display:flex;flex-direction:column;gap:clamp(9px,0.8vw,17px)}
+.offer-tag-lwrap{display:flex;align-items:center;gap:clamp(8px,0.7vw,14px);font-size:clamp(14px,0.99vw,20px)}
+.offer-code{font-weight:300;color:var(--ink)}
+.check-now{
+  background:#121212;color:#fff;font-weight:700;
+  font-size:clamp(12px,0.85vw,17px);padding:clamp(5px,0.45vw,9px) clamp(11px,0.9vw,18px);
+  border-radius:7px;text-decoration:none;transition:filter .18s;
+}
+.check-now:hover{filter:brightness(1.12)}
+
+/* Pincode */
+.pincode-wrap{margin-top:clamp(16px,1.4vw,30px)}
+.pc-label{display:block;font-size:clamp(14px,0.98vw,19px);font-weight:700;color:#121212;margin-bottom:clamp(8px,0.7vw,14px)}
+.pc-input-wrap{
+  display:flex;align-items:center;background:var(--brand-tint);border-radius:999px;
+  padding:clamp(11px,0.95vw,19px) clamp(16px,1.35vw,28px);
+}
+.pc-input{flex:1;border:0;background:transparent;font-size:clamp(14px,0.93vw,18px);color:#000;outline:none;min-width:0}
+.pc-input::placeholder{color:rgba(0,0,0,.5)}
+.pc-btn{margin-left:10px;display:flex;align-items:center}
+.pc-btn svg{width:clamp(18px,1.2vw,24px);height:clamp(18px,1.2vw,24px)}
+.pc-message{font-size:clamp(12px,0.82vw,16px);color:#666;min-height:18px;margin-top:clamp(7px,0.6vw,13px)}
+.pc-message.is-detecting::before{content:"🔍 "}
+.pc-message.is-ok{color:#2E7D32}
+.pc-message.is-err{color:#C0392B}
+
+/* Buy buttons */
+.buy-buttons{display:flex;gap:clamp(10px,0.9vw,19px);margin-top:clamp(16px,1.5vw,32px)}
+.button--outline{
+  flex:1;min-height:clamp(46px,3.5vw,68px);border:1px solid #1C1C1C;border-radius:999px;
+  background:#fff;font-size:clamp(15px,1.02vw,20px);font-weight:500;color:var(--ink);
+  text-transform:none;transition:background .18s,color .18s;
+}
+.button--outline:hover{background:var(--ink);color:#fff}
+.buy-now-btn{
+  flex:1;min-height:clamp(46px,3.5vw,68px);border-radius:999px;
+  /* Same olive as the header's Order Now (.btn--gold), so the page has one buy colour
+     rather than a black primary competing with a green one. --brand, not --green:
+     --green is scoped to .announce/.nav/.lxfoot and does not resolve out here. */
+  background:var(--brand);color:#fff;box-shadow:0 6px 18px rgba(92,125,36,.28);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  line-height:1.15;transition:background .18s;
+}
+.buy-now-btn:hover{background:var(--brand-d)}
+.buy-now-btn__main{font-size:clamp(15px,1.02vw,20px);font-weight:700}
+.buy-now-btn__sub{font-size:clamp(9px,0.63vw,13px);font-weight:400;opacity:.95;margin-top:1px}
+
+.freshipping{margin-top:clamp(16px,1.4vw,30px)}
+.payment-taga{width:100%;height:auto;object-fit:contain}
+
+/* ── Floating WhatsApp ── */
+.wa-float{
+  position:fixed;right:clamp(14px,1.2vw,26px);bottom:clamp(80px,6vw,110px);z-index:90;
+  width:clamp(48px,3.6vw,64px);height:clamp(48px,3.6vw,64px);border-radius:50%;
+  background:#25D366;display:grid;place-items:center;
+  box-shadow:0 4px 16px rgba(0,0,0,.22);transition:transform .18s;
+}
+.wa-float:hover{transform:scale(1.06)}
+.wa-float svg{width:60%;height:60%}
+
+/* ═══════ 4. SCROLLING MARQUEE ═══════ */
+.shopify-section--scrolling-content{background:var(--marquee-bg)}
+.scroll-strip{padding-block:16px;overflow:hidden}
+.scrolling-content{display:flex;width:max-content;animation:marquee-l2 38s linear infinite}
+.scrolling-content__item{display:flex;align-items:center;flex:none}
+.scrolling-content__text{color:#fff;font-size:18px;line-height:1.65;margin-inline:10px;white-space:nowrap}
+.scrolling-content__image{width:12px;height:12px;flex:none;margin-inline:10px}
+.scrolling-content__image img{width:12px;height:12px}
+@keyframes marquee-l2{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ═══════ 5. SHOPPABLE VIDEO CARDS (Quinn) ═══════
+   Source card is 220×360 intrinsic, rendered ~274×452 at 1920. */
+.quinn-cards-section{background:#fff;padding-block:clamp(38px,4.4vw,88px) clamp(44px,5.2vw,102px)}
+.quinn-cards{width:100%}
+.quinn-slider{
+  display:flex;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none;
+  padding-inline:16px;
+}
+.quinn-slider::-webkit-scrollbar{display:none}
+.quinn-track{
+  display:flex;gap:clamp(10px,1vw,20px);margin-inline:auto;   /* centres when it fits */
+}
+.quinn-card{
+  position:relative;flex:none;
+  width:clamp(158px,14.3vw,282px);aspect-ratio:220/360;
+  border-radius:10px;overflow:hidden;background:#111;
+  box-shadow:0 2px 10px rgba(0,0,0,.08);
+}
+.quinn-video-container{position:absolute;inset:0}
+.quinn-video-container video{width:100%;height:100%;object-fit:cover;display:block}
+.quinn-card-caption{
+  position:absolute;left:0;right:0;bottom:0;z-index:2;
+  padding:clamp(22px,2vw,40px) clamp(9px,0.6vw,13px) clamp(13px,1.25vw,25px);
+  font-size:clamp(13px,0.95vw,19px);font-weight:700;color:#fff;line-height:1.25;
+  text-shadow:0 1px 3px rgba(0,0,0,.35);
+  background:linear-gradient(to top,rgba(0,0,0,.28),transparent);
+  pointer-events:none;
+}
+
+/* ═══════ Shared section furniture ═══════ */
+.con-container{padding-inline:var(--gutter);max-width:1440px;margin-inline:auto}
+.top-wes{display:flex;flex-direction:column;gap:14.4px;align-items:flex-start;padding-top:0}
+.top-wes.center{align-items:center;text-align:center}
+.top-tag{
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:400;line-height:1.2;text-transform:uppercase;color:var(--ink);
+  background:#fff;border:1px solid var(--beige);border-radius:50px;padding:10px 18px;
+}
+.h2-title{font-size:48px;font-weight:400;line-height:1.2;letter-spacing:1px;color:var(--ink)}
+.top-text{font-size:18px;font-weight:300;line-height:1.5;color:var(--ink)}
+
+/* ═══════ 6. USP SECTION ═══════ */
+.usp-changer{padding-block:clamp(20px,2vw,40px)}
+.usp-container{
+  max-width:calc(var(--container-lg) + 4px);margin-inline:auto;
+  background:var(--beige);border-radius:32px;
+  padding:clamp(22px,2.1vw,40px);
+}
+/* Heading block reserves the height of the floating jar */
+.top-wrds{
+  position:relative;display:flex;justify-content:space-between;align-items:flex-start;gap:24px;
+  min-height:clamp(215px,22.5vw,430px);
+}
+.top-wrds .top-wes{max-width:60%;padding-top:clamp(26px,4.05vw,80px);gap:clamp(12px,1.05vw,20px)}
+.top-wrds .h2-title{font-size:clamp(28px,30px + 1.25vw,56px);line-height:1.22}
+.ihop{
+  position:absolute;top:0;right:0;
+  width:clamp(170px,21vw,400px);height:auto;object-fit:contain;pointer-events:none;
+}
+.usp-divider{height:1px;background:rgba(18,18,18,.10);margin-top:clamp(14px,1.3vw,26px)}
+
+.uspswiper{margin-top:clamp(16px,1.4vw,28px)}
+.usp-wrapper{display:grid;grid-template-columns:repeat(5,1fr);gap:clamp(10px,1.25vw,25px)}
+.usp-slide{min-width:0}
+.usp-wrap{
+  height:100%;background:var(--f8);border-radius:12px;
+  padding:clamp(16px,1.3vw,26px);
+  display:flex;flex-direction:column;
+  transition:background .25s ease,transform .25s ease,box-shadow .25s ease;
+}
+.usp-svg-wrap{font-size:32px;font-weight:400;color:var(--ink);line-height:1.2;transition:color .25s ease}
+.usp-unit{font-size:.72em}
+.uspt{margin-top:clamp(14px,1.15vw,23px)}
+.uspi p{font-size:20px;font-weight:400;color:var(--ink);line-height:1.35;transition:color .25s ease}
+.uspes{font-size:18px;font-weight:300;line-height:1.7;color:rgba(18,18,18,.75);margin-top:clamp(9px,0.75vw,15px);transition:color .25s ease}
+
+/* Hover — card flips to deep brick red, all text to white */
+.usp-wrap:hover{
+  background:#121212;transform:scale(1.03);
+  box-shadow:0 8px 24px rgba(18,18,18,.20);
+}
+.usp-wrap:hover .usp-svg-wrap,
+.usp-wrap:hover .uspi p,
+.usp-wrap:hover .uspes{color:#fff}
+
+/* ═══════ 7. TIMELESS ═══════ */
+.time-section{padding-block:clamp(20px,2vw,40px)}
+.grid-s-wra{display:grid;grid-template-columns:1fr 1fr;gap:21.6px}
+/* Framed pane, as on the source: #FAFAFA fill, 45px padding, 28.8px radius.
+   The chart fills the padded content box, so the pane height follows the
+   artwork's aspect rather than being pinned. */
+.gsdleft{
+  background:var(--fa);border-radius:28.8px;
+  display:flex;align-items:center;justify-content:center;padding:45px;
+}
+.gsdleft img{width:100%;max-width:100%;height:auto;object-fit:contain}
+/* Video is 1080×1920 portrait; absolute-positioning it stops its intrinsic
+   height driving the row, so the chart pane sets the height and the clip crops. */
+.gsdright{position:relative;border-radius:28.8px;overflow:hidden;background:#000}
+.gsdright video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+
+/* ═══════ 8. CLINICAL STUDIES ═══════ */
+.clinicalresult-section{padding-block:36px}
+.grid-f-wra{display:grid;grid-template-columns:1fr 1fr;gap:21.6px}
+.gdleft{border-radius:28.8px;overflow:hidden;background:var(--fa)}
+.gdleft img{width:100%;height:100%;object-fit:cover;min-height:600px}
+.gdright{background:var(--fa);border-radius:28.8px;padding:28.8px;display:flex;flex-direction:column}
+.ph-wses{align-items:flex-start}
+.ph-title{font-size:40px}
+.ph-text{text-align:left}
+.ph-grid-cycle{display:flex;flex-wrap:wrap;gap:7.2px;margin-top:28px}
+.grid-blosd{
+  flex:1 1 190px;min-width:190px;background:var(--beige);border-radius:14.4px;
+  padding:28.8px 14.4px;display:flex;flex-direction:column;align-items:center;text-align:center;
+}
+.gridsd{flex:1;width:100%}
+.nubder{font-size:36px;font-weight:400;color:var(--ink);line-height:1.3}
+.numb-tex{
+  font-size:18px;font-weight:300;line-height:1.5;color:var(--ink);text-align:center;
+  margin-top:14.4px;padding-top:14.4px;border-top:1px solid rgba(18,18,18,.10);
+}
+.opentb{
+  font-size:16.2px;color:var(--ink);margin-top:18px;
+  text-decoration:underline;text-underline-offset:3px;
+}
+.opentb:hover{color:var(--cta)}
+
+/* ═══════ 9. WHY IT WORKS ═══════ */
+.game-changer{padding-block:36px}
+.conswiper{margin-top:28px;overflow-x:auto;scrollbar-width:none}
+.conswiper::-webkit-scrollbar{display:none}
+.con-wrapper{display:flex;gap:16px;width:max-content}
+.con-slide{flex:none;width:330px}
+.con-wrap{
+  height:100%;min-height:261px;background:var(--f5);border-radius:12px;padding:34px 26px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+}
+.cont{display:flex;flex-direction:column;align-items:center;gap:14px}
+.von-svg-wrap{
+  width:76px;height:76px;border-radius:50%;background:var(--cta);
+  display:grid;place-items:center;
+}
+.con-title{font-size:20px;font-weight:400;color:var(--ink);line-height:1.35}
+.con-text{font-size:15px;font-weight:300;line-height:1.6;color:rgba(18,18,18,.75)}
+
+/* ═══════ 10. PERFORMANCE ═══════ */
+.performance-section{padding-block:36px}
+.per-grid{display:grid;grid-template-columns:1fr 1fr;gap:21.6px}
+.per-lr-block{border-radius:28.8px;overflow:hidden;background:var(--fa)}
+.per-lr-block img{width:100%;height:100%;object-fit:cover;min-height:600px}
+.per-rt-block{
+  background:var(--fa);border-radius:28.8px;padding:32px;
+  display:flex;align-items:center;justify-content:center;
+}
+.per-swiper{width:100%;position:relative}
+.per-wrapper{display:flex;overflow:hidden;border-radius:16px}
+.per-slide{flex:none;width:100%;transition:transform .4s ease}
+.per-slide img{width:100%;height:auto;object-fit:contain}
+.per-dots{display:flex;gap:8px;justify-content:center;margin-top:18px}
+.per-dots button{width:8px;height:8px;border-radius:50%;background:rgba(18,18,18,.22)}
+.per-dots button.active{background:var(--cta);width:22px;border-radius:99px}
+
+/* ═══════ 11. WHAT'S INSIDE ═══════
+   Ported from the source: photo tile + detail panel that slides up on tap.
+   Card artwork is 600×750 (4:5) with the copy baked into the image. */
+.Whatin-section{padding-block:clamp(20px,2vw,40px)}
+.Whatin-section .con-container{max-width:calc(var(--container-lg) + var(--hero-gutter)*2);padding-inline:var(--hero-gutter)}
+.bgss-wra{background:#fff;border-radius:2rem;padding:5rem 2.5rem;overflow:hidden}
+.Whatin-section .top-wes{gap:clamp(14px,1.4vw,28px)}
+.Whatin-section .h2-title{font-size:clamp(26px,2.82vw,54px);line-height:1.2}
+.top-text.wodef{width:50%;margin-inline:auto}
+
+.whs-swiper{display:flex;justify-content:center;margin-top:2.5rem;overflow-x:auto;scrollbar-width:none}
+.whs-swiper::-webkit-scrollbar{display:none}
+.whs-swiper-wrapper{display:flex;gap:12px}
+.whs-slide{flex:none;width:350px}
+.whs-slier-content{
+  position:relative;overflow:hidden;border-radius:16px;
+  aspect-ratio:4/5;display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+
+/* ── "What's Inside" card copy ──────────────────────────────────────────────
+   The two ingredient bitmaps used to carry this text baked into the pixels. They
+   were replaced with textless artwork, so the words live here instead: crisp at any
+   zoom, selectable, translatable, and readable by a screen reader. */
+.whs-cap{
+  position:absolute;inset:0;z-index:2;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  padding:0 clamp(18px,2vw,32px) 18%;text-align:center;
+  background:linear-gradient(180deg,rgba(18,18,18,.18) 0%,rgba(18,18,18,.46) 55%,rgba(18,18,18,.58) 100%);
+  color:#fff;text-shadow:0 1px 14px rgba(0,0,0,.42);pointer-events:none;
+}
+.whs-cap-t{font-size:clamp(15px,1.25vw,21px);font-weight:400;line-height:1.35}
+.whs-cap-t em{font-style:normal;font-weight:300}
+.whs-cap-p{font-size:clamp(14px,1.1vw,19px);font-weight:300;opacity:.85;line-height:1.6}
+.whs-detail{
+  position:absolute;inset:0;z-index:2;
+  display:flex;flex-direction:column;justify-content:center;gap:10px;
+  padding:clamp(22px,2.4vw,38px);text-align:center;
+  background:linear-gradient(180deg,rgba(247,248,238,.90),rgba(237,240,221,.96));
+  color:var(--ink);
+}
+.whs-detail h3{font-size:clamp(15px,1.2vw,20px);font-weight:400;line-height:1.35;color:var(--ink)}
+.whs-detail h3 em{font-style:normal;font-weight:300;color:var(--brand)}
+.whs-detail p{font-size:clamp(12px,.92vw,14.5px);font-weight:300;line-height:1.55;color:var(--ink-soft)}
+.whs-detail p:first-of-type{font-weight:400;color:var(--brand)}
+
+img.bgig,img.gbgig{width:100%;height:100%;object-fit:cover;display:block}
+.toggle-block{
+  position:absolute;bottom:5%;left:50%;transform:translateX(-50%);z-index:2;
+  width:3rem;height:3rem;border-radius:100%;background:#121212;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:background .2s;
+}
+.toggle-block:hover{background:#3A3A3A}
+/* Detail panel starts fully below the card and slides up over it */
+.grices{
+  position:absolute;bottom:0;left:0;z-index:3;
+  height:101%;width:101%;
+  transform:translateY(100%);transition:transform .3s;
+}
+.grices.active{transform:translateY(0)}
+
+/* ═══════ 11b. IMAGE BANNER ═══════
+   Ported from the source: full-bleed artwork with 1.5rem side margins,
+   separate desktop / mobile crops swapped at 768px. */
+.image-banner{padding-block:0}
+.magnesium-banner .common-container{margin:0 1.5rem}
+.contact-banner-wrapper{position:relative;display:flex;align-items:center;justify-content:center}
+.banner-image{width:100%;height:auto;display:block}
+.banner-image.mobile{display:none}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ═══════ 13. REVIEWS ═══════ */
+.reviews-section{padding-block:48px;background:#fff}
+.reviews-title{font-size:40px;font-weight:400;letter-spacing:1px;text-align:center;margin-bottom:28px}
+.reviews-head{
+  display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:28px;align-items:center;
+  padding:24px;border:1px solid var(--line);border-radius:16px;margin-bottom:28px;
+}
+.rev-summary{text-align:center}
+.rev-stars-big{color:var(--star);font-size:24px;letter-spacing:3px}
+.rev-avg{font-size:18px;font-weight:400;margin-top:6px}
+.rev-count{font-size:13px;color:var(--ink-soft)}
+.rev-histogram{display:flex;flex-direction:column;gap:6px}
+.rev-bar-row{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.rev-bar-stars{color:var(--star);font-size:12px;letter-spacing:1px}
+.rev-bar{height:9px;background:var(--f5);border-radius:99px;overflow:hidden}
+.rev-bar i{display:block;height:100%;background:var(--star)}
+.rev-bar-n{font-size:12px;color:var(--ink-soft);min-width:26px;text-align:right}
+.rev-sort{display:flex;flex-direction:column;gap:6px}
+.rev-sort label{font-size:12px;color:var(--ink-soft)}
+.rev-sort select{padding:9px 12px;border:1px solid var(--grey-300);border-radius:8px;background:#fff;font-size:13px}
+.rev-list{display:grid;gap:0}
+.rev-item{padding:20px 0;border-bottom:1px solid var(--line)}
+.rev-item-head{display:flex;align-items:center;gap:12px}
+.rev-item-stars{color:var(--star);letter-spacing:2px;font-size:14px}
+.rev-date{font-size:12px;color:var(--ink-soft)}
+.rev-author{font-size:14px;font-weight:400;margin-top:6px}
+.rev-heading{font-size:15px;font-weight:400;margin-top:4px}
+.rev-body{font-size:14px;font-weight:300;color:rgba(18,18,18,.78);margin-top:4px;line-height:1.6}
+.rev-pagination{display:flex;gap:8px;justify-content:center;margin-top:24px}
+.rev-pagination button{
+  width:34px;height:34px;border-radius:8px;border:1px solid var(--grey-300);font-size:13px;
+}
+.rev-pagination button.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+/* ═══════ 14. FAQ ═══════ */
+.faqs-section{padding-block:44px}
+.medium-container{max-width:calc(1040px + var(--gutter)*2);margin-inline:auto;padding-inline:var(--gutter)}
+.center-text{text-align:center}
+.faqs-section .h2-title{font-size:40px;margin-bottom:28px}
+.faqs-wrap{display:flex;flex-direction:column;gap:16px}
+.fasq{
+  background:var(--fa);border-radius:100px;padding:16px 12px 16px 20px;
+  transition:border-radius .25s,background .25s;
+}
+.fasq.is-open{border-radius:28px}
+.faq-block.is-title{
+  display:grid;grid-template-columns:168px 1fr 168px;align-items:center;cursor:pointer;
+}
+.index-wrap{font-size:20px;font-weight:400;color:var(--ink)}
+.faq-title{font-size:24px;font-weight:400;line-height:1.4;color:var(--ink)}
+.faq-close-icon{display:flex;align-items:center;justify-content:flex-end;padding-right:16px}
+.faq-icon{position:relative;width:22px;height:22px;flex:none}
+.faq-icon::before,.faq-icon::after{
+  content:"";position:absolute;left:50%;top:50%;background:var(--ink);
+  transform:translate(-50%,-50%);transition:transform .25s,opacity .25s;
+}
+.faq-icon::before{width:16px;height:2px}
+.faq-icon::after{width:2px;height:16px}
+.fasq.is-open .faq-icon::after{transform:translate(-50%,-50%) rotate(90deg);opacity:0}
+.faq-answer{
+  display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease;
+  padding-left:168px;padding-right:168px;
+}
+.fasq.is-open .faq-answer{grid-template-rows:1fr}
+.faq-answer>p{
+  overflow:hidden;font-size:16px;font-weight:300;line-height:1.65;color:rgba(18,18,18,.78);
+}
+.fasq.is-open .faq-answer>p{padding-top:10px}
+
+/* ═══════ 15. FOOTER ═══════ */
+.topdimage{line-height:0}
+.topdimage-wrap{width:100%;height:auto;object-fit:cover}
+.footer{background:var(--cta);color:#fff;padding-bottom:36px;border-top:1px solid rgba(255,255,255,.18)}
+.footer__inner{padding-top:44px}
+.footer__block-list{display:grid;grid-template-columns:repeat(5,1fr);gap:28px}
+.footer__block--image{grid-column:span 5;margin-bottom:8px}
+.footer__block--image img{height:clamp(52px,4vw,76px);width:auto;object-fit:contain}
+.footer__block h3{font-size:16px;font-weight:400;margin-bottom:12px}
+.footer__block li{margin-bottom:7px}
+.footer__block a{font-size:14.4px;font-weight:300;opacity:.9;transition:opacity .16s}
+.footer__block a:hover{opacity:1;text-decoration:underline;text-underline-offset:3px}
+.footer__block--text p{font-size:14.4px;font-weight:300;margin-bottom:7px;opacity:.9}
+.footer__aside{
+  display:flex;align-items:center;justify-content:space-between;gap:21.6px;
+  margin-top:36px;padding-top:24px;border-top:1px solid rgba(255,255,255,.22);
+}
+.footer-copy{font-size:18px;font-weight:400}
+.social-media{display:flex;gap:7.2px}
+.social-media a{
+  width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.45);
+  display:grid;place-items:center;transition:.18s;
+}
+.social-media a:hover{background:#fff;color:var(--cta)}
+
+/* ═══════ 16. STICKY BUY BAR ═══════ */
+.product-sticky-bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:80;background:var(--f8);
+  border-top:1px solid var(--line);
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:24px;
+  padding:10px 43px;
+  transform:translateY(110%);transition:transform .3s ease;
+}
+.product-sticky-bar.is-visible{transform:translateY(0)}
+.product-sticky-bar .h-stack{display:flex;align-items:center;gap:21.6px}
+.product-sticky-bar .h-stack>img{width:54px;height:54px;border-radius:8px;object-fit:cover}
+.product-sticky-bar .v-stack{display:flex;flex-direction:column}
+.product-sticky-bar .h6{font-size:16px;font-weight:400;color:var(--ink)}
+.price-list{display:flex;gap:7.2px;align-items:baseline}
+.price-sale{font-size:15px;font-weight:400;color:var(--ink)}
+.price-compare{font-size:13px;color:var(--ink-soft);text-decoration:line-through}
+.price-off{
+  font-size:12px;font-weight:700;color:var(--buy);
+  background:var(--buy-tint);border-radius:999px;padding:2px 8px;letter-spacing:.2px;
+}
+.product-sticky-bar .buy-buttons{margin:0;gap:10px}
+.product-sticky-bar .button--outline{
+  min-width:133px;height:54px;border-radius:100px;background:#fff;
+}
+.sticky-buy-now-btn{
+  min-width:157px;height:54px;border-radius:50px;background:var(--brand);color:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;
+}
+.sticky-buy-now-btn__main{font-size:16px;font-weight:700}
+.sticky-buy-now-btn__sub{font-size:10px;opacity:.92;margin-top:2px}
+
+/* ═══════════════════════════════════════════════════════════
+   NUTRIHERBS COMPONENT OVERRIDES
+   ═══════════════════════════════════════════════════════════ */
+
+/* Eyebrow pill — lime fill, black type (their accent treatment) */
+.top-tag{
+  background:var(--brand);border-color:var(--brand);color:var(--ink);
+  font-weight:400;
+}
+
+/* Big USP numerals read black on the beige panel, invert on hover */
+.usp-svg-wrap{color:var(--ink);font-weight:400}
+.usp-wrap:hover .usp-svg-wrap{color:var(--brand)}
+
+/* Variant tiles: lime ribbon + lime-tint selection */
+.variant-tags{color:var(--ink)}
+.block-swatch.is-selected{
+  border-color:var(--brand);background:var(--brand-tint);
+  box-shadow:0 0 0 2px var(--brand),0 6px 16px rgba(157,170,0,.20);
+}
+/* Unmistakable "this one is chosen" tick in the corner of the selected pack */
+.block-swatch.is-selected::after{
+  content:"✓";position:absolute;top:-9px;right:-8px;z-index:2;
+  width:22px;height:22px;border-radius:50%;
+  background:var(--brand);color:#fff;font-size:13px;font-weight:700;
+  display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.18);
+}
+.block-swatch:hover{border-color:var(--brand)}
+.capsule-per{background:var(--brand);color:var(--ink);font-weight:700}
+
+/* Offers block — gold, matching their promo styling */
+.ofafer-tab{background:var(--gold-tint);border-color:rgba(226,174,37,.55)}
+.check-now{background:var(--cta);color:#fff}
+.cart-icon-wrap,.ticket-icon{border-color:var(--gold)}
+.cart-icon-wrap::after,.ticket-icon::after{border-top-color:var(--gold)}
+
+/* Buttons — the purchase CTA owns the warm --buy accent (reserved for Buy Now only),
+   so it stands apart from the olive brand that fills the rest of the page. This
+   overrides the base rule above, so it is the one that decides the buy colour. */
+.buy-now-btn,.sticky-buy-now-btn{
+  background:linear-gradient(180deg,var(--buy-bright),var(--buy));color:#fff;
+  box-shadow:0 8px 22px rgba(228,114,14,.34);
+}
+.buy-now-btn:hover,.sticky-buy-now-btn:hover{filter:none;background:var(--buy-d)}
+
+.pc-label{color:var(--ink)}
+
+/* ── 8-week transformation timeline (replaces the stat grid) ── */
+.step-grid{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.step-card{
+  flex:1 1 calc(50% - 5px);min-width:0;background:#fff;
+  border:1px solid var(--line);border-radius:14px;padding:20px 18px;
+}
+.step-week{
+  display:inline-block;background:var(--brand);color:var(--ink);
+  font-family:var(--font-head);font-weight:700;font-size:13px;
+  padding:4px 12px;border-radius:99px;margin-bottom:12px;
+}
+.step-card ul li{
+  font-size:15px;font-weight:300;line-height:1.55;color:var(--ink-soft);
+  padding-left:16px;position:relative;margin-bottom:5px;
+}
+.step-card ul li::before{
+  content:"";position:absolute;left:0;top:9px;width:5px;height:5px;
+  border-radius:50%;background:var(--gold);
+}
+.clinical-note{font-size:13px;font-weight:300;color:var(--ink-muted);margin-top:16px;font-style:italic}
+
+/* ── "6 Reasons" cards ── */
+.reason-eyebrow{
+  font-family:var(--font-head);font-size:13px;font-weight:400;
+  letter-spacing:.6px;text-transform:uppercase;color:var(--gold);margin-bottom:6px;
+}
+.reason-title{font-size:20px;font-weight:400;color:var(--ink);line-height:1.3}
+
+/* ── Ingredient cards rebuilt as live HTML (was baked-in artwork) ── */
+.ing-detail{
+  position:absolute;inset:0;z-index:3;background:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:26px 22px;gap:10px;
+  transform:translateY(100%);transition:transform .3s;
+}
+.ing-detail.active{transform:translateY(0)}
+.ing-thumb{width:104px;height:104px;border-radius:50%;object-fit:cover;margin-bottom:4px}
+.ing-name{font-family:var(--font-head);font-size:19px;font-weight:400;line-height:1.3;color:var(--ink)}
+.ing-rule{width:70%;height:1px;background:var(--line);margin:4px 0}
+.ing-benefit{font-family:var(--font-head);font-size:14px;font-weight:300;color:var(--ink)}
+.ing-copy{font-size:14px;font-weight:300;line-height:1.6;color:var(--ink-soft)}
+/* Closed-state caption sits over the photo */
+.ing-caption{
+  position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;
+  padding:22px;text-align:center;
+  font-family:var(--font-head);font-size:20px;font-weight:700;color:#fff;line-height:1.35;
+  text-shadow:0 1px 6px rgba(0,0,0,.35);pointer-events:none;
+}
+
+/* Trust badges strip */
+.trust-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.trust-chip{
+  font-size:12px;font-weight:600;color:var(--ink);
+  background:var(--beige);border-radius:99px;padding:7px 14px;
+}
+.freds{flex-wrap:wrap;height:auto}
+
+/* Two-pack selector (Nutriherbs sells a single + a combo) */
+.variant-picker__option-values--two{grid-template-columns:repeat(2,1fr)}
+
+/* Story cards now hold stills rather than video */
+.quinn-video-container img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* Marquee separators are CSS dots, no asset needed */
+.scrolling-content__image .dot{
+  display:block;width:7px;height:7px;border-radius:50%;background:var(--brand);
+}
+.scrolling-content__image{display:grid;place-items:center}
+
+/* Two-up block holds two stills */
+.gsdright img{width:100%;height:100%;object-fit:cover}
+
+/* Reviews: container only — no invented ratings */
+.reviews-placeholder{
+  border:1px dashed var(--grey-300);border-radius:16px;
+  padding:36px 28px;text-align:center;color:var(--ink-soft);
+  background:var(--f8);
+}
+.reviews-placeholder p{margin-bottom:8px;font-size:15px;font-weight:300;line-height:1.6}
+.reviews-placeholder p:last-child{margin-bottom:0;font-size:14px;color:var(--ink-muted)}
+
+/* ═══════════════════════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Tablet / small desktop ── */
+@media (max-width:1200px){
+  .product{grid-template-columns:1fr 1fr;gap:32px}
+  .product-info{grid-column:span 2;position:static}
+  .variant-picker__option-values{max-width:520px}
+  .top-wrds{flex-direction:column;min-height:0}
+  .top-wrds .top-wes{max-width:100%;padding-top:8px}
+  .ihop{display:none}
+  .h2-title{font-size:38px}
+  /* Cards become a horizontal scroller below the 5-up breakpoint */
+  .uspswiper{overflow-x:auto;scrollbar-width:none;margin-inline:calc(clamp(22px,2.1vw,40px) * -1);padding-inline:clamp(22px,2.1vw,40px)}
+  .uspswiper::-webkit-scrollbar{display:none}
+  .usp-wrapper{display:flex;gap:14px;width:max-content}
+  .usp-slide{flex:none;width:300px}
+  .usp-wrap:hover{transform:none}
+  /* Ingredient cards scroll from the left below 1050, as in the source */
+  .whs-swiper{justify-content:flex-start;margin-inline:-2.5rem;padding-inline:2.5rem}
+  .ingr-row{grid-template-columns:repeat(3,1fr)}
+  .footer__block-list{grid-template-columns:repeat(3,1fr)}
+  .footer__block--image{grid-column:span 3}
+}
+
+/* ── Mobile ── */
+@media (max-width:768px){
+  /* Source uses ~8px gutters on content sections, ~24px on FAQ/footer */
+  :root{--gutter:8px;--hero-gutter:8px}
+  .footer .container,
+  .announcement-section .container{padding-inline:24px}
+
+  .announcement-section{height:36px}
+  .scroll-wrapper span{font-size:12.5px}
+
+  .x-header{
+    height:60px;grid-template-columns:auto 150px auto;padding-inline:16px;
+  }
+  .header__burger{display:grid;place-items:center}
+  .header__primary-nav{
+    display:none;position:absolute;top:100%;left:0;right:0;background:#fff;
+    padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.12);z-index:70;
+  }
+  .header__primary-nav.is-open{display:block}
+  .header__primary-nav>ul{flex-direction:column;align-items:flex-start;gap:6px}
+  .header__primary-nav-item{width:100%;border-bottom:1px solid var(--line)}
+  .header__primary-nav-item>a{display:block;padding:12px 4px;font-size:15px}
+  .header__logo-image{height:34px;width:auto}
+  .megamenu-outline{display:none}
+
+  .section-spacing--tight{padding-block:12px 24px}
+  .product{display:flex;flex-direction:column;gap:0}
+
+  /* Gallery → stacked image + scrollable thumb strip below.
+     min-width:0 stops the thumb strip's intrinsic width inflating the column. */
+  .product-gallery{flex-direction:column;gap:10px;min-width:0;width:100%}
+  .product-gallery__image-list{width:100%;min-width:0;height:auto;aspect-ratio:1}
+  .product-gallery__image-list img{position:absolute}
+  .product-gallery__image-list img.is-active{position:absolute;opacity:1}
+  .product-gallery__thumbnail-list{
+    width:100%;min-width:0;flex-direction:row;overflow-x:auto;position:static;gap:8px;
+    scrollbar-width:none;padding-bottom:2px;
+  }
+  .product-gallery__thumbnail-list::-webkit-scrollbar{display:none}
+  .product-gallery__thumbnail-list button{flex:none;width:52px;height:52px}
+
+  .entire-wrap{margin-top:18px;padding-top:0}
+  .h1-promo{font-size:24px;letter-spacing:0}
+  .pdp-desc-plain{font-size:15px}
+  .tab-pane li{font-size:15px;line-height:1.75}
+
+  .product-info{position:static;padding:14px}
+  .top-block{gap:12px}
+  .seelable{font-size:22px;width:auto}
+  .riew-wrap{align-items:flex-end}
+  .bought-text{font-size:11px;max-width:150px}
+  .variant-picker__option-values{gap:6px}
+  .pack-name{font-size:13.5px}
+  .pack-qty{font-size:11.5px}
+  .pack-price{font-size:16px}
+  .pack-mrp,.pack-off{font-size:11px}
+  .capsule-per{font-size:12.5px;padding:8px}
+  .variant-tags{font-size:10.5px;padding:4px 10px}
+  .get-offer .keep-visible-text{font-size:16px}
+  .buy-buttons{gap:8px}
+  .button--outline,.buy-now-btn{height:46px;font-size:15px}
+
+  .scrolling-content__text{font-size:15px}
+  /* Cards scroll from the left edge rather than centring */
+  .quinn-slider{padding-inline:8px}
+  .quinn-track{margin-inline:0}
+  .quinn-card{width:158px}
+
+  /* Sections stack */
+  .usp-container{border-radius:22px;padding:22px 18px}
+  .top-wrds .top-wes{padding-top:0}
+  .h2-title,.top-wrds .h2-title{font-size:26px;letter-spacing:.3px}
+  .top-tag{font-size:11.5px;padding:8px 14px}
+  .top-text{font-size:15px}
+  .uspswiper{margin-inline:-18px;padding-inline:18px}
+  .usp-slide{width:250px}
+  .usp-wrap{padding:18px}
+  .usp-svg-wrap{font-size:26px}
+  .uspi p{font-size:17px}
+  .uspes{font-size:15px;line-height:1.6}
+
+  .grid-s-wra,.per-grid{display:flex;flex-direction:column;gap:14px}
+  .grid-f-wra{display:flex;flex-direction:column-reverse;gap:14px}
+  .gsdleft,.gsdright,.per-lr-block,.per-rt-block{min-height:0;border-radius:20px}
+  .gsdleft{padding:16px;height:auto}
+  .gsdleft img{width:100%;height:auto}
+  .gsdright{height:auto;aspect-ratio:4/5}
+  .gdleft img,.per-lr-block img{min-height:0;aspect-ratio:1}
+  .gdright,.per-rt-block{padding:20px;border-radius:20px}
+  .ph-title{font-size:26px}
+  .ph-grid-cycle{gap:8px}
+  .grid-blosd{flex:1 1 calc(50% - 4px);min-width:0;padding:18px 10px}
+  .nubder{font-size:28px}
+  .numb-tex{font-size:14px}
+  .opentb{font-size:14px;margin-top:12px}
+
+  .con-slide{width:270px}
+  .con-wrap{padding:28px 20px}
+  .von-svg-wrap{width:62px;height:62px}
+  .von-svg-wrap svg{width:36px;height:36px}
+  .con-title{font-size:17px}
+  .con-text{font-size:14px}
+
+  .bgss-wra{padding:40px 16px;border-radius:20px}
+  .top-text.wodef{width:100%}
+  .whs-swiper{margin-top:24px;margin-inline:-16px;padding-inline:16px}
+  .whs-slide{width:250px}
+  .toggle-block{width:2.5rem;height:2.5rem}
+  .toggle-block svg{width:18px;height:18px}
+
+  /* Banner swaps to the mobile crop */
+  .banner-image.desktop{display:none}
+  .banner-image.mobile{display:block}
+  .magnesium-banner .common-container{margin:0 16px}
+
+  .reviews-title{font-size:26px}
+  /* Carousel bleeds to the screen edge, as on the source */
+  .reviews-section .container{padding-inline:16px}
+
+  .reviews-head{grid-template-columns:1fr;gap:18px;padding:18px}
+  .rev-sort{flex-direction:row;align-items:center;gap:10px}
+
+  .faqs-section .h2-title{font-size:26px}
+  .fasq{border-radius:28px;padding:14px 14px 14px 16px}
+  .faq-block.is-title{grid-template-columns:54px 1fr 54px}
+  .index-wrap{font-size:15px}
+  .faq-title{font-size:16px;line-height:1.4}
+  .faq-close-icon{padding-right:0}
+  .faq-answer{padding-left:54px;padding-right:8px}
+  .faq-answer>p{font-size:14px}
+
+  .footer__block-list{display:flex;flex-direction:column;gap:22px}
+  .footer__aside{flex-direction:column;align-items:flex-start;gap:16px}
+  .footer-copy{font-size:14px}
+
+  .product-sticky-bar{
+    grid-template-columns:1fr;gap:8px;padding:10px 16px;
+  }
+  .product-sticky-bar__info .h-stack>img{width:42px;height:42px}
+  .product-sticky-bar .h6{font-size:13.5px;line-height:1.25}
+  .price-sale{font-size:14px}
+  .product-sticky-bar .buy-buttons{display:grid;grid-template-columns:1fr 1fr}
+  .product-sticky-bar .button--outline,
+  .sticky-buy-now-btn{min-width:0;width:100%;height:46px}
+  .sticky-buy-now-btn__main{font-size:14px}
+  .sticky-buy-now-btn__sub{font-size:9px}
+}
+
+@media (max-width:400px){
+  .variant-picker__option-values{grid-template-columns:repeat(3,1fr);gap:5px}
+  .variant-picker__option-values--two{grid-template-columns:repeat(2,1fr);gap:8px}
+  .pack-name{font-size:13px}
+  .capsule-per{font-size:12px}
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion:reduce){
+  .wrap-for,.scrolling-content{animation:none}
+  *{transition-duration:.01ms !important}
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SHARED CHROME, PORTED FROM /ashwagold-10g (light.html + css/light.css)
+   ───────────────────────────────────────────────────────────────────────────
+   The announcement bar, nav, reviews wall and footer are lifted rule-for-rule
+   from the AshwaGold page so the two properties read as one brand.
+
+   Two deliberate differences:
+
+   1. COLOUR. light.css is built on an olive/forest + antique-gold palette for
+      Shilajit. Those tokens are redeclared below against this page's lime
+      artwork palette, so the ported rules are byte-identical in structure and
+      simply resolve to Skin Glow's colours. Nothing was restyled by hand.
+
+   2. FIVE CLASS NAMES ARE NAMESPACED. .container, .dot, .footer,
+      .footer__inner and .stars already mean something else in this file
+      (page grid, marquee bullet, old footer, rating row). Importing light.css's
+      versions under those names would have silently restyled the whole body,
+      so they are .lxc / .lxdot / .lxfoot / .lxfoot__inner / .lxstars here and
+      in the markup. Every other class keeps its original name.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.announce,.nav,.reviews-wall-section,.finalcta,.lxfoot{
+  /* light.css's tokens, re-pointed at this page's palette */
+  --ink:#121212; --ink-2:#3A3D34; --muted:#7a8075;
+  --line:#E9E9E9; --line-2:#D8D8D8; --bg-soft:#F5F7EA;
+  --green:#9DAA00; --green-d:#7F8A00; --save:#4CB561;
+  --star:#E2AE25; --r:14px;
+  --shadow:0 1px 2px rgba(20,22,16,.05),0 8px 24px rgba(20,22,16,.06);
+  --container:1354px;
+  --font:var(--font-head); --display:var(--font-head);
+}
+.lxc{width: 100%; max-width: var(--container); margin: 0 auto; padding: 0 18px;}
+.section__title{font-size: clamp(1.5rem, 5.5vw, 2.3rem); text-align: center;}
+.section__head{margin-bottom: 30px;}
+.btn{display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  font-family: var(--font); font-weight: 700; font-size: 1rem;
+  padding: 14px 22px; border-radius: 999px; border: 1.5px solid transparent;
+  cursor: pointer; transition: transform .12s ease, background .15s ease, box-shadow .15s ease;
+  line-height: 1; text-align: center; white-space: nowrap;}
+.btn:active{transform: translateY(1px);}
+.btn--gold{background: var(--green); color: #fff; box-shadow: 0 6px 18px rgba(92,125,36,.28);}
+.btn--gold:hover{background: var(--green-d);}
+.btn--ghost{background: #fff; color: var(--ink); border-color: var(--line-2);}
+.btn--ghost:hover{border-color: var(--green); color: var(--green-d);}
+.announce{background: var(--ink); color: #fff; font-size: .82rem; font-weight: 600; overflow: hidden;}
+.announce__track{display: flex; gap: 28px; align-items: center; white-space: nowrap; padding: 9px 0; width: max-content; animation: marquee 26s linear infinite;}
+.announce__track span:not(.lxdot){letter-spacing: .01em;}
+.announce .lxdot{width: 5px; height: 5px; border-radius: 50%; background: var(--green); flex: none;}
+
+@media (prefers-reduced-motion: reduce) {
+.announce__track{animation: none;}
+}
+.nav{position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); border-bottom: 1px solid transparent; transition: border-color .2s, box-shadow .2s;}
+.nav.is-stuck{border-bottom-color: var(--line); box-shadow: 0 4px 18px rgba(20,22,16,.05);}
+.nav__inner{display: flex; align-items: center; justify-content: space-between; height: 62px;}
+.brand{display: inline-flex; align-items: center; gap: 10px; color: var(--ink);}
+.brand__mark{color: var(--green); flex: none;}
+.brand__type{display: flex; flex-direction: column; line-height: 1.05;}
+.brand__name{font-family: var(--display); font-weight: 800; font-size: 1.12rem; letter-spacing: .02em; color: var(--ink);}
+.brand__name sup{font-size: .5em;}
+.brand__tag{font-size: .62rem; color: var(--muted); letter-spacing: .12em; text-transform: uppercase;}
+.nav__links{display: none; gap: 26px;}
+.nav__links a{font-weight: 600; font-size: .94rem; color: var(--ink-2);}
+.nav__links a:hover{color: var(--green);}
+.nav__cta{
+  padding: 10px 16px; font-size: .92rem;
+  /* Match the purchase accent so every "buy" control shares one colour */
+  background: linear-gradient(180deg,var(--buy-bright),var(--buy)); color:#fff;
+  box-shadow: 0 6px 18px rgba(228,114,14,.3);
+}
+.nav__cta:hover{background: var(--buy-d);}
+.nav__cta-price{background: rgba(255,255,255,.24); padding: 3px 8px; border-radius: 999px; font-size: .85rem;}
+
+
+@media (min-width: 900px) {
+.nav__links{display: flex;}
+}
+.lxstars{color: var(--star); letter-spacing: 2px; font-size: 1rem;}
+.stars--lg{font-size: 1.5rem;}
+.reviews__summary{display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 18px 0 30px;}
+.reviews__score{font-family: var(--display); font-size: 2.4rem; font-weight: 800; color: var(--ink);}
+.reviews__count{color: var(--muted); font-size: .9rem;}
+.reviews__wall{display: grid; gap: 18px;}
+.review{margin: 0; background: #fff; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow);}
+.ugc__card{position: relative; aspect-ratio: 9/13; background: #000;}
+.ugc__video{width: 100%; height: 100%; object-fit: cover;}
+.ugc__card.is-playing .ugc__play{display: none;}
+.review__body{padding: 16px 18px;}
+.review__body blockquote{margin: 8px 0; font-size: .96rem; color: var(--ink); line-height: 1.55;}
+.review__body figcaption{font-size: .84rem; color: var(--muted); font-weight: 600;}
+.verified{display: inline-flex; align-items: center; gap: 4px; color: var(--save); font-weight: 700; font-size: .76rem; margin-left: 6px;}
+.verified::before{content: "✓";}
+
+@media (min-width: 720px) {
+.reviews__wall{grid-template-columns: repeat(3, 1fr);}
+}
+/* ---------- final cta (ported from light.css alongside the footer) ---------- */
+.finalcta{background: var(--ink); color: #fff; padding: 54px 0; text-align: center;}
+.finalcta h2{color: #fff; font-size: clamp(1.5rem, 6vw, 2.2rem);}
+.finalcta p{color: rgba(255,255,255,.75); margin: 10px 0 22px;}
+.btn--lg{padding: 17px 30px; font-size: 1.08rem;}
+
+.lxfoot{background: var(--bg-soft); border-top: 1px solid var(--line); padding: 40px 0 0;}
+.lxfoot__inner{display: grid; gap: 28px;}
+/* NOTE the lxfoot__ prefix. These were ported from light.css with only .footer and
+   .footer__inner renamed, so .lxfoot__brand/__cols/__bar matched nothing and the whole
+   column block fell back to inline anchors — three "columns" ran together as one line
+   of text. See the namespacing note above: .footer already means something else here. */
+.lxfoot__brand .brand__name{font-family: var(--display); font-weight: 800; font-size: 1.2rem; color: var(--ink);}
+.lxfoot__brand p{color: var(--muted); font-size: .9rem; margin-top: 8px; max-width: 320px;}
+.lxfoot__cols{display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;}
+.lxfoot__cols h4{font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink); margin-bottom: 10px;}
+.lxfoot__cols a{display: block; color: var(--ink-2); font-size: .9rem; padding: 3px 0;}
+.lxfoot__cols a:hover{color: var(--green-d);}
+.lxfoot__bar{border-top: 1px solid var(--line); margin-top: 30px; padding: 18px 0;}
+.lxfoot__bar .lxc{display: flex; flex-direction: column; gap: 8px;}
+.lxfoot__bar span{font-size: .78rem; color: var(--muted);}
+
+@media (min-width: 800px) {
+.lxfoot__inner{grid-template-columns: 1.4fr 2fr;}
+}
+.reveal{opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease;}
+.reveal.is-in{opacity: 1; transform: none;}
+
+@media (prefers-reduced-motion: reduce) {
+.reveal{opacity: 1; transform: none; transition: none;}
+}
+
+
+/* ── composition card + whitespace fixes ────────────────────────────────────
+   Desktop had ~414px of blank white under the gallery and the description
+   column, because the buy box beside them runs 908px and the grid is
+   align-items:start. Three changes close it:
+     1. the gallery sticks, so it tracks the tall buy box instead of leaving a hole
+     2. this composition card extends the middle column with real label data
+     3. the "What's Inside" cards flex to fill their row instead of sitting
+        1074px wide inside a 1300px rail */
+.spec-card{
+  margin-top:clamp(16px,1.5vw,28px);
+  border:1px solid #E3E3E3;border-radius:12px;background:#fff;
+  padding:clamp(18px,1.5vw,26px);
+}
+.spec-card__head{margin-bottom:14px}
+.spec-card__head h3{font-size:clamp(15px,1.1vw,19px);font-weight:400;color:var(--ink)}
+.spec-card__meta{display:block;margin-top:3px;font-size:12.5px;font-weight:300;color:var(--ink-muted)}
+.spec-group{margin-bottom:14px}
+.spec-group__name{
+  display:block;font-size:10.5px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--brand);margin-bottom:6px;
+}
+.spec-row{
+  display:flex;align-items:baseline;justify-content:space-between;gap:14px;
+  padding:7px 0;border-bottom:1px solid var(--line);
+  font-size:clamp(13px,.95vw,15px);font-weight:300;color:var(--ink-soft);
+}
+.spec-row:last-child{border-bottom:0}
+.spec-row em{font-style:normal;font-size:.85em;color:var(--ink-muted)}
+.spec-row b{font-weight:400;color:var(--ink);white-space:nowrap}
+.spec-row--total{
+  margin-top:4px;border-top:1.5px solid var(--brand);border-bottom:0;padding-top:12px;
+  font-size:clamp(14px,1.05vw,16.5px);color:var(--ink);
+}
+.spec-row--total b{font-size:1.1em}
+.spec-card__foot{margin-top:12px;font-size:11.5px;font-weight:300;line-height:1.5;color:var(--ink-muted)}
+
+/* Let the three cards share the rail instead of sitting 1074px wide inside it.
+   The row is capped and centred rather than the cards being capped inside a
+   full-width wrapper — that packed them hard left on anything above ~1500px,
+   because .whs-swiper's justify-content:center no longer had any slack to centre. */
+@media (min-width:1050px){
+  .whs-swiper-wrapper{width:100%;max-width:1404px;margin-inline:auto;justify-content:center}
+  .whs-slide{flex:1 1 0;width:auto;min-width:0;max-width:460px}
+}
+
+/* ── column 1 trust panel ───────────────────────────────────────────────────
+   The gallery is ~490px against a buy box that reaches 1170px at 1920, so this
+   column ran out well before the row did. The panel stretches to absorb whatever
+   slack is left, which is why the grid switches from start to stretch here — the
+   buy box keeps align-self:start so its own sticky still works. */
+.trust-panel{
+  border:1px solid #E3E3E3;border-radius:12px;background:var(--beige-soft);
+  padding:clamp(14px,1.2vw,20px);display:flex;flex-direction:column;gap:2px;
+}
+.trust-panel__item{
+  display:flex;align-items:flex-start;gap:12px;padding:clamp(9px,.8vw,13px) 4px;
+  border-bottom:1px solid rgba(157,170,0,.18);
+}
+.trust-panel__item:last-child{border-bottom:0}
+.trust-panel__item svg{flex:none;margin-top:1px;color:var(--brand)}
+.trust-panel__item div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.trust-panel__item b{font-size:clamp(13px,.95vw,14.5px);font-weight:400;color:var(--ink)}
+.trust-panel__item span{font-size:clamp(11.5px,.82vw,12.5px);font-weight:300;line-height:1.4;color:var(--ink-muted)}
+
+@media (min-width:1050px){
+  .product{align-items:stretch}
+  .product-info{align-self:start}
+  .gallery-col{display:flex;flex-direction:column;gap:clamp(14px,1.2vw,22px);min-width:0}
+  .trust-panel{flex:1;justify-content:space-evenly}
+}
+@media (max-width:1049px){
+  .gallery-col{width:100%;max-width:100%;min-width:0}
+  .gallery-col .product-gallery{width:100%;min-width:0}
+  .trust-panel{margin-top:16px}
+}
+
+
+/* ── ported chrome: the bits the extractor could not see ────────────────────
+   light.css drives .announce__track with `animation: marquee 26s linear
+   infinite`, but the rule-level port could not carry a @keyframes block (its
+   0%/100% steps match no class), so the ribbon shipped frozen. */
+@keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.announce__track{animation:none}}
+
+/* ── benefit chips, ported from the AshwaGold top strip ─────────────────── */
+.benefit-chips{background:#fff;border-bottom:1px solid var(--line)}
+.benefit-chips__row{
+  display:flex;justify-content:space-evenly;gap:4px;padding:9px 8px;
+  overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  max-width:var(--container);margin-inline:auto;
+}
+.benefit-chips__row::-webkit-scrollbar{display:none}
+.bchip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:52px;color:var(--ink-soft)}
+.bchip__ic{
+  width:38px;height:38px;border-radius:50%;background:var(--beige);color:var(--brand);
+  display:grid;place-items:center;transition:transform .15s ease,background .15s ease,color .15s ease;
+}
+.bchip__ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.bchip span:last-child{font-size:.64rem;font-weight:400;text-align:center;line-height:1.15}
+.bchip:hover .bchip__ic{transform:translateY(-2px);background:var(--brand);color:#fff}
+@media (min-width:768px){
+  .benefit-chips__row{justify-content:space-between;gap:26px;padding:11px 18px}
+  .bchip{min-width:60px}
+  .bchip__ic{width:42px;height:42px}
+  .bchip__ic svg{width:21px;height:21px}
+  .bchip span:last-child{font-size:.68rem}
+}
+
+/* ── mobile buy bar: one full-width CTA, as on AshwaGold ────────────────────
+   It was a cramped two-up — thumbnail and title eating most of the bar with the
+   button squeezed to the right. On a phone the bar has one job. */
+@media (max-width:768px){
+  /* One full-width Buy Now on phones — the price and discount now ride on the
+     button itself, so the separate info block is dropped. */
+  .product-sticky-bar{grid-template-columns:1fr;gap:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+  .product-sticky-bar__info{display:none}
+  .product-sticky-bar .buy-buttons{display:block;margin:0}
+  .product-sticky-bar .sticky-buy-now-btn,
+  .product-sticky-bar .buy-now-btn{
+    width:100%;min-width:0;height:56px;border-radius:99px;
+    background:linear-gradient(180deg,var(--buy-bright),var(--buy));color:#fff;
+    box-shadow:0 8px 24px rgba(228,114,14,.4);
+  }
+  .product-sticky-bar .sticky-buy-now-btn__main{font-size:16px}
+  .product-sticky-bar .sticky-buy-now-btn__sub{font-size:11px;opacity:.95}
+}
+
+/* Breathing room above the reviews wall */
+.reviews-wall-section{padding-top:10px}

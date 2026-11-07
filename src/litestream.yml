@@ -1,0 +1,14 @@
+# Litestream: continuously replicate the SQLite DB to the GCS bucket and
+# restore it on container start. Bucket name comes from the LITESTREAM_BUCKET env var;
+# entrypoint.sh skips Litestream entirely when it is unset. Use this copy's OWN bucket —
+# never the Nutriherbs one — and keep the `autoinsurance` path so the two can never overwrite.
+dbs:
+  - path: /data/nutriherbs.db
+    replicas:
+      - type: gcs
+        bucket: ${LITESTREAM_BUCKET}
+        path: autoinsurance
+        # A snapshot every hour, so a booting container replays at most ~1 h of WAL. With only the default daily
+        # snapshot, a deploy late in the day had to apply ~1,400 WAL segments and blew Cloud Run's 4-minute
+        # startup probe (8 Oct 2026, revision nutriherbs-01023 never started).
+        snapshot-interval: 1h

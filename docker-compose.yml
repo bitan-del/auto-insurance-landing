@@ -1,0 +1,42 @@
+# Auto-insurance panel + landing pages on a Hostinger VPS (KVM 2: 2 CPU / 8 GB).
+#   app   — the Node server (src/), SQLite DB on the `data` volume.
+#   caddy — public entry on :80/:443. With DOMAIN set in .env it gets HTTPS certificates
+#           automatically; without it, it serves plain HTTP on the server's IP.
+# Run on the VPS from this folder:  docker compose up -d --build
+services:
+  app:
+    build: ./src
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+      # ~50% of mem_limit, see the note in src/Dockerfile
+      NODE_OPTIONS: --max-old-space-size=2048
+      # set by the deploy workflow so the panel can show which commit is live
+      COMMIT_SHA: ${COMMIT_SHA:-}
+    mem_limit: 4g
+    volumes:
+      - data:/data
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2.8
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:
