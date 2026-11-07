@@ -41,6 +41,8 @@ jobs:
           # every landing page (code or builder, incl. ones added later) carries the heat map +
           # recording scripts, sends the ad parameters, and previews safely — see the file header
           node --test tools/landing-defaults.mjs
+          # the click-out funnel: ZIP tiers, blocked states, offer redirect, admin login
+          node --test tools/clickout-fixture.mjs
 
       - name: Skip deploy (no VPS configured yet)
         if: env.VPS_HOST == ''

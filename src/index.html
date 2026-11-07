@@ -3,24 +3,235 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Placeholder home until the car-insurance landing page replaces it. Kept out of search results. -->
+  <!-- Ad landing page: ZIP -> one question -> /go (server checks the state, records the click and
+       sends the visitor to the affiliate offer). Kept out of search results. -->
   <meta name="robots" content="noindex, nofollow">
-  <title>Auto Insurance Quotes</title>
+  <title>Compare Car Insurance Rates in Minutes</title>
+  <meta name="description" content="Enter your ZIP code to compare car insurance quotes from top insurers. Free, no obligation.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Cpath d='M8 19l2.2-5.4A2 2 0 0 1 12.1 12h7.8a2 2 0 0 1 1.9 1.6L24 19v4h-2.5v-1.6h-11V23H8z' fill='%23fff'/%3E%3C/svg%3E">
   <style>
-    :root { color-scheme: light dark; --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #e3e6eb; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #11141a; --card: #1a1f27; --text: #eef1f5; --muted: #a3acb9; --line: #2a313c; } }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px;
-      background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-    main { width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 32px 28px; text-align: center; }
-    h1 { margin: 0 0 8px; font-size: 1.5rem; line-height: 1.25; }
-    p { margin: 0; color: var(--muted); }
+    :root{--ink:#14213d;--muted:#55607a;--line:#dfe4ee;--bg:#f5f7fb;--card:#fff;--blue:#1f5eff;--blue-d:#1747c2;--good:#1d7a3a;--warn-bg:#fff4e5;--warn:#7a4a00}
+    *{box-sizing:border-box}
+    html{-webkit-text-size-adjust:100%}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+    a{color:var(--blue)}
+    .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+    header.top{background:#fff;border-bottom:1px solid var(--line)}
+    header.top .wrap{display:flex;align-items:center;gap:10px;height:56px;font-weight:700}
+    header.top svg{flex:none}
+    .hero{padding:32px 0 24px}
+    .hero-grid{display:grid;gap:28px;align-items:center}
+    @media (min-width:860px){.hero{padding:56px 0 40px}.hero-grid{grid-template-columns:1.05fr .95fr}}
+    .eyebrow{display:inline-flex;gap:8px;align-items:center;margin:0 0 12px;padding:4px 12px;border-radius:99px;background:#e8efff;color:var(--blue-d);font-size:.85rem;font-weight:600}
+    h1{margin:0 0 12px;font-size:clamp(1.9rem,5.6vw,2.9rem);line-height:1.12;letter-spacing:-.01em}
+    .lede{margin:0 0 18px;font-size:1.08rem;color:var(--muted);max-width:34em}
+    .ticks{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.95rem;font-weight:600}
+    .ticks li{display:flex;align-items:center;gap:6px}
+    .ticks svg{color:var(--good)}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 20px;box-shadow:0 10px 30px rgba(20,33,61,.08)}
+    @media (min-width:480px){.card{padding:28px}}
+    .card h2{margin:0 0 6px;font-size:1.3rem;line-height:1.25}
+    .card p.sub{margin:0 0 16px;color:var(--muted);font-size:.95rem}
+    label.lbl{display:block;font-weight:600;font-size:.9rem;margin:0 0 6px}
+    .zip{width:100%;padding:15px 16px;font-size:1.25rem;letter-spacing:.08em;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+    .zip:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(31,94,255,.15)}
+    .btn{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;margin-top:12px;padding:16px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-size:1.1rem;font-weight:700;cursor:pointer;text-decoration:none}
+    .btn:hover{background:var(--blue-d)}
+    .btn:disabled{opacity:.6;cursor:default}
+    .btn.alt{background:#fff;color:var(--ink);border:2px solid var(--line)}
+    .btn.alt:hover{border-color:var(--blue);background:#f7f9ff}
+    .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .choices .btn{margin-top:0}
+    .err{min-height:1.4em;margin:8px 0 0;color:#b4452b;font-size:.92rem}
+    .fine{margin:12px 0 0;font-size:.8rem;color:var(--muted)}
+    .notice{background:var(--warn-bg);border-color:#f0c48a}
+    .notice h2{color:var(--warn)}
+    .linkbtn{background:none;border:0;padding:0;margin-top:14px;color:var(--blue);font:inherit;font-size:.92rem;cursor:pointer;text-decoration:underline}
+    section.band{padding:36px 0;border-top:1px solid var(--line);background:#fff}
+    section.band h2{margin:0 0 18px;font-size:1.45rem}
+    .steps{display:grid;gap:14px;margin:0;padding:0;list-style:none;counter-reset:s}
+    @media (min-width:760px){.steps{grid-template-columns:repeat(3,1fr)}}
+    .steps li{counter-increment:s;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+    .steps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;margin-bottom:10px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700}
+    .steps b{display:block;margin-bottom:4px}
+    .steps span{color:var(--muted);font-size:.95rem}
+    .faq{display:grid;gap:10px;max-width:760px}
+    details{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+    summary{cursor:pointer;font-weight:600}
+    details p{margin:10px 0 0;color:var(--muted)}
+    footer{padding:28px 0 40px;font-size:.82rem;color:var(--muted)}
+    footer p{margin:0 0 10px;max-width:60em}
+    [hidden]{display:none!important}
   </style>
+  <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
+  <script>
+    (function(){var PID="__META_PIXEL_ID__";if(!PID||PID.indexOf("__")===0)return;
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+    if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;
+    s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+    fbq("init",PID);fbq("track","PageView");})();
+  </script>
 </head>
 <body>
+  <header class="top">
+    <div class="wrap">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1f5eff"/><path d="M8 19l2.2-5.4A2 2 0 0 1 12.1 12h7.8a2 2 0 0 1 1.9 1.6L24 19v4h-2.5v-1.6h-11V23H8z" fill="#fff"/></svg>
+      Auto Insurance Quotes
+    </div>
+  </header>
+
   <main>
-    <h1>Compare auto insurance quotes</h1>
-    <p>This page is being set up. Please check back soon.</p>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">Free comparison · No obligation</p>
+          <h1>Compare car insurance rates in minutes</h1>
+          <p class="lede">Enter your ZIP code to see quotes from top insurers in your area, side by side.</p>
+          <ul class="ticks">
+            <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to use</li>
+            <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No obligation</li>
+            <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>About 2 minutes</li>
+          </ul>
+        </div>
+
+        <div>
+          <!-- Step 1: ZIP -->
+          <form class="card" id="step1" novalidate>
+            <h2>Start with your ZIP code</h2>
+            <p class="sub">Rates depend on where you live, so we start there.</p>
+            <label class="lbl" for="zip">ZIP code</label>
+            <input class="zip" id="zip" name="zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="postal-code" placeholder="e.g. 75201" required>
+            <p class="err" id="zipErr" role="alert"></p>
+            <button class="btn" id="go1" type="submit">See My Quotes <span aria-hidden="true">→</span></button>
+            <p class="fine">We don't ask for your name, phone or email here.</p>
+          </form>
+
+          <!-- Step 2: one question, then out to the offer -->
+          <div class="card" id="step2" hidden>
+            <h2 id="q2title">One quick question</h2>
+            <p class="sub">Do you have car insurance right now?</p>
+            <div class="choices">
+              <button class="btn alt" type="button" data-insured="yes">Yes</button>
+              <button class="btn alt" type="button" data-insured="no">No</button>
+            </div>
+            <button class="linkbtn" type="button" data-restart>Change ZIP code</button>
+          </div>
+
+          <!-- Not served in this state -->
+          <div class="card notice" id="blocked" hidden>
+            <h2 id="blockedTitle">We can't show quotes in your state yet</h2>
+            <p class="sub">Our partners aren't taking quotes from your area through this site right now. Sorry about that.</p>
+            <button class="linkbtn" type="button" data-restart>Try a different ZIP code</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li><b>Enter your ZIP code</b><span>We check which insurers offer coverage where you live.</span></li>
+          <li><b>Answer one question</b><span>It helps match you with the right comparison.</span></li>
+          <li><b>Compare and choose</b><span>See quotes from insurers and pick the one that fits. There's no obligation to buy.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap">
+        <h2>Questions</h2>
+        <div class="faq">
+          <details><summary>Does it cost anything?</summary><p>No. Comparing quotes through this site is free.</p></details>
+          <details><summary>Do I have to buy a policy?</summary><p>No. You can look at the quotes and decide later, or not at all.</p></details>
+          <details><summary>Who gives me the quotes?</summary><p>After your ZIP code and one question, you continue to a partner comparison site, where insurers' quotes are shown. Rates are set by the insurers and depend on your driving profile.</p></details>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <footer>
+    <div class="wrap">
+      <p>This site is a free service that helps you compare auto insurance options. We may be paid by the companies you visit through our links, which can affect which offers you see. Quotes, rates and any savings are provided by the insurers and vary by driver.</p>
+      <p><a href="/privacy">Privacy</a> · © <span id="yr">2026</span></p>
+    </div>
+  </footer>
+
+  <!-- Visit tracker, same shape as the page builder's (server/pages.js TRACKER): shares nh_sid, which
+       joins this visit to its recording, heat-map taps and click-outs, and sends every ad parameter. -->
+  <script>(function(){try{
+    var sid="";try{sid=localStorage.getItem("nh_sid")||localStorage.getItem("nh_sid_p")||"";}catch(e){}
+    if(!sid){sid="nh_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+    try{localStorage.setItem("nh_sid",sid);}catch(e){}
+    window.NH_SID=sid;
+    var q=new URLSearchParams(location.search),maxScroll=0;
+    function os(){var h=document.documentElement,d=(h.scrollHeight-h.clientHeight)||1,p=Math.round(((window.scrollY||h.scrollTop||0)/d)*100);if(p>maxScroll)maxScroll=Math.min(100,p);}
+    window.addEventListener("scroll",os,{passive:true});os();
+    function send(ev,b){var body=JSON.stringify({sessionId:sid,event:ev,scroll:maxScroll,page:location.pathname,referrer:document.referrer||"",ua:navigator.userAgent,screen:{w:screen.width,h:screen.height,dpr:window.devicePixelRatio||1},utm_source:q.get("utm_source")||"",utm_medium:q.get("utm_medium")||"",utm_campaign:q.get("utm_campaign")||"",utm_term:q.get("utm_term")||"",utm_content:q.get("utm_content")||"",fbclid:q.get("fbclid")||"",gclid:q.get("gclid")||"",msclkid:q.get("msclkid")||""});
+      try{if(b&&navigator.sendBeacon)navigator.sendBeacon("/api/track",new Blob([body],{type:"application/json"}));else fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});}catch(e){}}
+    send("pageview");
+    setInterval(function(){if(document.visibilityState==="visible")send("heartbeat");},25000);
+    document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")send("heartbeat");});
+    window.addEventListener("pagehide",function(){send("exit",true);});
+  }catch(e){}})();</script>
+
+  <!-- Funnel -->
+  <script>(function(){
+    var $=function(id){return document.getElementById(id);};
+    var step1=$("step1"),step2=$("step2"),blocked=$("blocked"),zipEl=$("zip"),zipErr=$("zipErr"),go1=$("go1");
+    $("yr").textContent=String(new Date().getFullYear());
+
+    // Ad parameters ride along to /go. Kept for the tab in case the visitor reloads without them.
+    var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"];
+    var params={},q=new URLSearchParams(location.search),saved={};
+    try{saved=JSON.parse(sessionStorage.getItem("ai_params")||"{}")||{};}catch(e){}
+    KEYS.forEach(function(k){params[k]=q.get(k)||saved[k]||"";});
+    try{sessionStorage.setItem("ai_params",JSON.stringify(params));}catch(e){}
+
+    var NAMES={AK:"Alaska",CA:"California",ND:"North Dakota",NV:"Nevada",SD:"South Dakota",WY:"Wyoming",FL:"Florida",GA:"Georgia",AL:"Alabama",HI:"Hawaii",RI:"Rhode Island"};
+    var zip="";
+    function show(el){[step1,step2,blocked].forEach(function(x){x.hidden=(x!==el);});}
+    function showBlocked(name){$("blockedTitle").textContent=name?"We can't show quotes in "+name+" yet":"We can't show quotes in your state yet";show(blocked);}
+    function restart(){show(step1);zipEl.value="";zipErr.textContent="";zipEl.focus();}
+    Array.prototype.forEach.call(document.querySelectorAll("[data-restart]"),function(b){b.addEventListener("click",restart);});
+
+    // Coming back from /go with a state that isn't served, or a ZIP it couldn't place.
+    var bq=q.get("blocked");
+    if(bq&&/^[A-Z]{2}$/.test(bq))showBlocked(NAMES[bq]||"");
+    else if(q.get("err")==="zip")zipErr.textContent="Please enter a valid 5-digit US ZIP code.";
+
+    zipEl.addEventListener("input",function(){zipEl.value=zipEl.value.replace(/\D/g,"").slice(0,5);zipErr.textContent="";});
+    step1.addEventListener("submit",function(ev){
+      ev.preventDefault();
+      var z=zipEl.value.replace(/\D/g,"");
+      if(z.length!==5){zipErr.textContent="Please enter a valid 5-digit US ZIP code.";zipEl.focus();return;}
+      go1.disabled=true;
+      var cq=new URLSearchParams({zip:z,sid:window.NH_SID||""});
+      KEYS.forEach(function(k){if(params[k])cq.set(k,params[k]);});
+      fetch("/api/clickout/check?"+cq.toString(),{cache:"no-store"})
+        .then(function(r){return r.json();})
+        .then(function(d){
+          go1.disabled=false;
+          if(!d.ok){zipErr.textContent="We couldn't find that ZIP code. Please check it and try again.";return;}
+          zip=z;
+          if(!d.allowed){showBlocked(d.stateName);return;}
+          $("q2title").textContent=d.stateName+" drivers: one quick question";
+          show(step2);
+        })
+        .catch(function(){go1.disabled=false;zipErr.textContent="Something went wrong. Please try again.";});
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(b){
+      b.addEventListener("click",function(){
+        var cid="co_"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+        var u=new URLSearchParams({zip:zip,insured:b.getAttribute("data-insured"),cid:cid,sid:window.NH_SID||""});
+        KEYS.forEach(function(k){if(params[k])u.set(k,params[k]);});
+        // Browser Lead with the same event id the server sends, so Meta counts it once.
+        try{if(window.fbq)fbq("track","Lead",{content_name:"auto_insurance_clickout"},{eventID:cid});}catch(e){}
+        Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(x){x.disabled=true;});
+        setTimeout(function(){location.assign("/go?"+u.toString());},window.fbq?300:0);
+      });
+    });
+  })();</script>
 </body>
 </html>

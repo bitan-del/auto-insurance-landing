@@ -113,16 +113,37 @@ Open http://localhost:4000 and http://localhost:4000/admin (user `admin`, passwo
 - `/js/track.js` / `/js/site-track.js` answer 404 until a connected site is added in Settings (the
   Nutriherbs storefront row they fell back to is gone) — expected.
 
+## Click-out funnel (2026-11-07, later)
+- **`/` landing page** (`src/index.html`): ZIP → "Do you have car insurance right now?" → `/go`. Copy follows
+  the ad research (short promise, "compare in minutes", Free / No obligation / About 2 minutes, no
+  unapproved savings numbers). Mobile-first, system fonts, ~16 KB, noindex. Meta pixel loads only when
+  `META_PIXEL_ID` is set (placeholder pattern). Inline visit tracker = `server/pages.js` TRACKER, so
+  visits show in Analytics and share `nh_sid`. Footer: affiliate disclosure + `/privacy`
+  (`src/privacy.html`, generic — **needs the business name + contact email before ads run**).
+- **`src/server/clickout.js`** (wired in `server.js` right after `diagRequest`):
+  - `GET /api/clickout/check?zip=` → state + allowed. Not-allowed checks are recorded as `blocked`
+    (one row per sid+ZIP) so leaked blocked-state ad traffic is visible.
+  - `GET /go` → validates ZIP→state (USPS 3-digit prefixes) and tiers (Tier 1 never; Tier 2/3 only when
+    ticked in admin), records the click in `clickouts`, sends a server-side Meta **Lead** (CAPI,
+    event_id = click id, deduped with the browser pixel Lead), then 302s to the offer link. No link set →
+    503 "temporarily unavailable" holding page (recorded `no_url`).
+  - Offer link is a **template** (setting `clickout_url`, env fallback `CLICKOUT_URL`): `{click_id}`
+    `{zip}` `{state}` `{insured}` `{utm_*}` `{fbclid}` `{sid}` are filled per click; without placeholders
+    it is used as pasted.
+- **Admin `/admin/clicks`** (link "Click-outs" in the panel's top menu): paste the offer link, tick Tier
+  2 / Tier 3, KPIs (today / 7 / 30 days), by state, by ad (utm_source / campaign / content), latest 100.
+- **Test:** `tools/clickout-fixture.mjs` (also in the deploy workflow).
+
 ## Open / next
 - [x] VPS bought (srv2137805) and the copy deployed — see LIVE.
 - [ ] Owner sends the domain → A record to `2.24.86.207`, then `DOMAIN` + `APP_URL=https://…` in
       the server `.env` (and `.env.vps`), `docker compose up -d` → Caddy gets HTTPS.
 - [ ] GitHub repo exists (bitan-del/auto-insurance-landing, private). Auto-deploy needs repo secrets
       `VPS_HOST=2.24.86.207`, `VPS_USER=root`, `VPS_SSH_KEY` (owner's OK first — it uploads a server key).
-- [ ] Fine-tune: car-insurance landing page as `/`; click-out to the owner's main affiliate link with
-      click tracking (+ subid passthrough); Meta event on click-out (this copy's pixel + CAPI);
-      block Rohit's states — Tier 1 AK CA ND NV SD WY (never), Tier 2 FL GA and Tier 3 AL HI RI
-      (blocked by default).
+- [x] Car-insurance landing page + click-out funnel — see "Click-out funnel".
+- [ ] Owner pastes the affiliate link in Admin → Click-outs (until then /go shows a holding page).
+- [ ] Owner sets this site's Meta pixel + CAPI token (`META_PIXEL_ID`, `META_CAPI_TOKEN` in the server `.env`).
+- [ ] Add the business name + contact email to `src/privacy.html` before ads run.
 - [ ] Remove or hide Nutriherbs-only features in the panel (COD, Shiprocket, Razorpay, WhatsApp
       recovery, voice calls, CRM/courier) once the click-out funnel works.
 

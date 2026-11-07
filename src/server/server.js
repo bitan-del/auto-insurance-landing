@@ -39,6 +39,7 @@ import { evaluate as evaluateAdRecs, composeMessage as composeAdMessage, DEFAULT
 import { dakiyaCfg, sendAdminText, campaignOverview, campaignDetail, campaignAnalytics, listCampaigns, setCampaignRunning } from "./dakiya.js";
 import { createPages, isValidSlug } from "./pages.js";
 import { trackerScript } from "./tracker.js";
+import { createClickouts } from "./clickout.js";
 import { sourceOf, metaPlatform } from "./attribution.js";
 import { attributionRollupRepair, ATTRIBUTION_VERSION } from "./attribution-rollup.js";
 
@@ -10256,6 +10257,7 @@ let _metaLifeLoaded = false;
    Resin, Glutathione, Titanik, Testo Test and their order / thank-you / policy pages) were removed
    from this copy. "/" still serves src/index.html, a placeholder until the car-insurance page lands. */
 const PAGES = {
+  "/privacy": "privacy.html",
 };
 
 /* Test-net sim's live paper trading: read-only calls on the real creatives, graded later. See adpaper.js. */
@@ -10267,11 +10269,16 @@ const adPaper = createAdPaper({
 });
 let _adPaperForceAt = 0;
 
+// Auto-insurance click-out funnel: ZIP check, /go redirect to the affiliate offer, /admin/clicks.
+const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, isAuthed, send, sendCompressed, readBody });
+
 const handleRequest = async (req, res) => {
   const { method } = req;
   const url = req.url || "/";
   const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim();
   diagRequest(req, res, url);            // slow-request timing; see the DIAG block above
+
+  if (await clickouts.handle(req, res, method, url, ip)) return;
 
 
 
@@ -27436,6 +27443,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   <h1>FERUM AI</h1>
   <div class="tabs">
     <button class="tab is-active" id="tabHome" onclick="showTab('home')">Home</button>
+    <a class="tab" href="/admin/clicks" style="text-decoration:none;display:inline-flex;align-items:center">Click-outs</a>
     <div class="navgroup"><button class="navtop">Orders<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
       <button class="tab" id="tabOrders" onclick="showTab('orders')">Orders</button>
       <button class="tab" id="tabCpr" onclick="showTab('cpr')">CPR</button>
