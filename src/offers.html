@@ -606,6 +606,8 @@
       document.getElementById("oH1").textContent=d.heading;
       document.getElementById("oIntro").textContent=d.intro;
       document.getElementById("oDisc").textContent=d.disclosure;
+      // insurance ad path: no links to other industries (stricter Meta review for credit/debt pages)
+      if(d.vertical==="auto-insurance"){d.others=[];[].forEach.call(document.querySelectorAll('#siteNav a[href^="/get-quotes/"]'),function(x){x.remove();});}
       var tabs=document.getElementById("oTabs");
       d.others.forEach(function(o){var a=el("a","otab",o.label);a.href="/offers/"+o.key;if(o.key===d.vertical)a.setAttribute("aria-current","page");tabs.appendChild(a);});
       var box=document.getElementById("oCards");

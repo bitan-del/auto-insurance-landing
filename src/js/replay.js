@@ -3,7 +3,7 @@
    Loaded with `defer` on the landing pages; the ~24KB recorder itself is only fetched once the
    page has finished loading and gone idle, so it never competes with the first screen.
 
-   PRIVACY. Every form field is masked (the recording shows ••• where a name, phone, pincode or
+   PRIVACY. Every form field is masked (the recording shows ••• where a name, phone, ZIP code or
    address was typed), and so is any text on the page that repeats something the visitor typed —
    the checkout echoes the name and address back as plain text, which input masking alone would
    miss. Phone-number- and email-shaped text is masked wherever it appears. Iframes (payment,
@@ -38,7 +38,8 @@
       }
       typed = out;
     };
-    var PHONE = /(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/, EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+    // US numbers ((214) 555-0147, 214-555-0147, +1 214 555 0147), plus the old Indian format
+    var PHONE = /(?:\+?1[\s.-]?)?\(?[2-9]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{4}|(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/, EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
     var mask = function (text) {
       var s = String(text || "");
       if (!s.trim()) return s;
