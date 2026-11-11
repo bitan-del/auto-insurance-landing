@@ -84,7 +84,7 @@ test("every landing page carries the Insights defaults", { timeout: 90000 }, asy
       assert.equal(r.status, 404, route + " must be gone, got " + r.status);
     }
     // legal pages the Meta landing-page review expects, linked from both landing pages' footers
-    for (const route of ["/privacy", "/terms", "/do-not-sell", "/contact", "/data-privacy", "/partners"]) {
+    for (const route of ["/privacy", "/terms", "/do-not-sell", "/contact", "/data-privacy", "/partners", "/offers/auto-insurance", "/offers/credit-cards", "/offers/debt-relief", "/offers/auto-warranty", "/offers/home-improvement"]) {
       const r = await fetch(base + route);
       assert.equal(r.status, 200, route + " must be served, got " + r.status);
     }

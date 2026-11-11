@@ -41,6 +41,7 @@ import { createPages, isValidSlug } from "./pages.js";
 import { trackerScript } from "./tracker.js";
 import { createClickouts } from "./clickout.js";
 import { createLeads } from "./leads.js";
+import { createOffers } from "./offers.js";
 import { createJevCompare } from "./jev-compare.js";
 import { sourceOf, metaPlatform } from "./attribution.js";
 import { attributionRollupRepair, ATTRIBUTION_VERSION } from "./attribution-rollup.js";
@@ -10269,6 +10270,12 @@ const PAGES = {
   "/contact": "contact.html",
   "/data-privacy": "data-privacy.html",
   "/partners": "partners.html",
+  // offer list pages, one per industry (src/offers.html reads the industry from the path)
+  "/offers/auto-insurance": "offers.html",
+  "/offers/credit-cards": "offers.html",
+  "/offers/debt-relief": "offers.html",
+  "/offers/auto-warranty": "offers.html",
+  "/offers/home-improvement": "offers.html",
   // the car-insurance ad landing page (ZIP -> one question -> /go); "/" is the brand home page
   "/auto-insurance": "auto-insurance.html",
   "/auto-insurance/": "auto-insurance.html",
@@ -10287,6 +10294,8 @@ let _adPaperForceAt = 0;
 const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, isAuthed, send, sendCompressed, readBody });
 // Leads (name/email/phone/address/start date with TCPA consent) and Data Privacy / Do Not Call requests.
 const leads = createLeads({ db, isAuthed, send });
+// Partner offer pages per industry + tracked /out/<offer> redirects.
+const offers = createOffers({ db, isAuthed, send });
 // Jev compare: which creative / which video will sell more, Jev 1.14 reading the pictures itself (see jev-compare.js).
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 
@@ -10294,12 +10303,13 @@ const handleRequest = async (req, res) => {
   const url = req.url || "/";
   // HEAD (curl -I, uptime checks, ad-review crawlers) is answered like GET for pages and files; Node drops the
   // body for HEAD itself. Not for /go or /api: a preview bot's HEAD must never record a click or send a Lead.
-  const method = req.method === "HEAD" && !/^\/(go|api)(\/|\?|$)/.test(url) ? "GET" : req.method;
+  const method = req.method === "HEAD" && !/^\/(go|api|out)(\/|\?|$)/.test(url) ? "GET" : req.method;
   const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim();
   diagRequest(req, res, url);            // slow-request timing; see the DIAG block above
 
   if (await clickouts.handle(req, res, method, url, ip)) return;
   if (await leads.handle(req, res, method, url, ip)) return;
+  if (await offers.handle(req, res, method, url, ip)) return;
   if (await jevCompare.handle(req, res, method, url)) return;
 
 

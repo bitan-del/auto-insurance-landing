@@ -104,6 +104,7 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
     const counts = (since) => {
       const o = { sent: 0, blocked: 0, no_url: 0, bad_zip: 0 };
       for (const r of db.prepare("SELECT outcome, COUNT(*) n FROM clickouts WHERE created_at >= ? GROUP BY outcome").all(since)) o[r.outcome] = r.n;
+      o.sent += o.offers || 0;   // visitors shown the offers page count as sent
       return o;
     };
     const since30 = sinceIso(30);
@@ -116,9 +117,9 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
       placeholders: PLACEHOLDERS,
       tiers: TIERS,
       totals: { today: counts(today.toISOString()), d7: counts(sinceIso(7)), d30: counts(since30) },
-      byState: db.prepare(`SELECT state, SUM(outcome='sent') sent, SUM(outcome='blocked') blocked, COUNT(*) total
+      byState: db.prepare(`SELECT state, SUM(outcome IN ('sent','offers')) sent, SUM(outcome='blocked') blocked, COUNT(*) total
         FROM clickouts WHERE created_at >= ? AND state != '' GROUP BY state ORDER BY total DESC LIMIT 60`).all(since30),
-      byAd: db.prepare(`SELECT utm_source, utm_campaign, utm_content, SUM(outcome='sent') sent, COUNT(*) total
+      byAd: db.prepare(`SELECT utm_source, utm_campaign, utm_content, SUM(outcome IN ('sent','offers')) sent, COUNT(*) total
         FROM clickouts WHERE created_at >= ? GROUP BY utm_source, utm_campaign, utm_content ORDER BY sent DESC, total DESC LIMIT 50`).all(since30),
       recent: db.prepare(`SELECT created_at, outcome, zip, state, insured, utm_source, utm_campaign, utm_content, dest_host
         FROM clickouts ORDER BY id DESC LIMIT 100`).all(),
@@ -179,6 +180,23 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
       if (!rule.allowed) { record({ ...row, outcome: "blocked" }); redirect(res, "/auto-insurance?blocked=" + state); return true; }
       const template = offerTemplate();
       if (!validOfferUrl(template)) {
+        // No single affiliate link set: show the auto-insurance offers page (each card is a tracked /out/ link).
+        // Same Lead event as a normal click-out, deduped with the browser pixel by the click id.
+        record({ ...row, outcome: "offers", dest_host: "offers" });
+        if (!(readCookie(req, "trg_optout") === "1" || req.headers["sec-gpc"] === "1")) {
+          let fbc0 = readCookie(req, "_fbc");
+          if (!fbc0 && row.fbclid) fbc0 = "fb.1." + Date.now() + "." + row.fbclid;
+          sendCapiEvent({ config, eventName: "Lead", eventId: row.click_id, eventSourceUrl: row.referrer || (appUrl() + "/"),
+            user: { zip, state: state.toLowerCase(), country: "us", ip: row.ip, userAgent: row.ua, fbp: readCookie(req, "_fbp"), fbc: fbc0, sessionId: row.session_id },
+            custom: { content_name: "auto_insurance_offers", content_category: "auto_insurance" } }).catch(() => {});
+        }
+        const oq = new URLSearchParams({ cid: row.click_id });
+        if (row.session_id) oq.set("sid", row.session_id);
+        for (const k of ["utm_source", "utm_campaign", "utm_content"]) if (row[k]) oq.set(k, row[k]);
+        redirect(res, "/offers/auto-insurance?" + oq.toString());
+        return true;
+      }
+      if (false) {
         record({ ...row, outcome: "no_url" });
         sendHtml(req, res, 503, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Please try again soon</title>'
           + '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;font:16px/1.5 system-ui,sans-serif;background:#f5f7fb;color:#14213d}main{max-width:420px;text-align:center}a{color:#1f5eff}</style></head>'
@@ -271,11 +289,12 @@ const ADMIN_CLICKS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="u
   .tag{display:inline-block;padding:1px 7px;font-size:11px;border-radius:99px;background:#eee}
   .tag.sent{background:#e3f4e8;color:#1d7a3a}.tag.blocked{background:#fbe9e5;color:#b4452b}
   .tag.no_url,.tag.bad_zip{background:#fff4e5;color:#7a4a00}
+  .tag.offers{background:#ecebfe;color:#4f40e0}
   .muted{color:#888}
 </style></head><body>
 <header><h1>Ferum AI · Click-outs</h1><a href="/admin/leads">Leads</a><a href="/admin" style="margin-left:16px">← Back to panel</a></header>
 <main>
-  <div id="warn" class="warn" hidden>No offer link is set, so visitors who pass the ZIP check see "Quotes are temporarily unavailable". Paste your affiliate link below.</div>
+  <div id="warn" class="warn" style="background:#ecebfe;border-color:#c9c4fb;color:#2b2470" hidden>No single offer link is set, so visitors who pass the ZIP check see the auto-insurance offers page (smartratefind.com/offers/auto-insurance). Paste a link below only if you want to send everyone straight to one offer instead.</div>
 
   <section class="card">
     <h2>Offer link</h2>

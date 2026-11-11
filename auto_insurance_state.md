@@ -70,6 +70,15 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - **OPEN:** leads are stored but not yet sent to any affiliate or emailed; reminders/email sending not built yet. Before
   calling/texting leads, scrub against the National DNC registry unless covered by the stored consent; honour STOP.
 
+## Offer pages (2026-11-11)
+- `/offers/<industry>` for auto-insurance, credit-cards, debt-relief, auto-warranty, home-improvement (one page, `src/offers.html`,
+  fills from `GET /api/offers/<industry>`). Data + tracking links: `src/server/offers-data.js` (from owner's "Auto Data01.xlsx";
+  set `paused:true` to hide). Logos in `src/assets/partners/`. Copy is compliance-edited (no "guaranteed", partner claims
+  attributed, debt-relief + credit-card disclosures) — keep it that way when editing.
+- Each CTA is `/out/<id>` (server/offers.js): records `ins_offer_clicks`, 302s to the partner link. Admin JSON `/api/admin/offer-clicks`.
+- `/go` with no single offer link set now 302s to `/offers/auto-insurance?cid=…` (outcome `offers`, still sends the CAPI Lead);
+  home tabs for the other industries go straight to their offers pages.
+
 ## Click-out funnel (unchanged since 2026-11-07)
 - `src/server/clickout.js`: `/api/clickout/check?zip=` (state + tier), `/go` (records click, CAPI Lead with
   event_id = click id, 302 to the offer template with `{click_id}{zip}{state}{insured}{utm_*}{fbclid}{sid}`).

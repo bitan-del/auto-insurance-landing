@@ -55,10 +55,10 @@ test("click-out funnel: ZIP tiers, blocking, offer redirect, admin", { timeout: 
     assert.equal(r.status, 302);
     assert.equal(r.headers.get("location"), "/auto-insurance?blocked=CA");
 
-    // 3: no offer link yet -> holding page, no redirect
+    // 3: no single offer link set -> the auto-insurance offers page, carrying the click id
     r = await get("/go?zip=75201&insured=no&cid=co_fixture_nourl");
-    assert.equal(r.status, 503);
-    assert.equal(r.headers.get("location"), null);
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get("location"), "/offers/auto-insurance?cid=co_fixture_nourl");
 
     // 5a: settings need a login
     r = await get("/api/admin/clicks/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -84,11 +84,11 @@ test("click-out funnel: ZIP tiers, blocking, offer redirect, admin", { timeout: 
     // 5b: the numbers
     const s = await (await get("/api/admin/clicks", { headers: admin })).json();
     assert.equal(s.configured, true);
-    assert.equal(s.totals.today.sent, 1);
+    assert.equal(s.totals.today.sent, 2);          // 1 to the offer link + 1 to the offers page
     // page checks: CA, FL, RI (no sid) + CA once for nh_fixture_ca; /go: CA, AK
     assert.equal(s.totals.today.blocked, 6);
     assert.ok(s.recent.some((x) => x.outcome === "blocked" && x.utm_campaign === "leak"), "blocked visit keeps its campaign");
-    assert.equal(s.totals.today.no_url, 1);
+    assert.equal(s.totals.today.offers, 1);
     const sent = s.recent.find((x) => x.outcome === "sent");
     assert.equal(sent.state, "TX");
     assert.equal(sent.utm_content, "ad_one");
