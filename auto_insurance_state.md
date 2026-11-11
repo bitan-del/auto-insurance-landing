@@ -36,6 +36,8 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   (NerdWallet-style blend). CTA colour = orange `#F27A3A -> #E8622A` (owner's reference `#EE6D2F`).
   Motion is deliberately **calm/formal**: slow shine, faint glow, 12s ZIP ring light, 4px floats, 12px
   scroll-in, typing ZIP placeholder; all off for reduced motion. Headline accent words in a lavender gradient.
+- **Logo:** owner's logo kit in `src/assets/brand/` — `logo-reverse.svg` (lavender T + cream wordmark) on dark
+  areas, `logo-primary.svg` (navy) on white phone screens, `favicon.svg/.ico/-192.png`. No ".com" suffix.
 - **Images:** all generated with fal (nano-banana 2.1; cut-outs local flood-fill or BiRefNet) in `src/assets/`.
   Hero phone = fal device photo with the screen cut out (`phone-frame.webp`); the quotes list is live HTML
   under it. Image URLs carry `?v=N` — bump it when replacing a file (browsers cache hard).
