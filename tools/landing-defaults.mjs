@@ -79,11 +79,19 @@ test("every landing page carries the Insights defaults", { timeout: 90000 }, asy
     for (const route of ["/ashwagold-10g", "/ashwagold-classic", "/shiprocket", "/secure", "/secure-dark", "/ashwagold-magic",
       "/shilajit-resin", "/new", "/light", "/testo-test", "/Glutathione", "/glutathione-2", "/glutathione-classic",
       "/glutathione-glow", "/titanik-horse-gold", "/ohyes-tablets", "/order", "/thank-you-cod", "/thank-you-prepaid",
-      "/privacy-policy", "/terms", "/shipping-returns", "/light.html", "/titanik.html"]) {
+      "/privacy-policy", "/shipping-returns", "/light.html", "/titanik.html"]) {
       const r = await fetch(base + route, { redirect: "manual" });
       assert.equal(r.status, 404, route + " must be gone, got " + r.status);
     }
+    // legal pages the Meta landing-page review expects, linked from both landing pages' footers
+    for (const route of ["/privacy", "/terms", "/do-not-sell", "/contact"]) {
+      const r = await fetch(base + route);
+      assert.equal(r.status, 200, route + " must be served, got " + r.status);
+    }
     const home = await (await fetch(base + "/")).text();
+    for (const route of ["/privacy", "/terms", "/do-not-sell", "/contact"]) assert.ok(home.includes('href="' + route + '"'), "home footer links " + route);
+    const auto = await (await fetch(base + "/auto-insurance")).text();
+    for (const route of ["/privacy", "/terms", "/do-not-sell", "/contact"]) assert.ok(auto.includes('href="' + route + '"'), "auto page footer links " + route);
     assert.equal(count(home, "/js/heat.js"), 1, "home page heat.js");
     assert.equal(count(home, "/js/replay.js"), 1, "home page replay.js");
 

@@ -281,6 +281,8 @@
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
     (function(){var PID="__META_PIXEL_ID__";if(!PID||PID.indexOf("__")===0)return;
+    // no pixel for visitors who opted out of sharing (/do-not-sell) or send Global Privacy Control
+    if(navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie))return;
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
     if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;
     s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
@@ -454,10 +456,10 @@
     <div class="wrap">
       <div class="frow">
         <a class="flogo" href="/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fff"/><path d="M9 17l4.5 4.5L23 11" fill="none" stroke="#6E3BF5" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>TrueRateGuide<small>.com</small></a>
-        <nav aria-label="Footer"><a href="/auto-insurance">Auto insurance</a><a href="/privacy">Privacy</a></nav>
+        <nav aria-label="Footer"><a href="/auto-insurance">Auto insurance</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell">Do Not Sell or Share My Personal Information</a><a href="/contact">Contact</a></nav>
       </div>
-      <p>This site is a free service that helps you compare auto insurance options. We may be paid by the companies you visit through our links, which can affect which offers you see. Quotes, rates and any savings are provided by the insurers and vary by driver.</p>
-      <p>&copy; <span id="fyr">2026</span> TrueRateGuide</p>
+      <p>Sponsored. TrueRateGuide is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner or request a quote. Partner fees don&rsquo;t change the price an insurer quotes you, but they can affect which partners we show. Quotes, rates and any savings are provided by the insurers and vary by driver. For US residents aged 18 or older.</p>
+      <p>&copy; <span id="fyr">2026</span> TrueRateGuide &middot; 1207 Delaware Ave #1424, Wilmington, DE 19806</p>
     </div>
   </footer>
 

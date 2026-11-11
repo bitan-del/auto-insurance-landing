@@ -10262,6 +10262,10 @@ let _metaLifeLoaded = false;
    from this copy. "/" still serves src/index.html, a placeholder until the car-insurance page lands. */
 const PAGES = {
   "/privacy": "privacy.html",
+  // legal pages Meta's landing-page review expects (terms, CCPA opt-out, contact with address)
+  "/terms": "terms.html",
+  "/do-not-sell": "do-not-sell.html",
+  "/contact": "contact.html",
   // the car-insurance ad landing page (ZIP -> one question -> /go); "/" is the brand home page
   "/auto-insurance": "auto-insurance.html",
   "/auto-insurance/": "auto-insurance.html",

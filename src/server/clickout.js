@@ -190,6 +190,9 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
       record({ ...row, outcome: "sent", dest_host: host });
 
       // Server-side Lead, deduplicated against the browser pixel's Lead by the shared event id.
+      // Skipped for visitors who opted out of sharing (/do-not-sell cookie) or send Global Privacy Control.
+      const optedOut = readCookie(req, "trg_optout") === "1" || req.headers["sec-gpc"] === "1";
+      if (optedOut) { redirect(res, dest); return true; }
       let fbc = readCookie(req, "_fbc");
       if (!fbc && row.fbclid) fbc = "fb.1." + Date.now() + "." + row.fbclid;
       sendCapiEvent({

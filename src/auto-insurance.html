@@ -7,7 +7,7 @@
        sends the visitor to the affiliate offer). Kept out of search results. -->
   <meta name="robots" content="noindex, nofollow">
   <title>Compare Car Insurance Rates in Minutes</title>
-  <meta name="description" content="Enter your ZIP code to compare car insurance quotes from top insurers. Free, no obligation.">
+  <meta name="description" content="Enter your ZIP code to compare car insurance quotes from insurers in your area. Free, no obligation.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Cpath d='M8 19l2.2-5.4A2 2 0 0 1 12.1 12h7.8a2 2 0 0 1 1.9 1.6L24 19v4h-2.5v-1.6h-11V23H8z' fill='%23fff'/%3E%3C/svg%3E">
   <style>
     :root{--ink:#14213d;--muted:#55607a;--line:#dfe4ee;--bg:#f5f7fb;--card:#fff;--blue:#1f5eff;--blue-d:#1747c2;--good:#1d7a3a;--warn-bg:#fff4e5;--warn:#7a4a00}
@@ -66,6 +66,8 @@
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
     (function(){var PID="__META_PIXEL_ID__";if(!PID||PID.indexOf("__")===0)return;
+    // no pixel for visitors who opted out of sharing (/do-not-sell) or send Global Privacy Control
+    if(navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie))return;
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};
     if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;
     s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
@@ -86,7 +88,7 @@
         <div>
           <p class="eyebrow">Free comparison · No obligation</p>
           <h1>Compare car insurance rates in minutes</h1>
-          <p class="lede">Enter your ZIP code to see quotes from top insurers in your area, side by side.</p>
+          <p class="lede">Enter your ZIP code to compare quotes from insurers in your area, side by side.</p>
           <ul class="ticks">
             <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to use</li>
             <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No obligation</li>
@@ -144,6 +146,7 @@
         <div class="faq">
           <details><summary>Does it cost anything?</summary><p>No. Comparing quotes through this site is free.</p></details>
           <details><summary>Do I have to buy a policy?</summary><p>No. You can look at the quotes and decide later, or not at all.</p></details>
+          <details><summary>Is TrueRateGuide an insurance company?</summary><p>No. TrueRateGuide is an independent comparison service. We don&rsquo;t sell or underwrite insurance; the insurers set the rates and sell the policies. We may earn a fee from partners, which doesn&rsquo;t change the price an insurer quotes you.</p></details>
           <details><summary>Who gives me the quotes?</summary><p>After your ZIP code and one question, you continue to a partner comparison site, where insurers' quotes are shown. Rates are set by the insurers and depend on your driving profile.</p></details>
         </div>
       </div>
@@ -152,8 +155,9 @@
 
   <footer>
     <div class="wrap">
-      <p>This site is a free service that helps you compare auto insurance options. We may be paid by the companies you visit through our links, which can affect which offers you see. Quotes, rates and any savings are provided by the insurers and vary by driver.</p>
-      <p><a href="/privacy">Privacy</a> · © <span id="yr">2026</span></p>
+      <p>Sponsored. TrueRateGuide is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner or request a quote. Partner fees don&rsquo;t change the price an insurer quotes you, but they can affect which partners we show. Quotes, rates and any savings are provided by the insurers and vary by driver. For US residents aged 18 or older.</p>
+      <p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/do-not-sell">Do Not Sell or Share My Personal Information</a> · <a href="/contact">Contact</a></p>
+      <p>© <span id="yr">2026</span> TrueRateGuide · 1207 Delaware Ave #1424, Wilmington, DE 19806</p>
     </div>
   </footer>
 
