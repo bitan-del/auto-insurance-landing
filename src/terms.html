@@ -93,6 +93,18 @@
     /* ---------- brand logo (SmartRateFind logo kit) ---------- */
     .brandlogo{display:block;width:auto;max-width:100%;flex:none}
     @media (max-width:640px){.logo .brandlogo,header .brandlogo{height:23px}}
+
+    /* ---------- darker, muted plum for every dark surface (owner's reference shade ~#2A242B) ---------- */
+    :root{--plum:#2A242B;--plum-deep:#221D24;--plum-top:#3D3442}
+    .hero{background:
+      radial-gradient(900px 560px at 88% 18%,rgba(165,119,255,.16),rgba(165,119,255,0) 62%),
+      radial-gradient(700px 520px at 4% 105%,rgba(110,59,245,.12),rgba(110,59,245,0) 60%),
+      linear-gradient(165deg,#221D24 0%,#2A242B 55%,#352C3B 100%)!important}
+    .foot{background:#221D24!important}
+    .nav-drawer{background:radial-gradient(500px 360px at 100% 0%,rgba(165,119,255,.14),rgba(165,119,255,0) 60%),linear-gradient(170deg,#221D24 0%,#2E2732 100%)!important}
+    .nav-scrim{background:rgba(20,16,22,.6)!important}
+    .bar{background:#2A242B!important}
+    footer{color:#6b6470}
   </style>
 </head>
 <body>

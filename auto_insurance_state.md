@@ -24,7 +24,7 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   (`.env` = local test login; the server password lives only in the server `.env`).
 - **Tests:** `node --test tools/landing-defaults.mjs tools/clickout-fixture.mjs tools/attribution-fixture.mjs` (8/8).
 
-## Pages (all one brand: navy `#150A35` / lavender `#A577FF` / violet `#6E3BF5` / ghost `#F5F7FC`, Plus Jakarta Sans)
+## Pages (dark surfaces deep plum `#2A242B`/`#221D24` (owner's shade, 2026-11-11); lavender `#A577FF` / violet `#6E3BF5` accents; ghost `#F5F7FC`; orange CTAs; Plus Jakarta Sans)
 - **`/`** (`src/index.html`) — brand home. Sections in order: hero (category tabs + ZIP bar + 3D category
   tiles + portrait with fal phone mock-up) -> trust ("Why people compare", man portrait, 4 / 2 min / $0,
   grayscale partner marquee) -> 3 feature cards with phones -> "How to Compare Car Insurance Quotes" ->
@@ -57,6 +57,18 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   for us** (100+ carriers, Trustpilot 4.8, "$700 saved per Liberty Mutual") — don't use them.
 - Partners shown: Policy Plug, Liberty Mutual, Compare.com, AutoQuote Insurance — as text wordmarks
   (no logo files yet).
+
+## Lead form + privacy requests (2026-11-11)
+- `/auto-insurance`: after ZIP + "insured?", optional Typeform-style steps (name, email, phone, address, start timing +
+  optional renewal date) ending in an **unticked** TCPA/email consent; skip link on every step. Consent wording lives in
+  `src/server/leads.js` `CONSENT.v1` and must match the page's `#consentText` — change both + bump the version together.
+- `server/leads.js`: `POST /api/leads`, `POST /api/privacy-request`, `/admin/leads` (+ CSV). Tables are **`ins_leads` /
+  `ins_privacy_requests`** — a legacy Nutriherbs `leads` table already exists in the same DB, never reuse that name.
+  24-month auto-delete; Do Not Call / opt-out / delete requests act on leads matching email or phone.
+- Opt-out (footer link goes to `/do-not-sell?now=1`, which sets `trg_optout=1`) or GPC => pixel off, form never shown,
+  server refuses leads. New pages `/data-privacy` (4 request types, 2-of-3 identifiers) and `/partners`.
+- **OPEN:** leads are stored but not yet sent to any affiliate or emailed; reminders/email sending not built yet. Before
+  calling/texting leads, scrub against the National DNC registry unless covered by the stored consent; honour STOP.
 
 ## Click-out funnel (unchanged since 2026-11-07)
 - `src/server/clickout.js`: `/api/clickout/check?zip=` (state + tier), `/go` (records click, CAPI Lead with

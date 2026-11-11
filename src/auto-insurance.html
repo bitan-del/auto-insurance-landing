@@ -247,6 +247,16 @@
     .optout-note{margin:16px 0 0;padding:10px 12px;border-radius:10px;background:#EDE5FF;color:var(--ink);font-size:13px}
     @media (max-width:640px){.tf-row{grid-template-columns:1fr}.tf-step h2{font-size:21px}.tf-in{height:54px;font-size:17px}.tf-next-row .btn{flex:1}.tf-hint{display:none}}
     @media (prefers-reduced-motion:reduce){.tf-step.on{animation:none}.tf-prog span{transition:none}}
+
+    /* ---------- darker, muted plum for every dark surface (owner's reference shade ~#2A242B) ---------- */
+    :root{--plum:#2A242B;--plum-deep:#221D24;--plum-top:#3D3442}
+    .hero{background:
+      radial-gradient(900px 560px at 88% 18%,rgba(165,119,255,.16),rgba(165,119,255,0) 62%),
+      radial-gradient(700px 520px at 4% 105%,rgba(110,59,245,.12),rgba(110,59,245,0) 60%),
+      linear-gradient(165deg,#221D24 0%,#2A242B 55%,#352C3B 100%)!important}
+    .foot{background:#221D24!important}
+    .nav-drawer{background:radial-gradient(500px 360px at 100% 0%,rgba(165,119,255,.14),rgba(165,119,255,0) 60%),linear-gradient(170deg,#221D24 0%,#2E2732 100%)!important}
+    .nav-scrim{background:rgba(20,16,22,.6)!important}
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
