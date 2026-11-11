@@ -1,9 +1,23 @@
+# Cloudflare sits in front of the site. Trust only Cloudflare's published ranges
+# (https://www.cloudflare.com/ips, fetched 2026-11-11) and take the visitor's real IP from CF-Connecting-IP,
+# so the app, Meta CAPI, lead records and rate limits see the visitor, not Cloudflare. From any other
+# source these headers are ignored, so they can't be spoofed.
+{
+	servers {
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+	}
+}
+
 # DOMAIN comes from .env (e.g. DOMAIN=quotes.example.com). Unset = plain HTTP on :80 by IP,
 # set = automatic HTTPS for that domain (its DNS A record must point at the VPS first), served over
 # HTTP/2 and HTTP/3 (QUIC, UDP 443), which cut the round trips on a long-distance connection.
 {$DOMAIN::80} {
 	encode zstd gzip
-	reverse_proxy app:8080
+	reverse_proxy app:8080 {
+		# the app reads the first X-Forwarded-For entry: make it the real visitor IP
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
 # Old addresses (e.g. REDIRECT_FROM=http://2.24.86.207, the bare IP) send visitors to the main address.
