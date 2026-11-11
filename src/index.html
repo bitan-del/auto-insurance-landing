@@ -530,6 +530,17 @@
     .see-all,.hcta,.fstep.go{background:linear-gradient(135deg,#6C5DFF,#5B4CF0)!important;color:#fff!important}
     .fstep.go .ck{background:rgba(255,255,255,.25)!important}.fstep.go em{color:#fff!important}
     .nav-tag.live{background:#6C5DFF!important;color:#fff!important}
+
+    /* hero breathing room (desktop only): wider page, bigger gap, art pushed right, more air between blocks */
+    @media (min-width:981px){
+      .hero .wrap{max-width:1360px}
+      .hero-grid{grid-template-columns:minmax(0,1fr) minmax(0,.85fr);gap:clamp(56px,7vw,120px)}
+      .hero-grid>.art{justify-self:end}
+      h1{margin-bottom:48px}
+      .verts{margin-top:22px}
+      .trust{margin-top:30px}
+      .sub{margin-top:30px}
+    }
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
