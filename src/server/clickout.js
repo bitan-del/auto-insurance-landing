@@ -273,7 +273,7 @@ const ADMIN_CLICKS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="u
   .tag.no_url,.tag.bad_zip{background:#fff4e5;color:#7a4a00}
   .muted{color:#888}
 </style></head><body>
-<header><h1>Ferum AI · Click-outs</h1><a href="/admin">← Back to panel</a></header>
+<header><h1>Ferum AI · Click-outs</h1><a href="/admin/leads">Leads</a><a href="/admin" style="margin-left:16px">← Back to panel</a></header>
 <main>
   <div id="warn" class="warn" hidden>No offer link is set, so visitors who pass the ZIP check see "Quotes are temporarily unavailable". Paste your affiliate link below.</div>
 

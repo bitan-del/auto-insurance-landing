@@ -204,6 +204,49 @@
     /* ---------- brand logo (SmartRateFind logo kit) ---------- */
     .brandlogo{display:block;width:auto;max-width:100%;flex:none}
     @media (max-width:640px){.logo .brandlogo,header .brandlogo{height:23px}}
+
+    /* ---------- "your details" steps: one question per screen, Typeform-style ---------- */
+    .tf-top{display:flex;align-items:center;gap:12px;margin:-6px 0 22px}
+    .tf-back{border:0;background:none;padding:6px 8px 6px 0;color:var(--muted);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+    .tf-back:hover{color:var(--ink)}
+    .tf-prog{flex:1;height:6px;border-radius:99px;background:#EEE9FA;overflow:hidden}
+    .tf-prog span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#A577FF,#6E3BF5);transition:width .45s cubic-bezier(.2,.7,.2,1)}
+    .tf-count{font-size:13px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+    .tf-step{display:none}
+    .tf-step.on{display:block;animation:tfIn .35s cubic-bezier(.2,.7,.2,1)}
+    .tf-step.on.back{animation-name:tfInBack}
+    @keyframes tfIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+    @keyframes tfInBack{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+    .tf-step h2{font-size:24px}
+    .tf-q{display:inline-flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;font-weight:800;color:var(--lav-d)}
+    .tf-q b{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#EDE5FF;font-size:12px}
+    .tf-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .tf-in{width:100%;height:58px;padding:0 16px;border:2px solid var(--line);border-radius:10px;background:var(--ghost);color:var(--ink);font:inherit;font-size:19px;font-weight:700;transition:border-color .15s,box-shadow .15s,background .15s}
+    .tf-in::placeholder{color:#b8bfcc;font-weight:600}
+    .tf-in:focus{outline:none;border-color:var(--lav);background:#fff;box-shadow:0 0 0 5px rgba(165,119,255,.22)}
+    .tf-in.bad{border-color:#e8a08a}
+    .tf-in+.tf-in,.tf-row+.tf-in,.tf-in+.tf-row{margin-top:12px}
+    .tf-err{min-height:1.3em;margin:8px 0 0;color:#c2410c;font-size:14px;font-weight:600}
+    .tf-next-row{display:flex;align-items:center;gap:14px;margin-top:6px}
+    .tf-next-row .btn{width:auto;flex:none;margin-top:0;padding:0 28px;height:54px;font-size:17px}
+    .tf-hint{font-size:13px;color:var(--muted)}.tf-hint kbd{font:inherit;font-weight:800}
+    .tf-chips{display:grid;gap:10px}
+    .tf-chip{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:2px solid var(--line);border-radius:10px;background:var(--ghost);color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+    .tf-chip:hover{border-color:#d9ccff;background:#F3EDFF}
+    .tf-chip i{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;border:1.5px solid #d9ccff;font-style:normal;font-size:12px;color:var(--lav-d);background:#fff;flex:none}
+    .tf-chip[aria-pressed="true"]{border-color:var(--lav);background:#F3EDFF}
+    .tf-chip[aria-pressed="true"] i{background:var(--lav-d);border-color:var(--lav-d);color:#fff}
+    .tf-date{margin-top:14px}.tf-date label{display:block;margin:0 0 6px;font-size:14px;font-weight:700;color:var(--muted)}
+    .tf-sum{margin:0 0 16px;padding:14px 16px;border-radius:10px;background:var(--ghost);font-size:15px;line-height:1.7;list-style:none}
+    .tf-sum b{display:inline-block;min-width:74px;color:var(--muted);font-weight:600}
+    .tf-consent{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1.5px solid var(--line);border-radius:10px;font-size:12.5px;line-height:1.55;color:var(--muted);cursor:pointer}
+    .tf-consent input{flex:none;width:20px;height:20px;margin-top:1px;accent-color:#6E3BF5}
+    .tf-consent a{color:var(--lav-d)}
+    .tf-skip{display:block;margin:18px auto 0;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+    .tf-skip:hover{color:var(--ink)}
+    .optout-note{margin:16px 0 0;padding:10px 12px;border-radius:10px;background:#EDE5FF;color:var(--ink);font-size:13px}
+    @media (max-width:640px){.tf-row{grid-template-columns:1fr}.tf-step h2{font-size:21px}.tf-in{height:54px;font-size:17px}.tf-next-row .btn{flex:1}.tf-hint{display:none}}
+    @media (prefers-reduced-motion:reduce){.tf-step.on{animation:none}.tf-prog span{transition:none}}
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
@@ -256,7 +299,77 @@
               <button class="btn alt" type="button" data-insured="no">No</button>
             </div>
             <button class="linkbtn" type="button" data-restart>Change ZIP code</button>
+            <p class="optout-note" id="optoutNote" hidden>You've opted out of data selling and sharing on this browser, so we won't ask for your details. <a href="/do-not-sell">Manage</a></p>
           </div>
+
+          <!-- Step 3: optional details, one question per screen (never shown to visitors who opted out) -->
+          <form class="card" id="details" hidden novalidate>
+            <div class="tf-top"><button class="tf-back" type="button" data-tf-back>← Back</button><div class="tf-prog"><span id="tfBar"></span></div><span class="tf-count" id="tfCount">1 / 6</span></div>
+
+            <div class="tf-step" data-step="name">
+              <p class="tf-q"><b>1</b>Almost there</p>
+              <h2>Great! What should we call you?</h2>
+              <p class="sub">So your quotes are addressed to you.</p>
+              <div class="tf-row"><input class="tf-in" id="fFirst" placeholder="First name" autocomplete="given-name" maxlength="60" aria-label="First name"><input class="tf-in" id="fLast" placeholder="Last name" autocomplete="family-name" maxlength="60" aria-label="Last name"></div>
+              <p class="tf-err" data-err></p>
+              <div class="tf-next-row"><button class="btn" type="button" data-cta data-tf-next>OK <span aria-hidden="true">✓</span></button><span class="tf-hint">press <kbd>Enter ↵</kbd></span></div>
+            </div>
+
+            <div class="tf-step" data-step="email">
+              <p class="tf-q"><b>2</b>Your email</p>
+              <h2>Nice to meet you, <span data-first>there</span>! What's your email?</h2>
+              <p class="sub">We'll send your comparison and a reminder before your policy renews.</p>
+              <input class="tf-in" id="fEmail" type="email" inputmode="email" placeholder="name@example.com" autocomplete="email" maxlength="254" aria-label="Email">
+              <p class="tf-err" data-err></p>
+              <div class="tf-next-row"><button class="btn" type="button" data-cta data-tf-next>OK <span aria-hidden="true">✓</span></button><span class="tf-hint">press <kbd>Enter ↵</kbd></span></div>
+            </div>
+
+            <div class="tf-step" data-step="phone">
+              <p class="tf-q"><b>3</b>Your phone</p>
+              <h2>And the best number to reach you?</h2>
+              <p class="sub">Some insurers confirm quotes by phone. We only use it if you agree on the last step.</p>
+              <input class="tf-in" id="fPhone" type="tel" inputmode="tel" placeholder="(555) 555-0123" autocomplete="tel-national" maxlength="20" aria-label="Phone number">
+              <p class="tf-err" data-err></p>
+              <div class="tf-next-row"><button class="btn" type="button" data-cta data-tf-next>OK <span aria-hidden="true">✓</span></button><span class="tf-hint">press <kbd>Enter ↵</kbd></span></div>
+            </div>
+
+            <div class="tf-step" data-step="address">
+              <p class="tf-q"><b>4</b>Your address</p>
+              <h2>Where is the car usually parked?</h2>
+              <p class="sub">Rates depend on the exact address, not just the ZIP code.</p>
+              <input class="tf-in" id="fAddr1" placeholder="Street address" autocomplete="address-line1" maxlength="120" aria-label="Street address">
+              <div class="tf-row"><input class="tf-in" id="fAddr2" placeholder="Apt / unit (optional)" autocomplete="address-line2" maxlength="60" aria-label="Apartment or unit"><input class="tf-in" id="fCity" placeholder="City" autocomplete="address-level2" maxlength="80" aria-label="City"></div>
+              <p class="sub" style="margin:12px 0 0" id="fWhere"></p>
+              <p class="tf-err" data-err></p>
+              <div class="tf-next-row"><button class="btn" type="button" data-cta data-tf-next>OK <span aria-hidden="true">✓</span></button><span class="tf-hint">press <kbd>Enter ↵</kbd></span></div>
+            </div>
+
+            <div class="tf-step" data-step="start">
+              <p class="tf-q"><b>5</b>Timing</p>
+              <h2>When should your new policy start?</h2>
+              <div class="tf-chips" role="group" aria-label="When should your new policy start?">
+                <button class="tf-chip" type="button" data-when="asap" aria-pressed="false"><i>A</i>As soon as possible</button>
+                <button class="tf-chip" type="button" data-when="2_weeks" aria-pressed="false"><i>B</i>Within 2 weeks</button>
+                <button class="tf-chip" type="button" data-when="30_days" aria-pressed="false"><i>C</i>Within 30 days</button>
+                <button class="tf-chip" type="button" data-when="1_3_months" aria-pressed="false"><i>D</i>In 1–3 months</button>
+                <button class="tf-chip" type="button" data-when="not_sure" aria-pressed="false"><i>E</i>Not sure yet</button>
+              </div>
+              <div class="tf-date" id="fRenewWrap"><label for="fRenew">When does your current policy renew? (optional)</label><input class="tf-in" id="fRenew" type="date" aria-label="Current policy renewal date"></div>
+              <p class="tf-err" data-err></p>
+              <div class="tf-next-row"><button class="btn" type="button" data-cta data-tf-next>OK <span aria-hidden="true">✓</span></button><span class="tf-hint">press <kbd>Enter ↵</kbd></span></div>
+            </div>
+
+            <div class="tf-step" data-step="consent">
+              <p class="tf-q"><b>6</b>Last step</p>
+              <h2>Ready to see your quotes?</h2>
+              <ul class="tf-sum" id="fSum"></ul>
+              <label class="tf-consent"><input type="checkbox" id="fConsent"><span id="consentText" data-consent-version="v1">By checking this box and clicking &ldquo;See my quotes&rdquo;, I agree that SmartRateFind and the partners listed at <a href="/partners" target="_blank" rel="noopener">smartratefind.com/partners</a> may contact me at the email address and phone number I provided, including by calls and text messages that may use automated technology or prerecorded or artificial voice messages, about insurance quotes and policy renewal reminders. Consent is not a condition of any purchase. Message and data rates may apply. I can opt out at any time by replying STOP, using the unsubscribe link in an email, or at <a href="/data-privacy" target="_blank" rel="noopener">smartratefind.com/data-privacy</a>. I also agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+              <p class="tf-err" data-err></p>
+              <div class="tf-next-row"><button class="btn" type="submit" data-cta id="fSubmit">See my quotes <span class="cta-arrow" aria-hidden="true">→</span></button></div>
+            </div>
+
+            <button class="tf-skip" type="button" data-tf-skip>Skip and see my quotes without sharing details</button>
+          </form>
 
           <!-- Not served in this state -->
           <div class="card notice" id="blocked" hidden>
@@ -297,7 +410,7 @@
     <div class="wrap">
       <div class="frow">
         <a class="flogo" href="/"><img class="brandlogo" src="/assets/brand/logo-reverse.svg?v=4" alt="SmartRateFind" width="200" height="22"></a>
-        <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell">Do Not Sell or Share My Personal Information</a><a href="/contact">Contact</a></nav>
+        <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/contact">Contact</a></nav>
       </div>
       <p>Sponsored. SmartRateFind is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner or request a quote. Partner fees don&rsquo;t change the price an insurer quotes you, but they can affect which partners we show. Quotes, rates and any savings are provided by the insurers and vary by driver. For US residents aged 18 or older.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1207 Delaware Ave #1424, Wilmington, DE 19806</p>
@@ -337,7 +450,8 @@
 
     var NAMES={AK:"Alaska",CA:"California",ND:"North Dakota",NV:"Nevada",SD:"South Dakota",WY:"Wyoming",FL:"Florida",GA:"Georgia",AL:"Alabama",HI:"Hawaii",RI:"Rhode Island"};
     var zip="";
-    function show(el){[step1,step2,blocked].forEach(function(x){x.hidden=(x!==el);});}
+    var details=$("details");
+    function show(el){[step1,step2,blocked,details].forEach(function(x){x.hidden=(x!==el);});}
     function showBlocked(name){$("blockedTitle").textContent=name?"We can't show quotes in "+name+" yet":"We can't show quotes in your state yet";show(blocked);}
     function restart(){show(step1);zipEl.value="";zipErr.textContent="";zipEl.focus();}
     Array.prototype.forEach.call(document.querySelectorAll("[data-restart]"),function(b){b.addEventListener("click",restart);});
@@ -361,7 +475,7 @@
         .then(function(d){
           go1.disabled=false;
           if(!d.ok){zipErr.textContent="We couldn't find that ZIP code. Please check it and try again.";return;}
-          zip=z;
+          zip=z; window.SRF_STATE=d.state||""; window.SRF_STATE_NAME=d.stateName||"";
           if(!d.allowed){showBlocked(d.stateName);return;}
           $("q2title").textContent=d.stateName+" drivers: one quick question";
           show(step2);
@@ -369,17 +483,94 @@
         .catch(function(){go1.disabled=false;zipErr.textContent="Something went wrong. Please try again.";});
     });
 
+    // opted out of selling/sharing (Do Not Sell link or page) or Global Privacy Control: never ask for details
+    function optedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
+    if(optedOut())$("optoutNote").hidden=false;
+    var insured="", cid="";
+    function goOut(){
+      var u=new URLSearchParams({zip:zip,insured:insured,cid:cid,sid:window.NH_SID||""});
+      KEYS.forEach(function(k){if(params[k])u.set(k,params[k]);});
+      // Browser Lead with the same event id the server sends, so Meta counts it once. No personal data in the URL or event.
+      try{if(window.fbq)fbq("track","Lead",{content_name:"auto_insurance_clickout"},{eventID:cid});}catch(e){}
+      setTimeout(function(){location.assign("/go?"+u.toString());},window.fbq?300:0);
+    }
     Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(b){
       b.addEventListener("click",function(){
-        var cid="co_"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-        var u=new URLSearchParams({zip:zip,insured:b.getAttribute("data-insured"),cid:cid,sid:window.NH_SID||""});
-        KEYS.forEach(function(k){if(params[k])u.set(k,params[k]);});
-        // Browser Lead with the same event id the server sends, so Meta counts it once.
-        try{if(window.fbq)fbq("track","Lead",{content_name:"auto_insurance_clickout"},{eventID:cid});}catch(e){}
-        Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(x){x.disabled=true;});
-        setTimeout(function(){location.assign("/go?"+u.toString());},window.fbq?300:0);
+        insured=b.getAttribute("data-insured");
+        cid="co_"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+        if(optedOut()){Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(x){x.disabled=true;});goOut();return;}
+        $("fRenewWrap").hidden=(insured!=="yes");
+        $("fWhere").textContent=(window.SRF_STATE_NAME?window.SRF_STATE_NAME+" · ":"")+zip;
+        show(details); tf.go(0);
       });
     });
+
+    // ---- Typeform-style details steps ----
+    var tf=(function(){
+      var steps=[].slice.call(details.querySelectorAll(".tf-step")), cur=0, when="";
+      var EMAIL=/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+      function phoneDigits(v){var d=String(v||"").replace(/\D/g,"");if(d.length===11&&d[0]==="1")d=d.slice(1);return d;}
+      function val(id){return $(id).value.trim();}
+      function err(step,msg,el){var p=step.querySelector("[data-err]");p.textContent=msg||"";
+        [].forEach.call(step.querySelectorAll(".tf-in"),function(x){x.classList.remove("bad");});
+        if(el){el.classList.add("bad");el.focus();}return !msg;}
+      function check(i){
+        var st=steps[i], k=st.getAttribute("data-step");
+        if(k==="name"){if(!val("fFirst"))return err(st,"Please enter your first name.",$("fFirst"));if(!val("fLast"))return err(st,"Please enter your last name.",$("fLast"));}
+        if(k==="email"&&!EMAIL.test(val("fEmail")))return err(st,"That email doesn't look right. Please check it.",$("fEmail"));
+        if(k==="phone"&&!/^[2-9]\d{2}[2-9]\d{6}$/.test(phoneDigits(val("fPhone"))))return err(st,"Please enter a 10-digit US phone number.",$("fPhone"));
+        if(k==="address"){if(!val("fAddr1"))return err(st,"Please enter your street address.",$("fAddr1"));if(!val("fCity"))return err(st,"Please enter your city.",$("fCity"));}
+        if(k==="start"&&!when)return err(st,"Please pick one option.");
+        return err(st,"");
+      }
+      function summary(){
+        var ul=$("fSum");ul.textContent="";
+        [["Name",val("fFirst")+" "+val("fLast")],["Email",val("fEmail")],["Phone",val("fPhone")],
+         ["Address",[val("fAddr1"),val("fAddr2"),val("fCity"),((window.SRF_STATE||"")+" "+zip).trim()].filter(Boolean).join(", ")]]
+          .forEach(function(r){var li=document.createElement("li");var b=document.createElement("b");b.textContent=r[0];li.appendChild(b);li.appendChild(document.createTextNode(r[1]));ul.appendChild(li);});
+      }
+      function go(i,back){
+        steps.forEach(function(s,j){s.classList.toggle("on",j===i);s.classList.toggle("back",!!back&&j===i);});
+        cur=i;$("tfBar").style.width=Math.round((i+1)/steps.length*100)+"%";$("tfCount").textContent=(i+1)+" / "+steps.length;
+        var k=steps[i].getAttribute("data-step");
+        if(k==="email")[].forEach.call(details.querySelectorAll("[data-first]"),function(x){x.textContent=val("fFirst")||"there";});
+        if(k==="consent")summary();
+        var f=steps[i].querySelector(".tf-in");if(f)setTimeout(function(){f.focus({preventScroll:true});},60);
+      }
+      function next(){if(check(cur)&&cur<steps.length-1)go(cur+1);}
+      [].forEach.call(details.querySelectorAll("[data-tf-next]"),function(b){b.addEventListener("click",next);});
+      details.querySelector("[data-tf-back]").addEventListener("click",function(){if(cur===0){show(step2);return;}go(cur-1,true);});
+      details.querySelector("[data-tf-skip]").addEventListener("click",function(){this.disabled=true;goOut();});
+      [].forEach.call(details.querySelectorAll(".tf-chip"),function(c){c.addEventListener("click",function(){
+        when=c.getAttribute("data-when");
+        [].forEach.call(details.querySelectorAll(".tf-chip"),function(x){x.setAttribute("aria-pressed",String(x===c));});
+        err(steps[cur],"");if(insured!=="yes")setTimeout(next,220);});});
+      details.addEventListener("keydown",function(e){
+        if(e.key!=="Enter"||e.target.tagName==="BUTTON"||e.target.type==="checkbox")return;
+        e.preventDefault();if(steps[cur].getAttribute("data-step")!=="consent")next();
+      });
+      $("fPhone").addEventListener("input",function(){var d=phoneDigits(this.value).slice(0,10),o=d;
+        if(d.length>6)o="("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6);else if(d.length>3)o="("+d.slice(0,3)+") "+d.slice(3);this.value=o;});
+      details.addEventListener("submit",function(e){
+        e.preventDefault();var st=steps[cur];
+        if(!$("fConsent").checked)return err(st,"Please tick the box to agree, or use the skip link below to see quotes without sharing details.");
+        if(optedOut()){goOut();return;}
+        var sb=$("fSubmit");sb.disabled=true;err(st,"");
+        var body={first_name:val("fFirst"),last_name:val("fLast"),email:val("fEmail"),phone:val("fPhone"),address1:val("fAddr1"),address2:val("fAddr2"),
+          city:val("fCity"),state:window.SRF_STATE||"",zip:zip,insured:insured,start_when:when,start_date:$("fRenew").value||"",
+          consent:true,consent_version:$("consentText").getAttribute("data-consent-version"),sid:window.NH_SID||"",cid:cid,
+          utm_source:params.utm_source||"",utm_campaign:params.utm_campaign||"",utm_content:params.utm_content||""};
+        fetch("/api/leads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),keepalive:true})
+          .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+          .then(function(x){
+            if(x.ok||x.j.error==="opted_out"){goOut();return;}
+            sb.disabled=false;var e2=x.j.errors||{},map={first_name:0,last_name:0,email:1,phone:2,address1:3,city:3,zip:3};
+            for(var key in e2){if(map[key]!==undefined){go(map[key],true);check(map[key]);return;}}
+            err(st,x.j.error||"Something went wrong. Please try again, or use the skip link below.");})
+          .catch(function(){sb.disabled=false;err(st,"Network error. Please try again, or use the skip link below.");});
+      });
+      return {go:go};
+    })();
   })();</script>
 
   <script>(function(){
@@ -414,6 +605,8 @@
       <a href="/privacy" style="--i:11"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>Privacy</a>
       <a href="/terms" style="--i:12"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg></span>Terms</a>
       <a href="/do-not-sell" style="--i:13"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></span>Do Not Sell or Share My Info</a>
+      <a href="/data-privacy" style="--i:14"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/><path d="M4 4l16 16"/></svg></span>Data Privacy &amp; Do Not Call</a>
+      <a href="/partners" style="--i:15"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 5.5 2 5.5 5"/></svg></span>Our partners</a>
     </div>
     <div class="nav-foot">
       <a class="nav-cta" href="/auto-insurance">Compare car insurance</a>

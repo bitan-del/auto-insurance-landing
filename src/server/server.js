@@ -40,6 +40,7 @@ import { dakiyaCfg, sendAdminText, campaignOverview, campaignDetail, campaignAna
 import { createPages, isValidSlug } from "./pages.js";
 import { trackerScript } from "./tracker.js";
 import { createClickouts } from "./clickout.js";
+import { createLeads } from "./leads.js";
 import { createJevCompare } from "./jev-compare.js";
 import { sourceOf, metaPlatform } from "./attribution.js";
 import { attributionRollupRepair, ATTRIBUTION_VERSION } from "./attribution-rollup.js";
@@ -10266,6 +10267,8 @@ const PAGES = {
   "/terms": "terms.html",
   "/do-not-sell": "do-not-sell.html",
   "/contact": "contact.html",
+  "/data-privacy": "data-privacy.html",
+  "/partners": "partners.html",
   // the car-insurance ad landing page (ZIP -> one question -> /go); "/" is the brand home page
   "/auto-insurance": "auto-insurance.html",
   "/auto-insurance/": "auto-insurance.html",
@@ -10282,6 +10285,8 @@ let _adPaperForceAt = 0;
 
 // Auto-insurance click-out funnel: ZIP check, /go redirect to the affiliate offer, /admin/clicks.
 const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, isAuthed, send, sendCompressed, readBody });
+// Leads (name/email/phone/address/start date with TCPA consent) and Data Privacy / Do Not Call requests.
+const leads = createLeads({ db, isAuthed, send });
 // Jev compare: which creative / which video will sell more, Jev 1.14 reading the pictures itself (see jev-compare.js).
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 
@@ -10294,6 +10299,7 @@ const handleRequest = async (req, res) => {
   diagRequest(req, res, url);            // slow-request timing; see the DIAG block above
 
   if (await clickouts.handle(req, res, method, url, ip)) return;
+  if (await leads.handle(req, res, method, url, ip)) return;
   if (await jevCompare.handle(req, res, method, url)) return;
 
 
@@ -27465,6 +27471,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   <div class="tabs">
     <button class="tab is-active" id="tabHome" onclick="showTab('home')">Home</button>
     <a class="tab" href="/admin/clicks" style="text-decoration:none;display:inline-flex;align-items:center">Click-outs</a>
+    <a class="tab" href="/admin/leads" style="text-decoration:none;display:inline-flex;align-items:center">Leads</a>
     <div class="navgroup"><button class="navtop">Orders<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
       <button class="tab" id="tabOrders" onclick="showTab('orders')">Orders</button>
       <button class="tab" id="tabCpr" onclick="showTab('cpr')">CPR</button>
