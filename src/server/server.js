@@ -4179,7 +4179,8 @@ function pagePath(href) {
 // Friendly label for a page path (falls back to the path itself).
 // The Nutriherbs product pages were removed from this copy; only the placeholder home is left.
 const PAGE_LABELS = {
-  "/": "Home (placeholder)",
+  "/": "Home",
+  "/auto-insurance": "Auto insurance landing",
 };
 const pageLabel = (path) => PAGE_LABELS[path] || path;
 // The order form is usually an IFRAME inside a landing page, so a visit that lands on /order
@@ -10261,6 +10262,9 @@ let _metaLifeLoaded = false;
    from this copy. "/" still serves src/index.html, a placeholder until the car-insurance page lands. */
 const PAGES = {
   "/privacy": "privacy.html",
+  // the car-insurance ad landing page (ZIP -> one question -> /go); "/" is the brand home page
+  "/auto-insurance": "auto-insurance.html",
+  "/auto-insurance/": "auto-insurance.html",
 };
 
 /* Test-net sim's live paper trading: read-only calls on the real creatives, graded later. See adpaper.js. */
@@ -18168,7 +18172,7 @@ const handleRequest = async (req, res) => {
     // These always appear in the page selector, even with 0 visits in the window, so a live
     // ad-landing page (incl. /secure, the ₹99 partial-COD variant) is never hidden just
     // because it hasn't been hit yet in the chosen range.
-    const INTERNAL_PAGES = new Set(["/"]);   // Nutriherbs product pages removed from this copy 2026: "please add the glutathione page"; /new = the editorial AshwaGold page and /testo-test the Testo Test, 18 Sep 2026
+    const INTERNAL_PAGES = new Set(["/", "/auto-insurance"]);   // Nutriherbs product pages removed from this copy 2026: "please add the glutathione page"; /new = the editorial AshwaGold page and /testo-test the Testo Test, 18 Sep 2026
     // shared with the delivery board so both tabs attribute an order to the same page
     const pageOf = visitPagePath;
     /* ⚠️ BOTH WHOLE-TABLE LOADS ARE GONE. This endpoint used to begin by pulling the newest 10,000
@@ -19176,7 +19180,7 @@ const handleRequest = async (req, res) => {
     const cutoff = new Date(istMid(startDay)).toISOString();
     const endIso = new Date(istMid(endDay) + 86400000).toISOString();
     const deviceLabel = (v) => [v.brand, v.model].filter(Boolean).join(" ") || v.device || "";
-    const INTERNAL_PAGES = new Set(["/"]);   // Nutriherbs product pages removed from this copy
+    const INTERNAL_PAGES = new Set(["/", "/auto-insurance"]);   // Nutriherbs product pages removed from this copy
     const pageOf = visitPagePath;   // same attribution as the Analytics tab and the delivery board
     const pageParam = (p.get("page") || "").trim();
     const inPage = inPageFor(pageParam);

@@ -53,7 +53,7 @@ test("click-out funnel: ZIP tiers, blocking, offer redirect, admin", { timeout: 
     // 2: a blocked state never reaches the offer
     let r = await get("/go?zip=90210&insured=yes&cid=co_fixture_ca");
     assert.equal(r.status, 302);
-    assert.equal(r.headers.get("location"), "/?blocked=CA");
+    assert.equal(r.headers.get("location"), "/auto-insurance?blocked=CA");
 
     // 3: no offer link yet -> holding page, no redirect
     r = await get("/go?zip=75201&insured=no&cid=co_fixture_nourl");
@@ -79,7 +79,7 @@ test("click-out funnel: ZIP tiers, blocking, offer redirect, admin", { timeout: 
     // Tier 3 now allowed, Tier 1 still never
     assert.equal((await check("02903")).allowed, true, "RI allowed once Tier 3 is ticked");
     r = await get("/go?zip=99501&insured=yes&cid=co_fixture_ak");
-    assert.equal(r.headers.get("location"), "/?blocked=AK", "Tier 1 has no override");
+    assert.equal(r.headers.get("location"), "/auto-insurance?blocked=AK", "Tier 1 has no override");
 
     // 5b: the numbers
     const s = await (await get("/api/admin/clicks", { headers: admin })).json();

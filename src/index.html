@@ -3,65 +3,104 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Ad landing page: ZIP -> one question -> /go (server checks the state, records the click and
-       sends the visitor to the affiliate offer). Kept out of search results. -->
-  <meta name="robots" content="noindex, nofollow">
-  <title>Compare Car Insurance Rates in Minutes</title>
-  <meta name="description" content="Enter your ZIP code to compare car insurance quotes from top insurers. Free, no obligation.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f5eff'/%3E%3Cpath d='M8 19l2.2-5.4A2 2 0 0 1 12.1 12h7.8a2 2 0 0 1 1.9 1.6L24 19v4h-2.5v-1.6h-11V23H8z' fill='%23fff'/%3E%3C/svg%3E">
+  <!-- Brand home page. Hero: pick a category, enter a ZIP, see options. Auto insurance hands the ZIP to the
+       /auto-insurance funnel (ZIP check -> one question -> /go); the other categories have no offer yet. -->
+  <title>TrueRateGuide: Compare Auto Insurance, Credit Cards, Debt Relief and More</title>
+  <meta name="description" content="Compare auto insurance quotes, credit cards, debt relief, auto warranties and home improvement financing in minutes. Free, no obligation.">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312214a'/%3E%3Cpath d='M9 17l4.5 4.5L23 11' fill='none' stroke='%2322b35e' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <style>
-    :root{--ink:#14213d;--muted:#55607a;--line:#dfe4ee;--bg:#f5f7fb;--card:#fff;--blue:#1f5eff;--blue-d:#1747c2;--good:#1d7a3a;--warn-bg:#fff4e5;--warn:#7a4a00}
+    :root{--navy:#111d45;--navy-2:#18275a;--white:#fff;--green:#21a85a;--green-d:#1b934e;--ink:#14213d;--muted:#5c6780;--soft:#c9d2ea}
     *{box-sizing:border-box}
     html{-webkit-text-size-adjust:100%}
-    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-    a{color:var(--blue)}
-    .wrap{max-width:1040px;margin:0 auto;padding:0 16px}
-    header.top{background:#fff;border-bottom:1px solid var(--line)}
-    header.top .wrap{display:flex;align-items:center;gap:10px;height:56px;font-weight:700}
-    header.top svg{flex:none}
-    .hero{padding:32px 0 24px}
-    .hero-grid{display:grid;gap:28px;align-items:center}
-    @media (min-width:860px){.hero{padding:56px 0 40px}.hero-grid{grid-template-columns:1.05fr .95fr}}
-    .eyebrow{display:inline-flex;gap:8px;align-items:center;margin:0 0 12px;padding:4px 12px;border-radius:99px;background:#e8efff;color:var(--blue-d);font-size:.85rem;font-weight:600}
-    h1{margin:0 0 12px;font-size:clamp(1.9rem,5.6vw,2.9rem);line-height:1.12;letter-spacing:-.01em}
-    .lede{margin:0 0 18px;font-size:1.08rem;color:var(--muted);max-width:34em}
-    .ticks{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.95rem;font-weight:600}
-    .ticks li{display:flex;align-items:center;gap:6px}
-    .ticks svg{color:var(--good)}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 20px;box-shadow:0 10px 30px rgba(20,33,61,.08)}
-    @media (min-width:480px){.card{padding:28px}}
-    .card h2{margin:0 0 6px;font-size:1.3rem;line-height:1.25}
-    .card p.sub{margin:0 0 16px;color:var(--muted);font-size:.95rem}
-    label.lbl{display:block;font-weight:600;font-size:.9rem;margin:0 0 6px}
-    .zip{width:100%;padding:15px 16px;font-size:1.25rem;letter-spacing:.08em;border:2px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
-    .zip:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px rgba(31,94,255,.15)}
-    .btn{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;margin-top:12px;padding:16px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-size:1.1rem;font-weight:700;cursor:pointer;text-decoration:none}
-    .btn:hover{background:var(--blue-d)}
-    .btn:disabled{opacity:.6;cursor:default}
-    .btn.alt{background:#fff;color:var(--ink);border:2px solid var(--line)}
-    .btn.alt:hover{border-color:var(--blue);background:#f7f9ff}
-    .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-    .choices .btn{margin-top:0}
-    .err{min-height:1.4em;margin:8px 0 0;color:#b4452b;font-size:.92rem}
-    .fine{margin:12px 0 0;font-size:.8rem;color:var(--muted)}
-    .notice{background:var(--warn-bg);border-color:#f0c48a}
-    .notice h2{color:var(--warn)}
-    .linkbtn{background:none;border:0;padding:0;margin-top:14px;color:var(--blue);font:inherit;font-size:.92rem;cursor:pointer;text-decoration:underline}
-    section.band{padding:36px 0;border-top:1px solid var(--line);background:#fff}
-    section.band h2{margin:0 0 18px;font-size:1.45rem}
-    .steps{display:grid;gap:14px;margin:0;padding:0;list-style:none;counter-reset:s}
-    @media (min-width:760px){.steps{grid-template-columns:repeat(3,1fr)}}
-    .steps li{counter-increment:s;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
-    .steps li::before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;margin-bottom:10px;border-radius:50%;background:var(--blue);color:#fff;font-weight:700}
-    .steps b{display:block;margin-bottom:4px}
-    .steps span{color:var(--muted);font-size:.95rem}
-    .faq{display:grid;gap:10px;max-width:760px}
-    details{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
-    summary{cursor:pointer;font-weight:600}
-    details p{margin:10px 0 0;color:var(--muted)}
-    footer{padding:28px 0 40px;font-size:.82rem;color:var(--muted)}
-    footer p{margin:0 0 10px;max-width:60em}
-    [hidden]{display:none!important}
+    body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff}
+    a{color:inherit}
+    .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+
+    /* ---------- hero ---------- */
+    .hero{background:var(--navy);color:var(--white);overflow:hidden}
+    .top{display:flex;align-items:center;gap:18px;height:88px}
+    .burger{width:40px;height:40px;display:grid;place-items:center;border:0;background:none;color:#fff;cursor:pointer;border-radius:10px}
+    .burger:hover{background:rgba(255,255,255,.08)}
+    .logo{display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:800;font-size:28px;letter-spacing:-.02em}
+    .logo small{font-size:15px;font-weight:600;opacity:.9;margin-left:1px}
+    .top-cta{margin-left:auto;display:flex;gap:12px}
+    .pill-btn{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 22px;border:2px solid rgba(255,255,255,.9);border-radius:99px;color:#fff;text-decoration:none;font-weight:700;font-size:17px;white-space:nowrap}
+    .pill-btn:hover{background:rgba(255,255,255,.1)}
+
+    .tabs{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0;padding:0;list-style:none}
+    .tab{height:54px;padding:0 22px;border-radius:99px;border:2px solid rgba(255,255,255,.75);background:transparent;color:#fff;font-family:inherit;font-weight:700;font-size:17px;line-height:1;cursor:pointer;white-space:nowrap}
+    .tab:hover{background:rgba(255,255,255,.08)}
+    .tab[aria-selected="true"]{background:#fff;color:var(--navy);border-color:#fff}
+
+    .hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:52px 0 64px}
+    h1{font-size:clamp(34px,4.6vw,58px);line-height:1.12;letter-spacing:-.025em;font-weight:800;margin:0 0 40px;max-width:13.5em}
+
+    .zipbar{display:flex;align-items:center;gap:12px;max-width:700px;background:#fff;border-radius:99px;padding:10px 10px 10px 40px;box-shadow:0 0 0 4px rgba(255,255,255,.18)}
+    .zipfield{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .zipfield label{color:#6b7280;font-size:16px;font-weight:500}
+    .zipfield input{border:0;outline:0;padding:0;font-family:inherit;font-weight:800;font-size:24px;line-height:1.2;color:var(--ink);background:transparent;width:100%;letter-spacing:.01em}
+    .zipfield input::placeholder{color:#b8bfcc;font-weight:600}
+    .go{flex:none;height:78px;padding:0 54px;border:0;border-radius:99px;background:var(--green);color:#fff;font-family:inherit;font-weight:800;font-size:21px;line-height:1;cursor:pointer;white-space:nowrap}
+    .go:hover{background:var(--green-d)}
+    .go:disabled{opacity:.7;cursor:default}
+    .msg{min-height:24px;margin:12px 0 0 30px;font-size:15px;color:#ffd7a8}
+
+    .trust{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin:22px 0 0;padding:0;list-style:none;font-size:17px;font-weight:600}
+    .trust li{display:flex;align-items:center;gap:8px}
+    .trust svg{flex:none}
+    .sub{margin:26px 0 0;font-size:17px;color:#e3e8f6}
+    .sub a{font-weight:700;text-underline-offset:5px}
+
+    /* phone + stacked comparison cards (drawn, no third-party logos) */
+    .art{position:relative;height:560px;max-width:520px;width:100%;justify-self:center}
+    .phone{position:absolute;left:21%;top:0;width:58%;height:100%;border-radius:46px;background:#fff;border:10px solid #253a7d;box-shadow:0 30px 60px rgba(0,0,0,.35)}
+    .phone .bar{height:96px;display:grid;place-items:center;font-weight:800;font-size:22px;color:var(--navy);letter-spacing:-.02em}
+    .phone .bar small{font-size:12px;font-weight:600}
+    .stack{position:absolute;left:0;top:118px;width:78%;display:grid;gap:14px}
+    .offer{display:flex;align-items:center;gap:14px;height:96px;padding:0 22px;border-radius:16px;background:#fff;color:var(--ink);box-shadow:0 14px 30px rgba(8,16,44,.28)}
+    .offer:nth-child(2){opacity:.96}.offer:nth-child(3){opacity:.9}.offer:nth-child(4){opacity:.82}
+    .ico{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center}
+    .offer b{display:block;font-size:17px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .offer>div:nth-child(2){min-width:0}
+    .offer span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+    .offer .price{margin-left:auto;text-align:right;font-weight:800;font-size:22px;color:var(--navy);white-space:nowrap}
+    .offer .price em{font-style:normal;font-size:13px;font-weight:600;color:var(--muted)}
+    .badge{position:absolute;right:0;bottom:-6px;display:flex;align-items:center;gap:10px;padding:14px 18px;border-radius:16px;background:var(--green);color:#fff;font-weight:800;font-size:16px;box-shadow:0 14px 30px rgba(8,16,44,.3)}
+
+    @media (max-width:980px){
+      .hero-grid{grid-template-columns:1fr;padding:36px 0 44px;gap:36px}
+      .art{height:430px}
+      .phone .bar{height:80px}
+      .stack{top:96px}
+      .offer{height:78px}
+    }
+    @media (max-width:640px){
+      .top{height:68px;gap:10px}
+      .logo{font-size:22px}
+      .logo small{font-size:12px}
+      .top-cta{display:none}
+      .tabs{flex-wrap:nowrap;overflow-x:auto;margin:10px -20px 0;padding:0 20px 4px;scrollbar-width:none}
+      .tabs::-webkit-scrollbar{display:none}
+      .tab{height:44px;padding:0 16px;font-size:15px}
+      h1{margin-bottom:26px}
+      .zipbar{flex-direction:column;align-items:stretch;border-radius:22px;padding:14px;gap:12px}
+      .zipfield{padding:2px 8px}
+      .go{height:60px;font-size:19px;padding:0 20px}
+      .msg{margin-left:6px}
+      .trust{font-size:15px}
+      .sub{font-size:15px}
+      .art{height:360px}
+      .phone{border-width:8px;border-radius:34px}
+      .phone .bar{height:64px;font-size:18px}
+      .stack{top:78px;gap:10px;width:84%}
+      .offer{height:64px;padding:0 14px;gap:10px}
+      .ico{width:38px;height:38px}
+      .offer b{font-size:14px}.offer span{font-size:11px}
+      .offer .price{font-size:17px}
+      .badge{bottom:18px;font-size:14px;padding:10px 14px}
+    }
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
@@ -73,97 +112,60 @@
   </script>
 </head>
 <body>
-  <header class="top">
+  <section class="hero">
     <div class="wrap">
-      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#1f5eff"/><path d="M8 19l2.2-5.4A2 2 0 0 1 12.1 12h7.8a2 2 0 0 1 1.9 1.6L24 19v4h-2.5v-1.6h-11V23H8z" fill="#fff"/></svg>
-      Auto Insurance Quotes
-    </div>
-  </header>
+      <header class="top">
+        <button class="burger" type="button" aria-label="Menu">
+          <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <a class="logo" href="/">
+          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fff"/><path d="M9 17l4.5 4.5L23 11" fill="none" stroke="#21a85a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          TrueRateGuide<small>.com</small>
+        </a>
+        <div class="top-cta"><a class="pill-btn" href="#compare">Compare now</a></div>
+      </header>
 
-  <main>
-    <section class="hero">
-      <div class="wrap hero-grid">
+      <div role="tablist" aria-label="What do you want to compare?" class="tabs" id="tabs">
+        <button class="tab" role="tab" type="button" data-cat="auto" aria-selected="true">Auto Insurance</button>
+        <button class="tab" role="tab" type="button" data-cat="cards" aria-selected="false">Credit Cards</button>
+        <button class="tab" role="tab" type="button" data-cat="debt" aria-selected="false">Debt Relief</button>
+        <button class="tab" role="tab" type="button" data-cat="warranty" aria-selected="false">Auto Warranty</button>
+        <button class="tab" role="tab" type="button" data-cat="home" aria-selected="false">Home Improvement</button>
+      </div>
+
+      <div class="hero-grid" id="compare">
         <div>
-          <p class="eyebrow">Free comparison · No obligation</p>
-          <h1>Compare car insurance rates in minutes</h1>
-          <p class="lede">Enter your ZIP code to see quotes from top insurers in your area, side by side.</p>
-          <ul class="ticks">
-            <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to use</li>
-            <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No obligation</li>
-            <li><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>About 2 minutes</li>
-          </ul>
-        </div>
-
-        <div>
-          <!-- Step 1: ZIP -->
-          <form class="card" id="step1" novalidate>
-            <h2>Start with your ZIP code</h2>
-            <p class="sub">Rates depend on where you live, so we start there.</p>
-            <label class="lbl" for="zip">ZIP code</label>
-            <input class="zip" id="zip" name="zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="postal-code" placeholder="e.g. 75201" required>
-            <p class="err" id="zipErr" role="alert"></p>
-            <button class="btn" id="go1" type="submit">See My Quotes <span aria-hidden="true">→</span></button>
-            <p class="fine">We don't ask for your name, phone or email here.</p>
-          </form>
-
-          <!-- Step 2: one question, then out to the offer -->
-          <div class="card" id="step2" hidden>
-            <h2 id="q2title">One quick question</h2>
-            <p class="sub">Do you have car insurance right now?</p>
-            <div class="choices">
-              <button class="btn alt" type="button" data-insured="yes">Yes</button>
-              <button class="btn alt" type="button" data-insured="no">No</button>
+          <h1 id="headline">Compare Car Insurance Quotes in Minutes</h1>
+          <form class="zipbar" id="zipform" novalidate>
+            <div class="zipfield">
+              <label for="zip">Enter your ZIP code</label>
+              <input id="zip" name="zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="postal-code" placeholder="e.g. 75201">
             </div>
-            <button class="linkbtn" type="button" data-restart>Change ZIP code</button>
-          </div>
+            <button class="go" id="go" type="submit">See my quotes</button>
+          </form>
+          <p class="msg" id="msg" role="alert"></p>
+          <ul class="trust">
+            <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#21a85a"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Free to use</li>
+            <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#21a85a"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No obligation</li>
+            <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#21a85a"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Takes about 2 minutes</li>
+          </ul>
+          <p class="sub" id="sub">The same cover can differ by hundreds of dollars a year between carriers.</p>
+        </div>
 
-          <!-- Not served in this state -->
-          <div class="card notice" id="blocked" hidden>
-            <h2 id="blockedTitle">We can't show quotes in your state yet</h2>
-            <p class="sub">Our partners aren't taking quotes from your area through this site right now. Sorry about that.</p>
-            <button class="linkbtn" type="button" data-restart>Try a different ZIP code</button>
-          </div>
+        <div class="art" aria-hidden="true">
+          <div class="phone"><div class="bar"><span>TrueRateGuide<small>.com</small></span></div></div>
+          <div class="stack" id="stack"></div>
+          <div class="badge"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="badge">Options in your area</span></div>
         </div>
       </div>
-    </section>
-
-    <section class="band">
-      <div class="wrap">
-        <h2>How it works</h2>
-        <ol class="steps">
-          <li><b>Enter your ZIP code</b><span>We check which insurers offer coverage where you live.</span></li>
-          <li><b>Answer one question</b><span>It helps match you with the right comparison.</span></li>
-          <li><b>Compare and choose</b><span>See quotes from insurers and pick the one that fits. There's no obligation to buy.</span></li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="band">
-      <div class="wrap">
-        <h2>Questions</h2>
-        <div class="faq">
-          <details><summary>Does it cost anything?</summary><p>No. Comparing quotes through this site is free.</p></details>
-          <details><summary>Do I have to buy a policy?</summary><p>No. You can look at the quotes and decide later, or not at all.</p></details>
-          <details><summary>Who gives me the quotes?</summary><p>After your ZIP code and one question, you continue to a partner comparison site, where insurers' quotes are shown. Rates are set by the insurers and depend on your driving profile.</p></details>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <div class="wrap">
-      <p>This site is a free service that helps you compare auto insurance options. We may be paid by the companies you visit through our links, which can affect which offers you see. Quotes, rates and any savings are provided by the insurers and vary by driver.</p>
-      <p><a href="/privacy">Privacy</a> · © <span id="yr">2026</span></p>
     </div>
-  </footer>
+  </section>
 
-  <!-- Visit tracker, same shape as the page builder's (server/pages.js TRACKER): shares nh_sid, which
-       joins this visit to its recording, heat-map taps and click-outs, and sends every ad parameter. -->
+  <!-- Visit tracker, same shape as the page builder's (server/pages.js TRACKER). -->
   <script>(function(){try{
     var sid="";try{sid=localStorage.getItem("nh_sid")||localStorage.getItem("nh_sid_p")||"";}catch(e){}
     if(!sid){sid="nh_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
     try{localStorage.setItem("nh_sid",sid);}catch(e){}
-    window.NH_SID=sid;
     var q=new URLSearchParams(location.search),maxScroll=0;
     function os(){var h=document.documentElement,d=(h.scrollHeight-h.clientHeight)||1,p=Math.round(((window.scrollY||h.scrollTop||0)/d)*100);if(p>maxScroll)maxScroll=Math.min(100,p);}
     window.addEventListener("scroll",os,{passive:true});os();
@@ -171,67 +173,60 @@
       try{if(b&&navigator.sendBeacon)navigator.sendBeacon("/api/track",new Blob([body],{type:"application/json"}));else fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});}catch(e){}}
     send("pageview");
     setInterval(function(){if(document.visibilityState==="visible")send("heartbeat");},25000);
-    document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")send("heartbeat");});
     window.addEventListener("pagehide",function(){send("exit",true);});
   }catch(e){}})();</script>
 
-  <!-- Funnel -->
+  <!-- Hero: tabs change the headline and the cards; the form sends auto insurance to its funnel. -->
   <script>(function(){
-    var $=function(id){return document.getElementById(id);};
-    var step1=$("step1"),step2=$("step2"),blocked=$("blocked"),zipEl=$("zip"),zipErr=$("zipErr"),go1=$("go1");
-    $("yr").textContent=String(new Date().getFullYear());
-
-    // Ad parameters ride along to /go. Kept for the tab in case the visitor reloads without them.
-    var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"];
-    var params={},q=new URLSearchParams(location.search),saved={};
-    try{saved=JSON.parse(sessionStorage.getItem("ai_params")||"{}")||{};}catch(e){}
-    KEYS.forEach(function(k){params[k]=q.get(k)||saved[k]||"";});
-    try{sessionStorage.setItem("ai_params",JSON.stringify(params));}catch(e){}
-
-    var NAMES={AK:"Alaska",CA:"California",ND:"North Dakota",NV:"Nevada",SD:"South Dakota",WY:"Wyoming",FL:"Florida",GA:"Georgia",AL:"Alabama",HI:"Hawaii",RI:"Rhode Island"};
-    var zip="";
-    function show(el){[step1,step2,blocked].forEach(function(x){x.hidden=(x!==el);});}
-    function showBlocked(name){$("blockedTitle").textContent=name?"We can't show quotes in "+name+" yet":"We can't show quotes in your state yet";show(blocked);}
-    function restart(){show(step1);zipEl.value="";zipErr.textContent="";zipEl.focus();}
-    Array.prototype.forEach.call(document.querySelectorAll("[data-restart]"),function(b){b.addEventListener("click",restart);});
-
-    // Coming back from /go with a state that isn't served, or a ZIP it couldn't place.
-    var bq=q.get("blocked");
-    if(bq&&/^[A-Z]{2}$/.test(bq))showBlocked(NAMES[bq]||"");
-    else if(q.get("err")==="zip")zipErr.textContent="Please enter a valid 5-digit US ZIP code.";
-
-    zipEl.addEventListener("input",function(){zipEl.value=zipEl.value.replace(/\D/g,"").slice(0,5);zipErr.textContent="";});
-    step1.addEventListener("submit",function(ev){
-      ev.preventDefault();
-      var z=zipEl.value.replace(/\D/g,"");
-      if(z.length!==5){zipErr.textContent="Please enter a valid 5-digit US ZIP code.";zipEl.focus();return;}
-      go1.disabled=true;
-      var cq=new URLSearchParams({zip:z,sid:window.NH_SID||""});
-      KEYS.forEach(function(k){if(params[k])cq.set(k,params[k]);});
-      fetch("/api/clickout/check?"+cq.toString(),{cache:"no-store"})
-        .then(function(r){return r.json();})
-        .then(function(d){
-          go1.disabled=false;
-          if(!d.ok){zipErr.textContent="We couldn't find that ZIP code. Please check it and try again.";return;}
-          zip=z;
-          if(!d.allowed){showBlocked(d.stateName);return;}
-          $("q2title").textContent=d.stateName+" drivers: one quick question";
-          show(step2);
-        })
-        .catch(function(){go1.disabled=false;zipErr.textContent="Something went wrong. Please try again.";});
+    var ICON = {
+      car:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M4 17v-4l2-5h12l2 5v4"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/></svg>',
+      card:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>',
+      debt:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>',
+      shield:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
+      home:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>'
+    };
+    // Example tiles only: no real company names or prices are shown.
+    var CATS = {
+      auto:{h:"Compare Car Insurance Quotes in Minutes", btn:"See my quotes", badge:"Quotes in your area", ready:true,
+        sub:"The same cover can differ by hundreds of dollars a year between carriers.",
+        tiles:[["car","#e8f0ff","#1f5eff","Liability + collision","Full coverage","$$","/mo"],["car","#e7f6ee","#1d7a3a","Liability only","State minimum","$","/mo"],["car","#fff3e3","#b4600e","Full + roadside","Extra protection","$$$","/mo"],["car","#f1ecff","#6b46c1","Bundle with home","Multi-policy","$$","/mo"]]},
+      cards:{h:"Compare Credit Cards on Fees and APR", btn:"See my options", badge:"Cards ranked on real cost",
+        sub:"Ranked on the fee, the APR and the real starting limit, not the headline offer.",
+        tiles:[["card","#e8f0ff","#1f5eff","Low intro APR","Balance transfer","0%","intro"],["card","#e7f6ee","#1d7a3a","No annual fee","Everyday card","$0","/yr"],["card","#fff3e3","#b4600e","Cash back","Flat rate","%","back"],["card","#f1ecff","#6b46c1","Build credit","Secured card","$","deposit"]]},
+      debt:{h:"Compare Debt Relief Options in Minutes", btn:"See my options", badge:"Know the cost upfront",
+        sub:"Settlement programmes and consolidation loans, with what each one costs.",
+        tiles:[["debt","#e8f0ff","#1f5eff","Debt settlement","Programme fee shown","%","fee"],["debt","#e7f6ee","#1d7a3a","Consolidation loan","One monthly payment","APR",""],["debt","#fff3e3","#b4600e","Credit counselling","Management plan","$","/mo"],["debt","#f1ecff","#6b46c1","Balance transfer","Card option","0%","intro"]]},
+      warranty:{h:"Compare Auto Warranty Plans in Minutes", btn:"See my plans", badge:"See what is covered",
+        sub:"What a vehicle service contract covers, and what it leaves out.",
+        tiles:[["shield","#e8f0ff","#1f5eff","Powertrain","Engine and transmission","$","/mo"],["shield","#e7f6ee","#1d7a3a","Bumper to bumper","Most parts","$$","/mo"],["shield","#fff3e3","#b4600e","Stated component","Listed parts","$","/mo"],["shield","#f1ecff","#6b46c1","High mileage","Older vehicles","$$","/mo"]]},
+      home:{h:"Compare Home Improvement Financing in Minutes", btn:"See my options", badge:"Projects and financing",
+        sub:"Roofing, windows and remodels, and the ways people finance them.",
+        tiles:[["home","#e8f0ff","#1f5eff","Roofing","Repair or replace","$$","/mo"],["home","#e7f6ee","#1d7a3a","Windows","Energy efficient","$$","/mo"],["home","#fff3e3","#b4600e","Kitchen and bath","Remodel","$$$","/mo"],["home","#f1ecff","#6b46c1","Personal loan","Fixed payments","APR",""]]}
+    };
+    var cur = "auto", tabs = document.querySelectorAll(".tab"), form = document.getElementById("zipform"), zip = document.getElementById("zip"), msg = document.getElementById("msg");
+    function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+    function show(cat){
+      var c = CATS[cat]; cur = cat; msg.textContent = "";
+      tabs.forEach(function(t){ t.setAttribute("aria-selected", String(t.getAttribute("data-cat") === cat)); });
+      document.getElementById("headline").textContent = c.h;
+      document.getElementById("go").textContent = c.btn;
+      document.getElementById("sub").textContent = c.sub;
+      document.getElementById("badge").textContent = c.badge;
+      document.getElementById("stack").innerHTML = c.tiles.map(function(t){
+        return '<div class="offer"><div class="ico" style="background:'+t[1]+';color:'+t[2]+'">'+ICON[t[0]]+'</div><div><b>'+esc(t[3])+'</b><span>'+esc(t[4])+'</span></div><div class="price">'+esc(t[5])+' <em>'+esc(t[6])+'</em></div></div>';
+      }).join("");
+    }
+    tabs.forEach(function(t){ t.addEventListener("click", function(){ show(t.getAttribute("data-cat")); }); });
+    zip.addEventListener("input", function(){ zip.value = zip.value.replace(/[^0-9]/g, "").slice(0, 5); msg.textContent = ""; });
+    form.addEventListener("submit", function(e){
+      e.preventDefault();
+      if (zip.value.length !== 5) { msg.textContent = "Please enter a valid 5-digit US ZIP code."; zip.focus(); return; }
+      if (!CATS[cur].ready) { msg.textContent = "We're adding " + CATS[cur].h.replace(/^Compare | in Minutes| on Fees and APR/g, "").toLowerCase() + " soon. Auto insurance is open now."; return; }
+      // hand the ZIP (and the ad's parameters) to the auto-insurance funnel, which starts the check at once
+      var q = new URLSearchParams(location.search); q.set("zip", zip.value);
+      location.assign("/auto-insurance?" + q.toString());
     });
-
-    Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(b){
-      b.addEventListener("click",function(){
-        var cid="co_"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
-        var u=new URLSearchParams({zip:zip,insured:b.getAttribute("data-insured"),cid:cid,sid:window.NH_SID||""});
-        KEYS.forEach(function(k){if(params[k])u.set(k,params[k]);});
-        // Browser Lead with the same event id the server sends, so Meta counts it once.
-        try{if(window.fbq)fbq("track","Lead",{content_name:"auto_insurance_clickout"},{eventID:cid});}catch(e){}
-        Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(x){x.disabled=true;});
-        setTimeout(function(){location.assign("/go?"+u.toString());},window.fbq?300:0);
-      });
-    });
+    show("auto");
   })();</script>
 </body>
 </html>

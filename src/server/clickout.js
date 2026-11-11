@@ -175,8 +175,8 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
         utm_content: clip(q.get("utm_content")), utm_term: clip(q.get("utm_term")), fbclid: clip(q.get("fbclid"), 500),
         ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300), referrer: clip(req.headers.referer, 500), dest_host: "",
       };
-      if (!state) { record({ ...row, outcome: "bad_zip" }); redirect(res, "/?err=zip"); return true; }
-      if (!rule.allowed) { record({ ...row, outcome: "blocked" }); redirect(res, "/?blocked=" + state); return true; }
+      if (!state) { record({ ...row, outcome: "bad_zip" }); redirect(res, "/auto-insurance?err=zip"); return true; }
+      if (!rule.allowed) { record({ ...row, outcome: "blocked" }); redirect(res, "/auto-insurance?blocked=" + state); return true; }
       const template = offerTemplate();
       if (!validOfferUrl(template)) {
         record({ ...row, outcome: "no_url" });
