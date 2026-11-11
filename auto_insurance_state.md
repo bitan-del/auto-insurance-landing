@@ -24,7 +24,7 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   (`.env` = local test login; the server password lives only in the server `.env`).
 - **Tests:** `node --test tools/landing-defaults.mjs tools/clickout-fixture.mjs tools/attribution-fixture.mjs` (8/8).
 
-## Pages (dark surfaces deep plum `#2A242B`/`#221D24` (owner's shade, 2026-11-11); lavender `#A577FF` / violet `#6E3BF5` accents; ghost `#F5F7FC`; orange CTAs; Plus Jakarta Sans)
+## Pages (dark surfaces deep plum `#2A242B`/`#221D24` (owner's shade, 2026-11-11); lavender `#A577FF` / violet `#6E3BF5` accents; ghost `#F5F7FC`; **no orange** — CTAs light lavender `#D3C0FF→#B08CFF` with plum `#2A242B` text (owner, 2026-11-11); Plus Jakarta Sans)
 - **`/`** (`src/index.html`) — brand home. Sections in order: hero (category tabs + ZIP bar + 3D category
   tiles + portrait with fal phone mock-up) -> trust ("Why people compare", man portrait, 4 / 2 min / $0,
   grayscale partner marquee) -> 3 feature cards with phones -> "How to Compare Car Insurance Quotes" ->
@@ -35,7 +35,7 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - **Legal:** `/privacy`, `/terms`, `/do-not-sell`, `/contact` (routes in `PAGES` in `server.js`).
 - **Site menu:** header burger opens a slide-in drawer on every page (same markup injected in each file).
 - **Design system (owner-approved):** buttons/tabs 8px radius, ZIP bar 14px, tiles 16px, cards 20px
-  (NerdWallet-style blend). CTA colour = orange `#F27A3A -> #E8622A` (owner's reference `#EE6D2F`).
+  (NerdWallet-style blend). CTA colour = light lavender gradient with plum text (orange removed by owner).
   Motion is deliberately **calm/formal**: slow shine, faint glow, 12s ZIP ring light, 4px floats, 12px
   scroll-in, typing ZIP placeholder; all off for reduced motion. Headline accent words in a lavender gradient.
 - **Logo:** SmartRateFind kit in `src/assets/brand/`, recoloured to the site (owner: no green, then no orange): % symbol
