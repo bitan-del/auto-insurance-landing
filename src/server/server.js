@@ -10276,6 +10276,11 @@ const PAGES = {
   "/offers/debt-relief": "offers.html",
   "/offers/auto-warranty": "offers.html",
   "/offers/home-improvement": "offers.html",
+  // per-industry forms that unlock the offer pages (src/quote.html reads the industry from the path)
+  "/get-quotes/credit-cards": "quote.html",
+  "/get-quotes/debt-relief": "quote.html",
+  "/get-quotes/auto-warranty": "quote.html",
+  "/get-quotes/home-improvement": "quote.html",
   // the car-insurance ad landing page (ZIP -> one question -> /go); "/" is the brand home page
   "/auto-insurance": "auto-insurance.html",
   "/auto-insurance/": "auto-insurance.html",

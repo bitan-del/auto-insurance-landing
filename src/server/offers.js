@@ -8,6 +8,12 @@
  */
 import crypto from "node:crypto";
 import { VERTICALS, offerById } from "./offers-data.js";
+import { completedVerticals, isOptedOut } from "./leads.js";
+
+// Offers are shown only after that industry's form is done (cookie srf_ok). Visitors who opted out of
+// selling/sharing (or send GPC) skip the form: CCPA forbids treating them worse for using that right.
+const formUrl = (v) => (v === "auto-insurance" ? "/auto-insurance" : "/get-quotes/" + v);
+const allowed = (req, v) => isOptedOut(req) || completedVerticals(req).includes(v);
 
 const clip = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const safeId = (v) => (/^[A-Za-z0-9_-]{1,80}$/.test(String(v || "")) ? String(v) : "");
@@ -36,15 +42,25 @@ export function createOffers({ db, isAuthed, send }) {
 
   async function handle(req, res, method, url, ip) {
     const path = url.split("?")[0];
+    const qs = url.includes("?") ? url.slice(url.indexOf("?")) : "";
+    if (method === "GET" && path === "/get-quotes/auto-insurance") { res.writeHead(302, { Location: "/auto-insurance" + qs }); res.end(); return true; }
+    if (method === "GET" && path.startsWith("/offers/")) {
+      const v = path.slice("/offers/".length).replace(/\/+$/, "");
+      if (VERTICALS[v] && !allowed(req, v)) { res.writeHead(302, { Location: formUrl(v) + qs, "Cache-Control": "no-store" }); res.end(); return true; }
+      return false;   // page itself is served by PAGES (src/offers.html)
+    }
     if (method === "GET" && path.startsWith("/api/offers/")) {
-      const d = publicList(path.slice("/api/offers/".length));
+      const key = path.slice("/api/offers/".length);
+      const d = publicList(key);
       if (!d) { send(res, 404, { error: "not_found" }); return true; }
-      send(res, 200, d, { "Cache-Control": "public, max-age=300" });
+      if (!allowed(req, key)) { send(res, 403, { error: "form_required", form: formUrl(key) }, { "Cache-Control": "no-store" }); return true; }
+      send(res, 200, d, { "Cache-Control": "private, no-store" });
       return true;
     }
     if (method === "GET" && path.startsWith("/out/")) {
       const o = offerById(path.slice(5));
       if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/" }); res.end(); return true; }
+      if (!allowed(req, o.vertical)) { res.writeHead(302, { Location: formUrl(o.vertical), "Cache-Control": "no-store" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
       try {
         qClick.run({ id: "oc_" + crypto.randomBytes(9).toString("base64url"), created_at: new Date().toISOString(),

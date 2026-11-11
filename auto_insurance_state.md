@@ -79,6 +79,16 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - `/go` with no single offer link set now 302s to `/offers/auto-insurance?cid=…` (outcome `offers`, still sends the CAPI Lead);
   home tabs for the other industries go straight to their offers pages.
 
+## Form gate + partial capture (2026-11-11)
+- Offers are **gated**: `/offers/<v>`, `/api/offers/<v>` and `/out/<id>` need cookie `srf_ok` (dot-separated industries, set
+  HttpOnly by a successful `POST /api/leads`) else 302/403 to the form: auto -> `/auto-insurance`, others ->
+  `/get-quotes/<v>` (`src/quote.html`, config-driven steps: ZIP, 1–2 industry questions, name, email, phone, consent **v2**).
+  Opted-out / GPC visitors bypass the form (CCPA non-discrimination). No skip link on any form anymore.
+- Every completed step is saved to `ins_lead_drafts` via `POST /api/leads/progress` (never for opted-out visitors); drafts have
+  **no consent** — email follow-up only, never calls/texts. Privacy Policy discloses saving-as-you-go.
+- Admin `/admin/leads`: funnel by industry, partial forms (+ `/api/admin/drafts.csv`), completed leads (+ CSV), offer clicks,
+  privacy requests; refreshes every 30 s. `/partners` lists every industry's partners (consent v2 refers to it).
+
 ## Click-out funnel (unchanged since 2026-11-07)
 - `src/server/clickout.js`: `/api/clickout/check?zip=` (state + tier), `/go` (records click, CAPI Lead with
   event_id = click id, 302 to the offer template with `{click_id}{zip}{state}{insured}{utm_*}{fbclid}{sid}`).

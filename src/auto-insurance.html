@@ -226,6 +226,7 @@
     .tf-in:focus{outline:none;border-color:var(--lav);background:#fff;box-shadow:0 0 0 5px rgba(139,128,255,.22)}
     .tf-in.bad{border-color:#e8a08a}
     .tf-in+.tf-in,.tf-row+.tf-in,.tf-in+.tf-row{margin-top:12px}
+    .tf-row>.tf-in{margin-top:0!important}   /* side-by-side fields (first/last name, apt/city) stay aligned */
     .tf-err{min-height:1.3em;margin:8px 0 0;color:#c2410c;font-size:14px;font-weight:600}
     .tf-next-row{display:flex;align-items:center;gap:14px;margin-top:6px}
     .tf-next-row .btn{width:auto;flex:none;margin-top:0;padding:0 28px;height:54px;font-size:17px}
@@ -288,6 +289,8 @@
     .see-all,.hcta,.fstep.go{background:linear-gradient(135deg,#6C5DFF,#5B4CF0)!important;color:#fff!important}
     .fstep.go .ck{background:rgba(255,255,255,.25)!important}.fstep.go em{color:#fff!important}
     .nav-tag.live{background:#6C5DFF!important;color:#fff!important}
+    .tf-note{margin:16px 0 0;text-align:center;font-size:12.5px;color:var(--muted)}
+    .tf-note a{color:var(--lav-d)}
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
@@ -409,7 +412,7 @@
               <div class="tf-next-row"><button class="btn" type="submit" data-cta id="fSubmit">See my quotes <span class="cta-arrow" aria-hidden="true">→</span></button></div>
             </div>
 
-            <button class="tf-skip" type="button" data-tf-skip>Skip and see my quotes without sharing details</button>
+            <p class="tf-note">Your answers are saved as you go. See our <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
           </form>
 
           <!-- Not served in this state -->
@@ -527,7 +530,17 @@
     // opted out of selling/sharing (Do Not Sell link or page) or Global Privacy Control: never ask for details
     function optedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
     if(optedOut())$("optoutNote").hidden=false;
-    var insured="", cid="";
+    var insured="", cid="", draftId="";
+    // save the form as it is filled (server keeps it flagged "no consent" until it is completed)
+    function saveDraft(step,n){
+      if(optedOut()||!draftId)return;
+      var v=function(id){var e=$(id);return e?e.value.trim():"";};
+      var body={draft_id:draftId,vertical:"auto-insurance",step:step,steps_done:n,sid:window.NH_SID||"",cid:cid,
+        utm_source:params.utm_source||"",utm_campaign:params.utm_campaign||"",utm_content:params.utm_content||"",
+        fields:{zip:zip,state:window.SRF_STATE||"",insured:insured,first_name:v("fFirst"),last_name:v("fLast"),email:v("fEmail"),phone:v("fPhone"),
+          address1:v("fAddr1"),address2:v("fAddr2"),city:v("fCity"),start_when:(details.querySelector('.tf-chip[aria-pressed="true"]')||{getAttribute:function(){return "";}}).getAttribute("data-when")}};
+      try{fetch("/api/leads/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),keepalive:true}).catch(function(){});}catch(e){}
+    }
     function goOut(){
       var u=new URLSearchParams({zip:zip,insured:insured,cid:cid,sid:window.NH_SID||""});
       KEYS.forEach(function(k){if(params[k])u.set(k,params[k]);});
@@ -540,6 +553,8 @@
         insured=b.getAttribute("data-insured");
         cid="co_"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
         if(optedOut()){Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(x){x.disabled=true;});goOut();return;}
+        if(!draftId)draftId="dr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,12);
+        saveDraft("insured",1);
         $("fRenewWrap").hidden=(insured!=="yes");
         $("fWhere").textContent=(window.SRF_STATE_NAME?window.SRF_STATE_NAME+" · ":"")+zip;
         show(details); tf.go(0);
@@ -578,10 +593,9 @@
         if(k==="consent")summary();
         var f=steps[i].querySelector(".tf-in");if(f)setTimeout(function(){f.focus({preventScroll:true});},60);
       }
-      function next(){if(check(cur)&&cur<steps.length-1)go(cur+1);}
+      function next(){if(check(cur)&&cur<steps.length-1){saveDraft(steps[cur].getAttribute("data-step"),cur+2);go(cur+1);}}
       [].forEach.call(details.querySelectorAll("[data-tf-next]"),function(b){b.addEventListener("click",next);});
       details.querySelector("[data-tf-back]").addEventListener("click",function(){if(cur===0){show(step2);return;}go(cur-1,true);});
-      details.querySelector("[data-tf-skip]").addEventListener("click",function(){this.disabled=true;goOut();});
       [].forEach.call(details.querySelectorAll(".tf-chip"),function(c){c.addEventListener("click",function(){
         when=c.getAttribute("data-when");
         [].forEach.call(details.querySelectorAll(".tf-chip"),function(x){x.setAttribute("aria-pressed",String(x===c));});
@@ -594,13 +608,13 @@
         if(d.length>6)o="("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6);else if(d.length>3)o="("+d.slice(0,3)+") "+d.slice(3);this.value=o;});
       details.addEventListener("submit",function(e){
         e.preventDefault();var st=steps[cur];
-        if(!$("fConsent").checked)return err(st,"Please tick the box to agree, or use the skip link below to see quotes without sharing details.");
+        if(!$("fConsent").checked)return err(st,"Please tick the box to agree so we can show your quotes.");
         if(optedOut()){goOut();return;}
         var sb=$("fSubmit");sb.disabled=true;err(st,"");
         var body={first_name:val("fFirst"),last_name:val("fLast"),email:val("fEmail"),phone:val("fPhone"),address1:val("fAddr1"),address2:val("fAddr2"),
           city:val("fCity"),state:window.SRF_STATE||"",zip:zip,insured:insured,start_when:when,start_date:$("fRenew").value||"",
           consent:true,consent_version:$("consentText").getAttribute("data-consent-version"),sid:window.NH_SID||"",cid:cid,
-          utm_source:params.utm_source||"",utm_campaign:params.utm_campaign||"",utm_content:params.utm_content||""};
+          utm_source:params.utm_source||"",utm_campaign:params.utm_campaign||"",utm_content:params.utm_content||"",draft_id:draftId,vertical:"auto-insurance"};
         fetch("/api/leads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),keepalive:true})
           .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
           .then(function(x){
@@ -608,8 +622,8 @@
             if(x.ok||x.j.error==="opted_out"){goOut();return;}
             sb.disabled=false;var e2=x.j.errors||{},map={first_name:0,last_name:0,email:1,phone:2,address1:3,city:3,zip:3};
             for(var key in e2){if(map[key]!==undefined){go(map[key],true);check(map[key]);return;}}
-            err(st,x.j.error||"Something went wrong. Please try again, or use the skip link below.");})
-          .catch(function(){sb.disabled=false;err(st,"Network error. Please try again, or use the skip link below.");});
+            err(st,x.j.error||"Something went wrong. Please try again.");})
+          .catch(function(){sb.disabled=false;err(st,"Network error. Please try again.");});
       });
       return {go:go};
     })();
@@ -634,10 +648,10 @@
       <p class="nav-sec">Compare</p>
       <a href="/" style="--i:1"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span>Home</a>
       <a href="/auto-insurance" style="--i:2" aria-current="page"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></span>Auto insurance<span class="nav-tag live">Live</span></a>
-      <a href="/offers/credit-cards" style="--i:3"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>Credit cards</a>
-      <a href="/offers/debt-relief" style="--i:4"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/></svg></span>Debt relief</a>
-      <a href="/offers/auto-warranty" style="--i:5"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9.5C7.4 20.2 4 16.5 4 12V6z"/></svg></span>Auto warranty</a>
-      <a href="/offers/home-improvement" style="--i:6"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/></svg></span>Home improvement</a>
+      <a href="/get-quotes/credit-cards" style="--i:3"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>Credit cards</a>
+      <a href="/get-quotes/debt-relief" style="--i:4"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/></svg></span>Debt relief</a>
+      <a href="/get-quotes/auto-warranty" style="--i:5"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9.5C7.4 20.2 4 16.5 4 12V6z"/></svg></span>Auto warranty</a>
+      <a href="/get-quotes/home-improvement" style="--i:6"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/></svg></span>Home improvement</a>
       <p class="nav-sec">Learn</p>
       <a href="/#howTitle" style="--i:7"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span>How to compare quotes</a>
       <a href="/#trustTitle" style="--i:8"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span>Why SmartRateFind</a>
