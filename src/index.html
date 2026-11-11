@@ -277,6 +277,78 @@
       .wico{width:92px;height:92px}
       .foot .frow{flex-direction:column;align-items:flex-start}
     }
+
+    /* ---------- how to compare ---------- */
+    .howto{padding:96px 0;background:#fff;color:var(--ink)}
+    .howto h2,.guide h2{margin:0;text-align:center;font-size:clamp(30px,3.4vw,46px);line-height:1.1;letter-spacing:-.03em;font-weight:800}
+    .hgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:56px;align-items:center;margin-top:48px}
+    .hgrid>*{min-width:0}
+    .hmedia{position:relative;height:540px;border-radius:28px;overflow:hidden;background:#d9d4e6;box-shadow:0 30px 60px -30px rgba(21,10,53,.45)}
+    .hmedia .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% center;transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+    .hmedia:hover .photo{transform:scale(1.04)}
+    .hmedia::after{content:"";position:absolute;inset:0;pointer-events:none;background:
+      linear-gradient(180deg,rgba(21,10,53,.92) 0%,rgba(29,13,74,.55) 26%,rgba(46,22,119,.1) 55%,rgba(46,22,119,0) 70%),
+      linear-gradient(90deg,rgba(110,59,245,.28) 0%,rgba(110,59,245,0) 45%)}
+    .hphone{position:absolute;left:7%;top:48px;z-index:1;width:228px;aspect-ratio:1046/2241;filter:drop-shadow(0 30px 40px rgba(8,2,30,.45));animation:bob 5.5s ease-in-out infinite}
+    .hphone .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    .hscreen{position:absolute;left:4.6%;right:4.6%;top:1.8%;bottom:1.8%;border-radius:13.6%/6.1%;background:var(--ghost);overflow:hidden;color:var(--ink)}
+    .hscreen .status{display:flex;align-items:center;justify-content:space-between;height:38px;padding:2px 14px 0 20px;font-size:11px;font-weight:700}
+    .hscreen .status span{display:flex;gap:3px;align-items:center}
+    .hbrand{display:flex;align-items:center;gap:6px;padding:4px 14px 10px;font-weight:800;font-size:13px;letter-spacing:-.02em}
+    .hlbl{display:flex;align-items:center;justify-content:space-between;padding:4px 14px 6px;font-size:11px;font-weight:800;color:var(--navy)}
+    .hlbl i{font-style:normal;color:var(--lav-d);font-size:14px}
+    .hrow{display:flex;align-items:center;gap:8px;margin:0 9px 10px;padding:10px 10px;border-radius:12px;background:#fff;box-shadow:0 2px 10px rgba(21,10,53,.05);font-size:11.5px;font-weight:800}
+    .hrow .ic{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;background:#EDE5FF;color:var(--lav-d)}
+    .hrow small{display:block;font-size:9.5px;font-weight:600;color:var(--muted)}
+    .hrow em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12px}
+    .hcta{margin:4px 9px 0;height:36px;border-radius:999px;display:grid;place-items:center;background:linear-gradient(135deg,#A577FF,#6E3BF5);color:#fff;font-size:12px;font-weight:800}
+    .hchip{position:absolute;right:24px;bottom:24px;z-index:1;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font-weight:800;font-size:14px;box-shadow:0 14px 30px rgba(8,16,44,.25);animation:bob 5.5s ease-in-out -2.5s infinite}
+    .hchip b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#A577FF,#6E3BF5)}
+    .hsteps{display:grid;gap:30px;margin:0;padding:0;list-style:none}
+    .hsteps li{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:start}
+    .hsteps .n{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,#A577FF,#6E3BF5);color:#fff;font-weight:800;font-size:22px;box-shadow:0 12px 24px -10px rgba(110,59,245,.6)}
+    .hsteps h3{margin:4px 0 8px;font-size:clamp(21px,1.9vw,26px);line-height:1.2;letter-spacing:-.02em;font-weight:800}
+    .hsteps p{margin:0;font-size:17px;line-height:1.7;color:var(--muted)}
+    .hlink{display:inline-flex;align-items:center;gap:8px;margin:34px 0 0 70px;color:var(--lav-d);font-weight:800;font-size:17px;text-decoration:none}
+    .hlink span{transition:transform .2s}
+    .hlink:hover span{transform:translateX(4px)}
+
+    /* ---------- guidance ---------- */
+    .guide{padding:96px 0;background:linear-gradient(180deg,#F7F3FF 0%,#fff 100%);color:var(--ink)}
+    .guide .lede{max-width:760px;margin:18px auto 0;text-align:center;font-size:18px;line-height:1.65;color:var(--muted)}
+    .ggrid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:88px;align-items:center;margin-top:56px;padding:0 4%}
+    .ggrid>*{min-width:0}
+    .gphoto{position:relative;padding-bottom:44px}
+    .gphoto .ph{display:block;width:100%;aspect-ratio:4/4.6;object-fit:cover;object-position:center 20%;border-radius:28px;box-shadow:0 30px 60px -28px rgba(110,59,245,.55);transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+    .gphoto:hover .ph{transform:scale(1.02) rotate(-.6deg)}
+    .gbadge{position:absolute;left:8%;right:8%;bottom:0;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:20px;background:#fff;box-shadow:0 20px 40px -14px rgba(21,10,53,.3);animation:bob 6s ease-in-out infinite}
+    .gbadge img{flex:none;width:52px;height:auto}
+    .gbadge b{display:block;font-size:18px;letter-spacing:-.01em}
+    .gbadge small{display:block;margin-top:2px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+    .gbadge i{display:block;margin-top:8px;padding-top:8px;border-top:1px solid var(--line,#e9e4f5);font-style:normal;font-size:13px;font-weight:700;color:var(--lav-d)}
+    .gfeats{display:grid;gap:34px;margin:0;padding:0;list-style:none}
+    .gfeats li{display:grid;grid-template-columns:auto 1fr;gap:18px}
+    .gfeats .gi{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;background:#EDE5FF;color:var(--lav-d);transition:transform .25s,background .25s,color .25s}
+    .gfeats li:hover .gi{transform:rotate(-6deg) scale(1.06);background:linear-gradient(135deg,#A577FF,#6E3BF5);color:#fff}
+    .gfeats h3{margin:2px 0 8px;font-size:clamp(21px,1.9vw,26px);line-height:1.2;letter-spacing:-.02em;font-weight:800}
+    .gfeats p{margin:0;font-size:17px;line-height:1.7;color:var(--muted)}
+    @media (prefers-reduced-motion:reduce){.hphone,.hchip,.gbadge{animation:none}}
+    @media (max-width:980px){
+      .hgrid,.ggrid{grid-template-columns:1fr;gap:44px;padding:0}
+      .hmedia{height:480px}
+      .gphoto{max-width:440px;margin:0 auto;width:100%}
+    }
+    @media (max-width:640px){
+      .howto,.guide{padding:64px 0}
+      .hmedia{height:440px;border-radius:24px}
+      .hphone{width:158px;left:5%;top:30px}
+      .hmedia .photo{object-position:88% center}
+      .hchip{right:12px;top:14px;bottom:auto;font-size:12px;padding:8px 11px;gap:8px}
+      .hchip b{width:22px;height:22px}
+      .hsteps p,.gfeats p{font-size:16px}
+      .hlink{margin-left:0}
+      .guide .lede{font-size:16px}
+    }
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
@@ -421,6 +493,54 @@
         </article>
       </div>
       <a class="fcta" href="#zipform" onclick="event.preventDefault();document.getElementById('zipform').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.getElementById('zip').focus({preventScroll:true});},600)">Compare Quotes Online</a>
+    </div>
+  </section>
+
+  <section class="howto" aria-labelledby="howTitle">
+    <div class="wrap">
+      <h2 id="howTitle" data-reveal>How to Compare Car Insurance Quotes</h2>
+      <div class="hgrid">
+        <div class="hmedia" data-reveal aria-hidden="true">
+          <img class="photo" src="/assets/howto-photo.webp?v=1" alt="" loading="lazy">
+          <div class="hphone"><div class="hscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#150A35"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#150A35"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#150A35"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#150A35"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#150A35" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#150A35"/></svg></span></div>
+            <div class="hbrand"><svg width="16" height="16" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#150A35"/><path d="M9 17l4.5 4.5L23 11" fill="none" stroke="#A577FF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>TrueRateGuide</div>
+            <div class="hlbl">Your location</div>
+            <div class="hrow"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7m0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"/></svg></span><span>75201<small>Dallas, TX</small></span><em>›</em></div>
+            <div class="hlbl">Drivers <i>+</i></div>
+            <div class="hrow"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9m0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5"/></svg></span><span>1 driver<small>Currently insured</small></span><em>›</em></div>
+            <div class="hlbl">Vehicles <i>+</i></div>
+            <div class="hrow"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6.2 6.6A2 2 0 0 1 8.1 5.3h7.8a2 2 0 0 1 1.9 1.3l1.6 4.4H4.6zM3 12.2a1.2 1.2 0 0 1 1.2-1.2h15.6a1.2 1.2 0 0 1 1.2 1.2V17a1 1 0 0 1-1 1h-1v1.5a1 1 0 0 1-1 1h-1.2a1 1 0 0 1-1-1V18H8.2v1.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V18H4a1 1 0 0 1-1-1z"/></svg></span><span>Sedan<small>2022</small></span><em>›</em></div>
+            <div class="hcta">See my quotes</div>
+          </div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div>
+          <div class="hchip"><b><svg width="16" height="16" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></b>Free · No obligation</div>
+        </div>
+        <div>
+          <ol class="hsteps">
+            <li data-reveal style="--d:.05s"><span class="n">1</span><div><h3>Have your details handy</h3><p>Insurers ask about the car, the drivers and any current cover. Having the vehicle details, driving history and current policy to hand makes each quote more accurate.</p></div></li>
+            <li data-reveal style="--d:.15s"><span class="n">2</span><div><h3>Think about the coverage you need</h3><p>Every state sets its own minimum coverage, and a lender may require more if the car is financed. Weigh the monthly price against what an accident could cost out of pocket.</p></div></li>
+            <li data-reveal style="--d:.25s"><span class="n">3</span><div><h3>Compare more than one quote</h3><p>The same cover can be priced differently by different insurers, so it&rsquo;s worth comparing. Look at coverage limits, deductibles and discounts, not just the price.</p></div></li>
+          </ol>
+          <a class="hlink" href="#zipform" data-reveal style="--d:.35s" onclick="event.preventDefault();document.getElementById('zipform').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.getElementById('zip').focus({preventScroll:true});},600)">Start comparing <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="guide" aria-labelledby="guideTitle">
+    <div class="wrap">
+      <h2 id="guideTitle" data-reveal>Clear guidance at every step</h2>
+      <p class="lede" data-reveal style="--d:.08s">We explain car insurance in plain English, and the insurers and licensed professionals at our partners can answer questions about a specific policy.</p>
+      <div class="ggrid">
+        <div class="gphoto" data-reveal>
+          <img class="ph" src="/assets/guide-person.webp?v=1" alt="" loading="lazy">
+          <div class="gbadge"><img src="/assets/icon-shield.webp?v=1" alt=""><div><b>Plain-English guidance</b><small>From TrueRateGuide</small><i>Free · No sales pressure</i></div></div>
+        </div>
+        <ul class="gfeats">
+          <li data-reveal style="--d:.05s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg></span><div><h3>Jargon, decoded</h3><p>Deductibles, liability limits, comprehensive and collision, explained simply so comparing quotes feels easier.</p></div></li>
+          <li data-reveal style="--d:.15s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg></span><div><h3>Your choice, no pressure</h3><p>We don&rsquo;t sell policies, so there&rsquo;s no sales script. Compare at your own pace and visit a partner only if it suits you.</p></div></li>
+          <li data-reveal style="--d:.25s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span><div><h3>Licensed help from our partners</h3><p>For advice on a specific policy, the insurers and licensed professionals at our partner sites can help, by phone or online where available.</p></div></li>
+        </ul>
+      </div>
     </div>
   </section>
 
