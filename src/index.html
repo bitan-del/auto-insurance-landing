@@ -71,34 +71,29 @@
     .art{position:relative;height:560px;max-width:560px;width:100%;justify-self:center}
     .glow{position:absolute;left:0;bottom:0;width:66%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(165,119,255,.55),rgba(21,10,53,0) 70%)}
     .person{position:absolute;left:10px;bottom:0;height:100%;width:auto;max-width:none}
-    .phone{position:absolute;right:0;top:56px;width:250px;padding:8px;border-radius:46px;color:var(--ink);transform-origin:top right;
-      background:linear-gradient(150deg,#4a4266 0%,#1a1233 22%,#0b0718 60%,#2a2346 100%);
-      box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.22),inset 0 0 0 4px #07040f,0 1px 0 rgba(255,255,255,.12),
-        0 60px 90px -30px rgba(3,0,16,.85),0 24px 48px -16px rgba(80,40,190,.5)}
-    .phone::before,.phone::after{content:"";position:absolute;width:3px;border-radius:2px;background:linear-gradient(#3d3657,#16102a)}
-    .phone::before{right:-3px;top:128px;height:64px}
-    .phone::after{left:-3px;top:104px;height:38px;box-shadow:0 52px 0 #221b3b}
-    .screen{position:relative;border-radius:38px;background:#fff;overflow:hidden;padding-bottom:12px}
-    .screen::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(118deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 26%)}
-    .island{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:80px;height:23px;border-radius:14px;background:#000}
-    .status{display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 20px 0 26px;font-size:12px;font-weight:700;letter-spacing:-.01em}
-    .status span{display:flex;gap:4px;align-items:center}
-    .phone .brand{display:flex;align-items:center;gap:6px;padding:4px 16px 2px;font-weight:800;font-size:15px;letter-spacing:-.02em;color:var(--navy)}
+    .phone{position:absolute;right:0;top:34px;width:240px;aspect-ratio:1046/2241;color:var(--ink);transform-origin:top right;
+      filter:drop-shadow(0 40px 50px rgba(3,0,16,.6)) drop-shadow(0 14px 24px rgba(80,40,190,.35))}
+    .phone .frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    .screen{position:absolute;left:4.6%;right:4.6%;top:1.8%;bottom:1.8%;border-radius:13.6%/6.1%;background:#fff;overflow:hidden;display:flex;flex-direction:column;padding-bottom:8px}
+    .screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,0) 24%)}
+    .status{display:flex;align-items:center;justify-content:space-between;height:40px;flex:none;padding:2px 16px 0 22px;font-size:12px;font-weight:700;letter-spacing:-.01em}
+    .status span{display:flex;gap:3px;align-items:center}
+    .phone .brand{display:flex;align-items:center;gap:6px;padding:2px 12px 0;font-weight:800;font-size:14px;letter-spacing:-.02em;color:var(--navy)}
     .phone .brand svg{flex:none}
     .phone .brand small{font-size:9px;font-weight:600;color:var(--muted)}
-    .phone h4{margin:0;padding:10px 16px 2px;font-size:17px;font-weight:800;letter-spacing:-.02em}
-    .phone .hint{margin:0;padding:0 16px 8px;font-size:11px;color:var(--muted)}
-    .quotes{list-style:none;margin:0;padding:0 10px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
-    .q{display:flex;align-items:center;gap:9px;height:48px;padding:0 8px 0 9px;border-radius:14px;background:#F6F4FD}
+    .phone h4{margin:0;padding:10px 12px 2px;font-size:16px;font-weight:800;letter-spacing:-.02em}
+    .phone .hint{margin:0;padding:0 12px 8px;font-size:11px;color:var(--muted)}
+    .quotes{list-style:none;margin:0;padding:0 8px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+    .q{display:flex;align-items:center;gap:8px;height:50px;padding:0 7px 0 8px;border-radius:14px;background:#F6F4FD}
     .q:first-child{background:#fff;box-shadow:0 0 0 1.5px #CDB4FF,0 6px 14px -6px rgba(110,59,245,.35)}
     .q .mk{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:11px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
     .q .nm{min-width:0;flex:1;font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .q .nm small{display:block;font-weight:500;font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
     .q .cta{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#EDE5FF;color:var(--lav-d);font-size:0}
     .q .cta::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:2px 2px 0 0;transform:translateX(-1px) rotate(45deg)}
-    .see-all{margin:10px 10px 0;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#A577FF,#6E3BF5)}
-    .homebar{width:96px;height:4px;border-radius:2px;background:#150A35;margin:10px auto 0;opacity:.85}
-    .badge{position:absolute;right:8px;bottom:14px;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font-weight:800;font-size:14px;box-shadow:0 14px 30px rgba(8,16,44,.3)}
+    .see-all{margin:auto 8px 0;flex:none;height:38px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;background:linear-gradient(135deg,#A577FF,#6E3BF5)}
+    .homebar{flex:none;width:84px;height:4px;border-radius:2px;background:#150A35;margin:9px auto 0;opacity:.85}
+    .badge{position:absolute;left:0;bottom:28px;display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font-weight:800;font-size:14px;box-shadow:0 14px 30px rgba(8,16,44,.3)}
     .badge svg{background:linear-gradient(135deg,#A577FF,#6E3BF5);border-radius:50%;padding:3px;box-sizing:content-box}
 
     @media (max-width:1180px){
@@ -130,8 +125,53 @@
       .sub{font-size:15px}
       .art{height:440px}
       .person{left:-26px}
-      .phone{top:30px;transform:scale(.74)}
-      .badge{right:0;bottom:10px;font-size:13px;padding:9px 12px}
+      .phone{top:20px;transform:scale(.8)}
+      .badge{display:none}
+    }
+
+    /* ---------- trust section ---------- */
+    .trust-sec{padding:96px 0 88px;background:#fff;color:var(--ink)}
+    .trust-grid{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:64px;align-items:center}
+    .trust-grid>*{min-width:0}
+    .tcard{position:relative;height:420px;margin-top:70px;border-radius:24px;background:linear-gradient(160deg,#F1EAFF 0%,#E3D6FF 100%)}
+    .tcard img{position:absolute;left:50%;bottom:0;transform:translateX(-50%);height:117%;width:auto;max-width:none}
+    .trust-sec h2{margin:0 0 40px;font-size:clamp(30px,3.4vw,46px);line-height:1.1;letter-spacing:-.03em;font-weight:800}
+    .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin:0;padding:0;list-style:none}
+    .stats b{display:block;font-size:clamp(36px,3.6vw,52px);line-height:1;font-weight:800;letter-spacing:-.03em;color:var(--lav-d)}
+    .stats b i{font-style:normal;color:var(--lav)}
+    .stats span{display:block;margin-top:12px;font-size:17px;line-height:1.55;color:var(--muted)}
+    .plabel{display:flex;align-items:center;gap:22px;margin:56px 0 22px;font-size:14px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+    .plabel::after{content:"";flex:1;height:1px;background:#e6e2f0}
+    .marquee{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+    .mtrack{display:flex;width:max-content;animation:mscroll 28s linear infinite}
+    .marquee:hover .mtrack{animation-play-state:paused}
+    .mset{display:flex;align-items:center;gap:72px;padding-right:72px}
+    .plogo{display:flex;align-items:center;gap:10px;height:48px;white-space:nowrap;color:#8d8a9b;filter:grayscale(1);opacity:.9;transition:opacity .2s,color .2s}
+    .plogo:hover{opacity:1;color:#5b5677}
+    .plogo .pm{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:currentColor}
+    .plogo .pm em{font-style:normal;color:#fff;font-weight:800;font-size:13px}
+    .plogo .pn{font-size:24px;font-weight:800;letter-spacing:-.02em}
+    .pl-lm .pn{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:20px}
+    .pl-cc .pn{text-transform:lowercase;letter-spacing:-.04em}
+    .pl-aq .pn{font-style:italic;letter-spacing:-.03em}
+    .pl-aq .pn small{font-style:normal;font-weight:600;font-size:13px;letter-spacing:.12em;margin-left:6px;text-transform:uppercase}
+    @keyframes mscroll{to{transform:translateX(-50%)}}
+    @media (prefers-reduced-motion:reduce){.mtrack{animation:none}}
+    @media (max-width:980px){
+      .trust-sec{padding:64px 0}
+      .trust-grid{grid-template-columns:1fr;gap:40px}
+      .tcard{max-width:440px;width:100%;margin:60px auto 0}
+    }
+    @media (max-width:640px){
+      .tcard{height:330px}
+      .trust-sec h2{margin-bottom:28px}
+      .stats{grid-template-columns:1fr;gap:22px}
+      .stats li{display:flex;align-items:baseline;gap:16px}
+      .stats b{min-width:96px}
+      .stats span{margin-top:0;font-size:16px}
+      .plabel{font-size:12px;margin-top:40px}
+      .mset{gap:44px;padding-right:44px}
+      .plogo .pn{font-size:20px}
     }
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
@@ -197,7 +237,6 @@
           <img class="person" src="/assets/hero-person.webp?v=3" alt="" onerror="this.remove()">
           <div class="phone">
             <div class="screen">
-              <div class="island"></div>
               <div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#150A35"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#150A35"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#150A35"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#150A35"/></svg><svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 2.2c2.2 0 4.2.9 5.7 2.3l1.1-1.2A9.6 9.6 0 0 0 7.5.5C4.9.5 2.5 1.5.7 3.3l1.1 1.2a8 8 0 0 1 5.7-2.3zm0 3.3c1.3 0 2.5.5 3.4 1.3l1.1-1.2a6.6 6.6 0 0 0-9 0l1.1 1.2c.9-.8 2.1-1.3 3.4-1.3zm0 3.3c.5 0 .9.2 1.2.5L7.5 10.6 6.3 9.3c.3-.3.7-.5 1.2-.5z" fill="#150A35"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#150A35" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#150A35"/><rect x="22.6" y="4" width="1.6" height="4" rx=".8" fill="#150A35" opacity=".4"/></svg></span></div>
               <div class="brand"><svg width="20" height="20" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#150A35"/><path d="M9 17l4.5 4.5L23 11" fill="none" stroke="#A577FF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>TrueRateGuide<small>.com</small></div>
               <h4 id="listTitle">Top quotes for you</h4>
@@ -206,8 +245,49 @@
               <div class="see-all">See all quotes</div>
               <div class="homebar"></div>
             </div>
+            <img class="frame" src="/assets/phone-frame.webp?v=1" alt="">
           </div>
           <div class="badge"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="badge">Options in your area</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="trust-sec" aria-labelledby="trustTitle">
+    <div class="wrap trust-grid">
+      <div class="tcard"><img src="/assets/trust-person.webp?v=1" alt="" loading="lazy"></div>
+      <div>
+        <h2 id="trustTitle">Why people compare with TrueRateGuide</h2>
+        <!-- facts only: replace with real traffic numbers once they exist -->
+        <ul class="stats">
+          <li><b>4</b><span>Insurance partners you can compare</span></li>
+          <li><b>2<i> min</i></b><span>To see the options in your area</span></li>
+          <li><b>$0</b><span>Free to use, with no obligation</span></li>
+        </ul>
+        <p class="plabel">TrueRateGuide partners</p>
+        <div class="marquee" aria-label="Our partners: Policy Plug, Liberty Mutual, Compare.com, AutoQuote Insurance">
+          <div class="mtrack" aria-hidden="true">
+            <div class="mset">
+            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Policy Plug</span></span>
+            <span class="plogo pl-lm"><span class="pm"><em>LM</em></span><span class="pn">Liberty Mutual</span></span>
+            <span class="plogo pl-cc"><span class="pm"><em>C</em></span><span class="pn">Compare.com</span></span>
+            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote<small>Insurance</small></span></span>
+            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Policy Plug</span></span>
+            <span class="plogo pl-lm"><span class="pm"><em>LM</em></span><span class="pn">Liberty Mutual</span></span>
+            <span class="plogo pl-cc"><span class="pm"><em>C</em></span><span class="pn">Compare.com</span></span>
+            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote<small>Insurance</small></span></span>
+            </div>
+            <div class="mset">
+            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Policy Plug</span></span>
+            <span class="plogo pl-lm"><span class="pm"><em>LM</em></span><span class="pn">Liberty Mutual</span></span>
+            <span class="plogo pl-cc"><span class="pm"><em>C</em></span><span class="pn">Compare.com</span></span>
+            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote<small>Insurance</small></span></span>
+            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Policy Plug</span></span>
+            <span class="plogo pl-lm"><span class="pm"><em>LM</em></span><span class="pn">Liberty Mutual</span></span>
+            <span class="plogo pl-cc"><span class="pm"><em>C</em></span><span class="pn">Compare.com</span></span>
+            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote<small>Insurance</small></span></span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
