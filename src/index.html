@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>document.documentElement.classList.add('js')</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Brand home page. Hero: pick a category, enter a ZIP, see options. Auto insurance hands the ZIP to the
@@ -222,6 +223,60 @@
       .fcard{padding:28px 20px 0}
       .fcta{width:100%;height:58px;font-size:17px;padding:0 20px}
     }
+
+    /* ---------- why section ---------- */
+    .why{position:relative;overflow:hidden;padding:96px 0 104px;background:linear-gradient(180deg,#fff 0%,#F7F3FF 100%);color:var(--ink);text-align:center}
+    .why .blob{position:absolute;border-radius:50%;filter:blur(40px);opacity:.55;pointer-events:none;animation:drift 14s ease-in-out infinite alternate}
+    .why .b1{width:340px;height:340px;left:-120px;top:40px;background:#E3D6FF}
+    .why .b2{width:280px;height:280px;right:-80px;bottom:-40px;background:#D9C6FF;animation-delay:-6s}
+    .why .wrap{position:relative}
+    .why h2{margin:0;font-size:clamp(30px,3.4vw,46px);line-height:1.1;letter-spacing:-.03em;font-weight:800}
+    .why .lede{max-width:760px;margin:18px auto 0;font-size:18px;line-height:1.65;color:var(--muted)}
+    .wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:56px}
+    .witem{position:relative;padding:8px 36px 0}
+    .witem+.witem::before{content:"";position:absolute;left:0;top:0;bottom:0;width:1px;background:linear-gradient(#fff0,#ddd3f3 20%,#ddd3f3 80%,#fff0);transform-origin:top;transform:scaleY(var(--line,1));transition:transform 1s cubic-bezier(.2,.7,.2,1) .3s}
+    .wico{display:block;width:112px;height:112px;margin:0 auto 18px;object-fit:contain;animation:bob 4.6s ease-in-out infinite;filter:drop-shadow(0 18px 18px rgba(110,59,245,.22));transition:transform .3s}
+    .witem:nth-child(2) .wico{animation-delay:-1.5s}
+    .witem:nth-child(3) .wico{animation-delay:-3s}
+    .witem:hover .wico{animation-play-state:paused;transform:scale(1.08) rotate(-4deg)}
+    .wnum{display:block;font-size:clamp(44px,4.4vw,64px);line-height:1;font-weight:800;letter-spacing:-.04em;background:linear-gradient(135deg,#A577FF,#6E3BF5);-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+    .witem h3{margin:16px 0 0;font-size:22px;font-weight:800;letter-spacing:-.02em}
+    .witem p{margin:10px auto 0;max-width:330px;font-size:16px;line-height:1.6;color:var(--muted)}
+    @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+    @keyframes drift{to{transform:translate(60px,30px) scale(1.1)}}
+
+    /* ---------- footer ---------- */
+    .foot{background:var(--navy);color:#cfc6ee;padding:48px 0 40px;font-size:14px;line-height:1.7}
+    .foot .frow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding-bottom:24px;border-bottom:1px solid rgba(255,255,255,.12)}
+    .foot .flogo{display:flex;align-items:center;gap:8px;color:#fff;font-weight:800;font-size:20px;letter-spacing:-.02em;text-decoration:none}
+    .foot .flogo small{font-size:11px;font-weight:600;color:#cfc6ee}
+    .foot nav{display:flex;flex-wrap:wrap;gap:8px 24px}
+    .foot nav a{color:#fff;text-decoration:none;font-weight:600}
+    .foot nav a:hover{text-decoration:underline;text-underline-offset:4px}
+    .foot p{margin:20px 0 0;max-width:900px}
+
+    /* ---------- scroll-in reveals (only when JS runs, never for reduced motion) ---------- */
+    .js [data-reveal]{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
+    .js [data-reveal].in{opacity:1;transform:none}
+    .js .witem:not(.in)::before{--line:0}
+    .fcard,.tcard{transition:transform .25s ease,box-shadow .25s ease}
+    .fcard:hover{transform:translateY(-6px);box-shadow:0 24px 44px -20px rgba(110,59,245,.35)}
+    @media (prefers-reduced-motion:reduce){
+      .js [data-reveal]{opacity:1;transform:none;transition:none}
+      .wico,.why .blob,.mtrack{animation:none}
+      .fcard:hover{transform:none}
+    }
+    @media (max-width:980px){
+      .wgrid{grid-template-columns:1fr;gap:44px;max-width:460px;margin-left:auto;margin-right:auto}
+      .witem{padding:0}
+      .witem+.witem::before{display:none}
+    }
+    @media (max-width:640px){
+      .why{padding:64px 0 72px}
+      .why .lede{font-size:16px}
+      .wico{width:92px;height:92px}
+      .foot .frow{flex-direction:column;align-items:flex-start}
+    }
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
@@ -304,16 +359,16 @@
 
   <section class="trust-sec" aria-labelledby="trustTitle">
     <div class="wrap trust-grid">
-      <div class="tcard"><img src="/assets/trust-person.webp?v=1" alt="" loading="lazy"></div>
+      <div class="tcard" data-reveal><img src="/assets/trust-person.webp?v=1" alt="" loading="lazy"></div>
       <div>
-        <h2 id="trustTitle">Why people compare with TrueRateGuide</h2>
+        <h2 id="trustTitle" data-reveal>Why people compare with TrueRateGuide</h2>
         <!-- facts only: replace with real traffic numbers once they exist -->
-        <ul class="stats">
+        <ul class="stats" data-reveal style="--d:.1s">
           <li><b>4</b><span>Insurance partners you can compare</span></li>
           <li><b>2<i> min</i></b><span>To see the options in your area</span></li>
           <li><b>$0</b><span>Free to use, with no obligation</span></li>
         </ul>
-        <p class="plabel">TrueRateGuide partners</p>
+        <p class="plabel" data-reveal style="--d:.2s">TrueRateGuide partners</p>
         <div class="marquee" aria-label="Our partners: Policy Plug, Liberty Mutual, Compare.com, AutoQuote Insurance">
           <div class="mtrack" aria-hidden="true">
             <div class="mset">
@@ -344,20 +399,20 @@
 
   <section class="feat" aria-labelledby="featTitle">
     <div class="wrap">
-      <h2 id="featTitle">You drive, we&rsquo;ll help you compare</h2>
-      <p class="lede">TrueRateGuide puts car insurance partners in one place, so you can see your options quickly and pick the one that suits you.</p>
+      <h2 id="featTitle" data-reveal>You drive, we&rsquo;ll help you compare</h2>
+      <p class="lede" data-reveal style="--d:.08s">TrueRateGuide puts car insurance partners in one place, so you can see your options quickly and pick the one that suits you.</p>
       <div class="fgrid">
-        <article class="fcard">
+        <article class="fcard" data-reveal style="--d:0.05s">
           <h3>Compare Quotes in One Place</h3>
           <p>See partner insurers side by side and choose who to get a quote from.</p>
           <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#150A35"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#150A35"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#150A35"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#150A35"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#150A35" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#150A35"/></svg></span></div><div class="fbar"><span class="fb"><svg width="18" height="18" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#150A35"/><path d="M9 17l4.5 4.5L23 11" fill="none" stroke="#A577FF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>TrueRateGuide</span><span class="av">JD</span></div><div class="fpc"><div class="fpt"><i style="background:#2f6db5">PP</i>Policy Plug<b>Quote ›</b></div><span class="sk" style="width:78%"></span><span class="sk" style="width:46%"></span></div><div class="fpc"><div class="fpt"><i style="background:#1a1446">LM</i>Liberty Mutual<b>Quote ›</b></div><span class="sk" style="width:70%"></span><span class="sk" style="width:52%"></span></div><div class="fpc"><div class="fpt"><i style="background:#2bb673">C</i>Compare.com<b>Quote ›</b></div><span class="sk" style="width:74%"></span></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
         </article>
-        <article class="fcard">
+        <article class="fcard" data-reveal style="--d:0.18s">
           <h3>See Your Options in About 2 Minutes</h3>
           <p>Enter your ZIP code, answer one quick question, and you&rsquo;re there.</p>
           <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#150A35"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#150A35"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#150A35"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#150A35"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#150A35" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#150A35"/></svg></span></div><img class="fico" src="/assets/icon-watch.webp?v=1" alt=""><div class="fstep" style="color:var(--lav-d)"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="color:var(--ink)">ZIP code</span><em>Done</em></div><div class="fstep" style="color:var(--lav-d)"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="color:var(--ink)">Insured now?</span><em>Done</em></div><div class="fstep go"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>See your options</span><em>›</em></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
         </article>
-        <article class="fcard">
+        <article class="fcard" data-reveal style="--d:0.31s">
           <h3>Free, With No Obligation</h3>
           <p>Comparing costs nothing. You decide which partner to visit, if any.</p>
           <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#150A35"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#150A35"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#150A35"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#150A35"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#150A35" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#150A35"/></svg></span></div><div class="fprice"><img src="/assets/icon-shield.webp?v=1" alt=""><b>$0</b><small>to compare quotes</small><div class="fchips"><span>No obligation</span><span>No account</span></div><span class="sk" style="width:80%;margin:14px auto 0"></span><span class="sk" style="width:56%;margin:8px auto 0"></span></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
@@ -366,6 +421,45 @@
       <a class="fcta" href="#zipform" onclick="event.preventDefault();document.getElementById('zipform').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.getElementById('zip').focus({preventScroll:true});},600)">Compare Quotes Online</a>
     </div>
   </section>
+
+  <section class="why" aria-labelledby="whyTitle">
+    <span class="blob b1"></span><span class="blob b2"></span>
+    <div class="wrap">
+      <h2 id="whyTitle" data-reveal>Insurance shopping, made simple</h2>
+      <p class="lede" data-reveal style="--d:.08s">TrueRateGuide is a free comparison service. We bring partner insurers together in one place, so you can see your options and choose with confidence. No fees, no catch.</p>
+      <div class="wgrid">
+        <div class="witem" data-reveal style="--d:.05s">
+          <img class="wico" src="/assets/icon-form.webp?v=1" alt="" loading="lazy">
+          <span class="wnum" data-count="100" data-suffix="%">100%</span>
+          <h3>Free to Use</h3>
+          <p>Comparing costs you nothing. We may be paid by the partners you choose to visit.</p>
+        </div>
+        <div class="witem" data-reveal style="--d:.18s">
+          <img class="wico" src="/assets/icon-car.webp?v=1" alt="" loading="lazy">
+          <span class="wnum" data-count="5">5</span>
+          <h3>Ways to Compare</h3>
+          <p>Auto insurance is open now. Credit cards, debt relief, auto warranty and home improvement are on the way.</p>
+        </div>
+        <div class="witem" data-reveal style="--d:.31s">
+          <img class="wico" src="/assets/icon-moon.webp?v=1" alt="" loading="lazy">
+          <span class="wnum" data-count="24" data-suffix="/7">24/7</span>
+          <h3>Always Open</h3>
+          <p>Compare whenever it suits you, from your phone or computer, in about two minutes.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div class="frow">
+        <a class="flogo" href="/"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fff"/><path d="M9 17l4.5 4.5L23 11" fill="none" stroke="#6E3BF5" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>TrueRateGuide<small>.com</small></a>
+        <nav aria-label="Footer"><a href="/auto-insurance">Auto insurance</a><a href="/privacy">Privacy</a></nav>
+      </div>
+      <p>This site is a free service that helps you compare auto insurance options. We may be paid by the companies you visit through our links, which can affect which offers you see. Quotes, rates and any savings are provided by the insurers and vary by driver.</p>
+      <p>&copy; <span id="fyr">2026</span> TrueRateGuide</p>
+    </div>
+  </footer>
 
   <!-- Visit tracker, same shape as the page builder's (server/pages.js TRACKER). -->
   <script>(function(){try{
@@ -437,6 +531,23 @@
       location.assign("/auto-insurance?" + q.toString());
     });
     show("auto");
+  })();</script>
+
+  <script>(function(){
+    var y=document.getElementById("fyr"); if(y) y.textContent=new Date().getFullYear();
+    var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var els=[].slice.call(document.querySelectorAll("[data-reveal]"));
+    function count(el){
+      var to=+el.getAttribute("data-count"), suf=el.getAttribute("data-suffix")||"", t0=null, dur=1400;
+      if(reduce||!to){el.textContent=to+suf;return;}
+      function step(t){ if(!t0)t0=t; var p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+        el.textContent=Math.round(to*e)+suf; if(p<1)requestAnimationFrame(step); }
+      el.textContent="0"+suf; requestAnimationFrame(step); setTimeout(function(){ el.textContent=to+suf; }, dur+300);
+    }
+    function show(el){ el.classList.add("in"); var c=el.querySelector("[data-count]"); if(c&&!c._done){c._done=1;count(c);} }
+    if(reduce||!("IntersectionObserver" in window)){ els.forEach(show); return; }
+    var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ show(e.target); io.unobserve(e.target); } }); },{rootMargin:"0px 0px -12% 0px",threshold:.12});
+    els.forEach(function(el){ io.observe(el); });
   })();</script>
 </body>
 </html>
