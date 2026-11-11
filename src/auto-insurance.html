@@ -165,6 +165,22 @@
     @keyframes ringSpin{to{--ring:360deg}}
     @media (prefers-reduced-motion:reduce){#step1::before{animation:none;display:none}}
     @media (max-width:640px){#step1::before{border-radius:29px}}
+
+    /* ---------- formal tuning: calmer motion, softer corners (overrides the blocks above) ---------- */
+    [data-cta]::before{opacity:.45!important;animation-duration:9s!important;animation-delay:2.5s!important}
+    [data-cta]:hover{transform:translateY(-1px)!important}
+    [data-cta]:active{transform:scale(.985)!important}
+    .ripple{background:rgba(255,255,255,.3)!important;animation-duration:.7s!important}
+    .cta-arrow{transition:transform .25s}
+    [data-cta]:hover .cta-arrow{transform:translateX(2px)!important}
+    .hdr-pill,.nav-cta{border-radius:12px!important}
+    .hdr-pill:hover,.nav-cta:hover{transform:none!important}
+    @keyframes ctaRipple{to{transform:scale(3);opacity:0}}
+    .btn{border-radius:14px!important}
+    .btn:hover{transform:none}
+    #step1::before{animation-duration:12s!important;opacity:.6}
+    #step1:focus-within::before{animation-duration:6s!important}
+    .steps li:hover{transform:translateY(-2px);box-shadow:0 16px 30px -20px rgba(21,10,53,.25)}
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
@@ -406,10 +422,10 @@
     function idle(){return !z.value&&document.activeElement!==z;}
     function tick(){
       if(!idle()){z.setAttribute("placeholder",still);t=setTimeout(tick,400);return;}
-      var w=ex[i], delay=dir>0?130:60;
-      if(hold>0){hold--;blink^=1;z.setAttribute("placeholder","e.g. "+w+(blink?"\u258F":""));t=setTimeout(tick,420);return;}
+      var w=ex[i], delay=dir>0?170:80;
+      if(hold>0){hold--;blink^=1;z.setAttribute("placeholder","e.g. "+w+(blink?"\u258F":""));t=setTimeout(tick,520);return;}
       n+=dir;
-      if(n>=w.length){n=w.length;dir=-1;hold=5;}
+      if(n>=w.length){n=w.length;dir=-1;hold=7;}
       else if(n<=0){n=0;dir=1;i=(i+1)%ex.length;delay=380;}
       z.setAttribute("placeholder","e.g. "+w.slice(0,n)+"\u258F");
       t=setTimeout(tick,delay);

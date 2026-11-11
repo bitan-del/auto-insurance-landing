@@ -85,6 +85,18 @@
     @media (max-width:640px){.hdr-pill{display:none}}
     @media (prefers-reduced-motion:reduce){.nav-drawer,.nav-scrim,.nav-body a,.nav-soon{transition:none}}
     .bar .hdr-pill{height:40px;padding:0 18px;font-size:15px;font-weight:700;margin-left:auto}
+
+    /* ---------- formal tuning: calmer motion, softer corners (overrides the blocks above) ---------- */
+    [data-cta]::before{opacity:.45!important;animation-duration:9s!important;animation-delay:2.5s!important}
+    [data-cta]:hover{transform:translateY(-1px)!important}
+    [data-cta]:active{transform:scale(.985)!important}
+    .ripple{background:rgba(255,255,255,.3)!important;animation-duration:.7s!important}
+    .cta-arrow{transition:transform .25s}
+    [data-cta]:hover .cta-arrow{transform:translateX(2px)!important}
+    .hdr-pill,.nav-cta{border-radius:12px!important}
+    .hdr-pill:hover,.nav-cta:hover{transform:none!important}
+    @keyframes ctaRipple{to{transform:scale(3);opacity:0}}
+    .btn{border-radius:12px!important}
   </style>
 </head>
 <body>
