@@ -10286,8 +10286,10 @@ const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, 
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 
 const handleRequest = async (req, res) => {
-  const { method } = req;
   const url = req.url || "/";
+  // HEAD (curl -I, uptime checks, ad-review crawlers) is answered like GET for pages and files; Node drops the
+  // body for HEAD itself. Not for /go or /api: a preview bot's HEAD must never record a click or send a Lead.
+  const method = req.method === "HEAD" && !/^\/(go|api)(\/|\?|$)/.test(url) ? "GET" : req.method;
   const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim();
   diagRequest(req, res, url);            // slow-request timing; see the DIAG block above
 

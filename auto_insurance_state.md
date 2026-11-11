@@ -14,7 +14,9 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - **Server:** Hostinger VPS **srv2137805** (`2.24.86.207`), Docker compose `app` + `caddy`, code in
   `/opt/auto-insurance`, settings in `/opt/auto-insurance/.env` (copy: `.env.vps`, gitignored).
   NEVER deploy to srv1607524 (`187.127.155.30`) — unrelated older server.
-- **URL:** https://srv2137805.hstgr.cloud (Caddy, Let's Encrypt; `http://2.24.86.207` 308-redirects). Admin `/admin`.
+- **URL:** **https://smartratefind.com** (Hostinger DNS A -> 2.24.86.207; Caddy + Let's Encrypt, auto-renew). `www.`, the old
+  `srv2137805.hstgr.cloud` and `http://2.24.86.207` 308-redirect to it (`REDIRECT_FROM`). Admin `/admin`.
+  Server `.env`: `DOMAIN=smartratefind.com`, `APP_URL=https://smartratefind.com` (backup `.env.bak-20261111-104554`).
 - **Deploy (manual, no GitHub auto-deploy yet):**
   `git archive HEAD | ssh -i ~/.ssh/auto_insurance_vps root@2.24.86.207 'tar -x -C /opt/auto-insurance'`
   then `ssh … 'cd /opt/auto-insurance && docker compose up -d --build'`. Deploy only after the owner says so.
@@ -36,9 +38,9 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   (NerdWallet-style blend). CTA colour = orange `#F27A3A -> #E8622A` (owner's reference `#EE6D2F`).
   Motion is deliberately **calm/formal**: slow shine, faint glow, 12s ZIP ring light, 4px floats, 12px
   scroll-in, typing ZIP placeholder; all off for reduced motion. Headline accent words in a lavender gradient.
-- **Logo:** SmartRateFind kit in `src/assets/brand/`, **recoloured to the site** (owner: no green): % symbol orange
-  `#EE6D2F` (matches CTAs); `logo-reverse.svg` = orange % + cream wordmark on dark areas, `logo-primary.svg` = orange %
-  + navy wordmark on white phone screens; favicon = orange % on a navy tile (svg/ico/png). Bump `?v=` when changing.
+- **Logo:** SmartRateFind kit in `src/assets/brand/`, recoloured to the site (owner: no green, then no orange): % symbol
+  light purple — `#C6ADFF` on dark areas (`logo-reverse.svg`, cream wordmark) and favicon (navy tile), `#A577FF` on white
+  phone screens (`logo-primary.svg`, navy wordmark). Bump `?v=` when changing (now v=4).
 - **Images:** all generated with fal (nano-banana 2.1; cut-outs local flood-fill or BiRefNet) in `src/assets/`.
   Hero phone = fal device photo with the screen cut out (`phone-frame.webp`); the quotes list is live HTML
   under it. Image URLs carry `?v=N` — bump it when replacing a file (browsers cache hard).
@@ -67,7 +69,6 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - **OPEN:** legal business name (pages say "TrueRateGuide"; use the full entity name if it's an LLC).
 - **OPEN:** affiliate offer link in Admin -> Click-outs (`/go` shows the holding page until then).
 - **OPEN:** Meta pixel + CAPI token in the server `.env` (`META_PIXEL_ID`, `META_CAPI_TOKEN`).
-- **OPEN:** real domain -> A record to `2.24.86.207`, then `DOMAIN` + `APP_URL` in the server `.env`.
 - **OPEN:** partner logo files (SVG/PNG) to replace the wordmarks in the marquee.
 - **OPEN:** lawyer review of Terms / Privacy; real traffic numbers if the owner wants bigger stats.
 - Later: GitHub auto-deploy secrets (needs owner's OK), hide Nutriherbs-only admin features, Jev key.
