@@ -485,6 +485,10 @@
     /* ---------- brand logo (SmartRateFind logo kit) ---------- */
     .brandlogo{display:block;width:auto;max-width:100%;flex:none}
     @media (max-width:640px){.logo .brandlogo,header .brandlogo{height:23px}}
+
+    /* hero portrait sits flush on the hero's bottom edge (no floating cut-off with empty space below) */
+    .hero-grid>.art{align-self:end;margin-bottom:-64px}
+    @media (max-width:980px){.hero-grid>.art{margin-bottom:-44px}}
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
