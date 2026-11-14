@@ -40432,6 +40432,21 @@ async function archRun(){ var r=await teamPost("/api/admin/team/archive",{}); if
   showTab("settings");
   setTimeout(function(){ alert(txt); },300);
 })();
+// Direct link to the creative predictor's key boxes: /admin#jev (Jev key) or /admin#gemini (Gemini key).
+// Opens Insights → Analytics → Ads & creatives and scrolls the box into view (owner couldn't find it in the menus).
+function jvcDeepLink(){
+  var m=/^#(jev|gemini|predictor)$/i.exec(location.hash||""); if(!m) return;
+  var want=m[1].toLowerCase();
+  setTimeout(function(){
+    try{ showTab("analytics"); asetGo("ads"); }catch(e){}
+    var tries=0, t=setInterval(function(){
+      var el=document.getElementById(want==="gemini"?"jvcGemKey":"jvcKey")||document.getElementById("jevBody");
+      if(el&&el.offsetParent){ clearInterval(t); el.scrollIntoView({block:"center"}); if(el.focus) el.focus(); }
+      else if(++tries>40) clearInterval(t);
+    },250);
+  },300);
+}
+jvcDeepLink(); window.addEventListener("hashchange", jvcDeepLink);
 /* Poll only while the dashboard is actually on screen. A tab left open in the background
    (or a minimised window overnight) was polling every 15s for nobody to look at, which is
    pure egress on a metered load balancer. Becoming visible again refreshes immediately, so
