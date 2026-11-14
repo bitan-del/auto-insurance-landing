@@ -103,7 +103,7 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   **OPEN:** first real run with both keys; label outcomes (cost per lead) to measure accuracy; the old Nutriherbs "Creative
   Forecast" (India vocabulary, RTO) in server.js is still there and irrelevant to auto insurance.
 
-## Admin home (2026-11-14)
+## Admin home (2026-11-14, deployed live 2026-11-14)
 - Admin Home = affiliate funnel (`server/affiliate-home.js`, `GET /api/admin/home?days=1|7|30`, renderHome in server.js, classes `ah-*`
   — NOT `hm-*`, that prefix belongs to the heat map): visitors -> form starts -> leads -> partner clicks with change vs previous
   period, daily chart (US Eastern days), top partners, ads (utm_campaign/content), states, live feed (names masked), setup checklist,
