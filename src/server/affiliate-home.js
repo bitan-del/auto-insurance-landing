@@ -1,0 +1,165 @@
+/* Admin Home for the affiliate business (owner, 2026-11-14: "this site was made for an e-commerce product, now we sell
+ * affiliate offers for car insurance — give us a better home"). One read: GET /api/admin/home?days=1|7|30.
+ *
+ * The funnel it reports is the real one this site runs:
+ *   visitors (visits) -> started a form (ins_lead_drafts) -> completed lead (ins_leads) -> clicked a partner offer
+ *   (ins_offer_clicks via /out/<id>, plus /go click-outs that went straight to a single offer link: clickouts.outcome='sent').
+ * Each number is compared with the same span just before it. Days are bucketed in US Eastern time, because the traffic
+ * is US. No revenue: the partners send no payout data back yet, and a made-up figure would mislead.
+ */
+import { VERTICALS } from "./offers-data.js";
+
+const TZ = "America/New_York";
+const BOT = /bot|crawl|spider|slurp|facebookexternalhit|meta-externalagent|preview|headless|lighthouse|python|curl|wget/i;
+
+const dayKey = (iso) => {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)); }
+  catch { return String(iso).slice(0, 10); }
+};
+const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+const mask = (first, last) => {
+  const f = String(first || "").trim(), l = String(last || "").trim();
+  if (!f && !l) return "";
+  return (f ? f.charAt(0).toUpperCase() + f.slice(1, 12).toLowerCase() : "") + (l ? " " + l.charAt(0).toUpperCase() + "." : "");
+};
+
+export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) {
+  // offer id -> { name, vertical label }
+  const OFFER = {}, VLABEL = {};
+  let activeOffers = 0, pausedOffers = 0;
+  for (const [vk, v] of Object.entries(VERTICALS)) {
+    VLABEL[vk] = v.label;
+    for (const o of v.offers || []) {
+      OFFER[vk + ":" + o.id] = o.name;
+      if (!OFFER[o.id]) OFFER[o.id] = o.name;
+      if (o.paused) pausedOffers++; else activeOffers++;
+    }
+  }
+  const has = (t) => { try { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t); } catch { return false; } };
+  const all = (sql, ...a) => { try { return db.prepare(sql).all(...a); } catch { return []; } };
+  const one = (sql, ...a) => { try { return db.prepare(sql).get(...a) || {}; } catch { return {}; } };
+
+  function period(since, until) {
+    const visits = all("SELECT first_seen at, ua, utm_campaign FROM visits WHERE first_seen >= ? AND first_seen < ?", since, until)
+      .filter((r) => !BOT.test(r.ua || ""));
+    const drafts = all("SELECT created_at at, vertical, completed, utm_campaign, utm_content FROM ins_lead_drafts WHERE created_at >= ? AND created_at < ?", since, until);
+    const leads = all("SELECT created_at at, vertical, state, utm_source, utm_campaign, utm_content, session_id FROM ins_leads WHERE created_at >= ? AND created_at < ?", since, until);
+    const oclicks = has("ins_offer_clicks")
+      ? all("SELECT created_at at, offer_id, vertical, session_id, utm_campaign, utm_content FROM ins_offer_clicks WHERE created_at >= ? AND created_at < ?", since, until) : [];
+    const direct = has("clickouts")
+      ? all("SELECT created_at at, session_id, utm_campaign, utm_content FROM clickouts WHERE outcome = 'sent' AND created_at >= ? AND created_at < ?", since, until) : [];
+    const clicks = oclicks.concat(direct.map((r) => ({ ...r, offer_id: "_direct", vertical: "auto-insurance" })));
+    const clickers = new Set(clicks.map((r) => r.session_id).filter(Boolean)).size || clicks.length;
+    return { visits, drafts, leads, clicks, clickers };
+  }
+
+  function build(days) {
+    const now = Date.now(), span = days * 86400000;
+    const since = new Date(now - span).toISOString(), until = new Date(now + 60000).toISOString();
+    const prevSince = new Date(now - 2 * span).toISOString();
+    const cur = period(since, until), prev = period(prevSince, since);
+
+    const kpi = (p) => ({
+      visitors: p.visits.length, started: p.drafts.length, leads: p.leads.length,
+      clicks: p.clicks.length, clickers: p.clickers,
+    });
+    const k = kpi(cur), kp = kpi(prev);
+    const rates = {
+      startRate: pct(k.started, k.visitors), finishRate: pct(k.leads, k.started),
+      leadRate: pct(k.leads, k.visitors), clickRate: pct(Math.min(k.clickers, k.leads || k.clickers), k.leads),
+      clicksPerLead: k.leads ? Math.round((k.clicks / k.leads) * 100) / 100 : null,
+    };
+
+    // daily series (Eastern days), at least the last 14 days so the 1-day view still has a trend
+    const seriesDays = Math.max(days, 14);
+    const sSince = new Date(now - seriesDays * 86400000).toISOString();
+    const s = days >= 14 ? cur : period(sSince, until);
+    const keys = [];
+    for (let i = seriesDays - 1; i >= 0; i--) keys.push(dayKey(new Date(now - i * 86400000).toISOString()));
+    const uniq = [...new Set(keys)];
+    const bucket = (rows) => { const m = {}; for (const r of rows) { const d = dayKey(r.at); m[d] = (m[d] || 0) + 1; } return m; };
+    const bv = bucket(s.visits), bl = bucket(s.leads), bc = bucket(s.clicks), bs = bucket(s.drafts);
+    const series = uniq.map((d) => ({ day: d, visitors: bv[d] || 0, started: bs[d] || 0, leads: bl[d] || 0, clicks: bc[d] || 0 }));
+
+    // partner offers
+    const offerMap = {};
+    for (const c of cur.clicks) {
+      const id = c.offer_id || "?";
+      const key = (c.vertical || "") + ":" + id;
+      const name = id === "_direct" ? "Single offer link (/go)" : (OFFER[key] || OFFER[id] || id);
+      const o = offerMap[key] || (offerMap[key] = { id, name, vertical: VLABEL[c.vertical] || c.vertical || "", clicks: 0, prev: 0 });
+      o.clicks++;
+    }
+    for (const c of prev.clicks) { const key = (c.vertical || "") + ":" + (c.offer_id || "?"); if (offerMap[key]) offerMap[key].prev++; }
+    const offers = Object.values(offerMap).sort((a, b) => b.clicks - a.clicks).slice(0, 8)
+      .map((o) => ({ ...o, share: pct(o.clicks, cur.clicks.length) }));
+
+    // ad campaigns / creatives (utm_campaign + utm_content), leads first
+    const camp = {};
+    const ck = (r) => (r.utm_campaign || "") + "\u0001" + (r.utm_content || "");
+    const touch = (r) => camp[ck(r)] || (camp[ck(r)] = { campaign: r.utm_campaign || "", creative: r.utm_content || "", visitors: 0, started: 0, leads: 0, clicks: 0 });
+    for (const r of cur.visits) if (r.utm_campaign) touch({ utm_campaign: r.utm_campaign }).visitors++;
+    for (const r of cur.drafts) touch(r).started++;
+    for (const r of cur.leads) touch(r).leads++;
+    for (const r of cur.clicks) touch(r).clicks++;
+    const campaigns = Object.values(camp).filter((c) => c.leads || c.clicks || c.started)
+      .sort((a, b) => b.leads - a.leads || b.clicks - a.clicks || b.started - a.started).slice(0, 8);
+
+    // states
+    const st = {};
+    for (const r of cur.leads) if (r.state) st[String(r.state).toUpperCase()] = (st[String(r.state).toUpperCase()] || 0) + 1;
+    const states = Object.entries(st).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([state, leads]) => ({ state, leads }));
+
+    // industries (verticals) side by side
+    const vert = {};
+    const vt = (v) => vert[v || "auto-insurance"] || (vert[v || "auto-insurance"] = { key: v || "auto-insurance", label: VLABEL[v || "auto-insurance"] || v, started: 0, leads: 0, clicks: 0 });
+    for (const r of cur.drafts) vt(r.vertical).started++;
+    for (const r of cur.leads) vt(r.vertical).leads++;
+    for (const r of cur.clicks) vt(r.vertical).clicks++;
+    const verticals = Object.values(vert).sort((a, b) => b.leads - a.leads || b.clicks - a.clicks);
+
+    // live activity: newest events, names masked
+    const act = [];
+    for (const r of all(`SELECT created_at, first_name, last_name, state, vertical, utm_content FROM ins_leads ORDER BY created_at DESC LIMIT 12`))
+      act.push({ at: r.created_at, kind: "lead", who: mask(r.first_name, r.last_name), state: r.state || "", vertical: VLABEL[r.vertical] || "Auto insurance", creative: r.utm_content || "" });
+    for (const r of all(`SELECT created_at, vertical, last_step, steps_done, first_name FROM ins_lead_drafts WHERE completed = 0 ORDER BY created_at DESC LIMIT 12`))
+      act.push({ at: r.created_at, kind: "started", who: mask(r.first_name, ""), vertical: VLABEL[r.vertical] || "Auto insurance", step: r.last_step || "", steps: r.steps_done || 0 });
+    if (has("ins_offer_clicks")) for (const r of all(`SELECT created_at, offer_id, vertical FROM ins_offer_clicks ORDER BY created_at DESC LIMIT 12`))
+      act.push({ at: r.created_at, kind: "click", offer: OFFER[(r.vertical || "") + ":" + r.offer_id] || OFFER[r.offer_id] || r.offer_id, vertical: VLABEL[r.vertical] || "" });
+    act.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+
+    // setup + compliance checklist
+    const pixelId = String((config.capi && config.capi.pixelId) || "").trim();
+    const capiToken = String((config.capi && config.capi.token) || "").trim();
+    const openRequests = one("SELECT COUNT(*) n FROM ins_privacy_requests WHERE status IS NULL OR status = 'received'").n || 0;
+    const followUps = one(`SELECT COUNT(*) n FROM ins_lead_drafts WHERE completed = 0 AND email <> '' AND updated_at >= ?`, new Date(now - 7 * 86400000).toISOString()).n || 0;
+    const nowVisiting = all("SELECT ua FROM visits WHERE last_seen >= ?", new Date(now - 5 * 60000).toISOString()).filter((r) => !BOT.test(r.ua || "")).length;
+    const setup = [
+      { key: "offers", ok: activeOffers > 0, label: "Partner offers live", detail: activeOffers + " active across " + Object.keys(VERTICALS).length + " industries" + (pausedOffers ? " · " + pausedOffers + " paused" : "") },
+      { key: "pixel", ok: !!pixelId, label: "Meta pixel", detail: pixelId ? "set" : "not set: Meta can't see visits or leads" },
+      { key: "capi", ok: !!capiToken, label: "Meta Conversions API", detail: capiToken ? "set: server sends the Lead event" : "not set: leads aren't sent server-side" },
+      { key: "gemini", ok: !!getSetting("gemini_api_key"), label: "Gemini key (creative predictor)", detail: getSetting("gemini_api_key") ? "saved" : "not saved", link: "/admin#gemini" },
+      { key: "jev", ok: !!getSetting("jev_api_key"), label: "Jev key (creative predictor)", detail: getSetting("jev_api_key") ? "saved" : "not saved", link: "/admin#jev" },
+      { key: "privacy", ok: openRequests === 0, label: "Privacy / Do Not Call requests", detail: openRequests ? openRequests + " waiting for action" : "none waiting", link: "/admin/leads" },
+    ];
+
+    return {
+      days, since, tz: TZ, kpi: k, prev: kp, rates, series, offers, campaigns, states, verticals,
+      activity: act.slice(0, 15), setup, followUps, nowVisiting,
+      totals: { leads: one("SELECT COUNT(*) n FROM ins_leads").n || 0 },
+      generatedAt: new Date().toISOString(),
+    };
+  }
+
+  async function handle(req, res, method, url) {
+    const path = url.split("?")[0];
+    if (method !== "GET" || path !== "/api/admin/home") return false;
+    if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
+    const d = Number(new URLSearchParams(url.split("?")[1] || "").get("days"));
+    const days = [1, 7, 30].includes(d) ? d : 7;
+    try { send(res, 200, build(days), { "Cache-Control": "no-store" }); }
+    catch (e) { console.error("[home] build failed:", e.message); send(res, 500, { error: "Couldn't build the home numbers: " + e.message }); }
+    return true;
+  }
+  return { handle, build };
+}

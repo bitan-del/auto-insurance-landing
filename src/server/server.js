@@ -42,6 +42,7 @@ import { trackerScript } from "./tracker.js";
 import { createClickouts } from "./clickout.js";
 import { createLeads } from "./leads.js";
 import { createOffers } from "./offers.js";
+import { createAffiliateHome } from "./affiliate-home.js";
 import { createJevCompare } from "./jev-compare.js";
 import { sourceOf, metaPlatform } from "./attribution.js";
 import { attributionRollupRepair, ATTRIBUTION_VERSION } from "./attribution-rollup.js";
@@ -10301,6 +10302,8 @@ const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, 
 const leads = createLeads({ db, isAuthed, send });
 // Partner offer pages per industry + tracked /out/<offer> redirects.
 const offers = createOffers({ db, isAuthed, send });
+// Admin Home for the affiliate funnel: visitors -> form -> leads -> partner clicks (affiliate-home.js).
+const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, send });
 // Jev compare: which creative / which video will bring more leads. Gemini (full video + sound) and Jev (frames) side by side (jev-compare.js, gemini-video.js).
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 
@@ -10315,6 +10318,7 @@ const handleRequest = async (req, res) => {
   if (await clickouts.handle(req, res, method, url, ip)) return;
   if (await leads.handle(req, res, method, url, ip)) return;
   if (await offers.handle(req, res, method, url, ip)) return;
+  if (await affiliateHome.handle(req, res, method, url)) return;
   if (await jevCompare.handle(req, res, method, url)) return;
 
 
@@ -26088,7 +26092,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
-<title>Ferum AI — Leads & Orders</title>
+<title>Ferum AI — SmartRateFind</title>
 <style>
   /* Vignelli x OpenAI — light, Swiss-grid, monochrome with functional accents.
      Legacy token NAMES (--gold/--green/--red) are remapped so inline var() in the
@@ -26363,6 +26367,10 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   /* invisible bridge over that gap so a slow diagonal mouse move stays "inside" the group */
   .navgroup.open::after{content:"";position:absolute;left:0;right:0;top:100%;height:7px}
   .navmenu .tab{text-align:left;width:100%}
+  .navmenu .navsub{font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:8px 10px 2px}
+  .navold>.navmenu{max-height:70vh;overflow-y:auto}
+  .navold>.navtop{opacity:.75}
+  .navold>.navmenu{left:auto;right:0}
   .view{flex:1;min-height:0;display:flex;flex-direction:column}
   .view[hidden]{display:none}
   /* Nutri Voice AI: the whole tab scrolls as one page (owner, 2026-09-06: "make the entire page scrollable"). The
@@ -27270,6 +27278,57 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .navgrid .ng-ct{background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:.66rem;font-weight:800}
   @media(max-width:1000px){.bento{grid-template-columns:repeat(2,1fr)}.bento .b.span2{grid-column:span 2}.bento .b.span4{grid-column:span 2}.navgrid{grid-template-columns:repeat(2,1fr)}}
   @media(max-width:560px){.bento{grid-template-columns:1fr}.bento .b.span2{grid-column:span 1}.bento .b.span4{grid-column:span 1}.navgrid{grid-template-columns:1fr}}
+  /* Affiliate home (renderHome / affiliate-home.js) */
+  .ah-head{flex-direction:row!important;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;min-height:0!important}
+  .ah-title{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .ah-h{font:800 1.35rem/1.2 var(--sans);letter-spacing:-.015em}
+  .ah-live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#16a34a;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(22,163,74,.18)}
+  .ah-seg{display:inline-flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:3px}
+  .ah-seg button{border:0;background:transparent;padding:7px 13px;border-radius:8px;font:inherit;font-size:.8rem;font-weight:600;color:var(--muted);cursor:pointer}
+  .ah-seg button.on{background:var(--ink);color:#fff}
+  .ah-d{font-weight:700}.ah-d.up{color:#0f7a37}.ah-d.down{color:#cf2a26}
+  .b.dark .ah-d.up{color:#7ee2a0}.b.dark .ah-d.down{color:#ff9b97}.b.dark .b-sub{color:rgba(255,255,255,.7)}
+  .ah-rate{color:var(--text)!important;font-weight:600}.b.dark .ah-rate{color:#fff!important}
+  .ah-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .ah-a{font-size:.76rem;font-weight:700;color:var(--ink);text-decoration:none;cursor:pointer}
+  .ah-a:hover{text-decoration:underline}
+  .ah-key{display:inline-flex;align-items:center;gap:6px;font-size:.74rem;color:var(--muted);font-weight:600}
+  .ah-key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-left:8px}
+  .ah-key i.l,.ah-bars i.l{background:var(--ink)}.ah-key i.c,.ah-bars i.c{background:#8b80ff}
+  .ah-chart{display:flex;align-items:flex-end;gap:4px;height:150px;margin-top:6px;overflow:hidden}
+  .ah-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%}
+  .ah-bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--line)}
+  .ah-bars i{display:block;width:42%;max-width:14px;min-height:2px;border-radius:3px 3px 0 0}
+  .ah-col span{font-size:.6rem;color:var(--muted);white-space:nowrap}
+  .ah-col span.ah-hide{visibility:hidden}
+  .ah-t{width:100%;border-collapse:collapse;font-size:.8rem}
+  .ah-t th{text-align:left;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:800;padding:6px 6px 6px 0;border-bottom:1px solid var(--line)}
+  .ah-t td{padding:8px 6px 8px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+  .ah-t tr:last-child td{border-bottom:0}
+  .ah-t .n{text-align:right;white-space:nowrap}
+  .ah-bar{display:inline-block;width:56px;height:6px;background:var(--bg);border-radius:9px;overflow:hidden;vertical-align:middle;margin-right:7px}
+  .ah-bar i{display:block;height:100%;background:var(--ink);border-radius:9px}
+  .ah-st{display:grid;grid-template-columns:34px 1fr 40px;align-items:center;gap:10px;font-size:.82rem}
+  .ah-st .ah-bar{width:100%;margin:0}.ah-st span:last-child{text-align:right}
+  .ah-vs{display:flex;flex-direction:column;gap:4px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);font-size:.78rem;color:var(--muted)}
+  .ah-vs b{color:var(--text)}
+  .ah-feed{display:flex;flex-direction:column;max-height:300px;overflow-y:auto}
+  .ah-ev{display:grid;grid-template-columns:10px 1fr auto;align-items:baseline;gap:9px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.8rem}
+  .ah-ev:last-child{border-bottom:0}
+  .ah-ev>i{width:8px;height:8px;border-radius:50%;background:#b6b6c0}.ah-ev.lead>i{background:#16a34a}.ah-ev.click>i{background:#8b80ff}
+  .ah-evt{min-width:0;overflow-wrap:anywhere}.ah-ago{white-space:nowrap;font-size:.72rem}
+  .ah-sets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ah-set{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:11px;font-size:.78rem;color:inherit;text-decoration:none;min-width:0}
+  a.ah-set:hover{border-color:var(--ink)}
+  .ah-ck{flex:none;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800}
+  .ah-ck.ok{background:#e3f6e9;color:#0f7a37}.ah-ck.no{background:#fff1d6;color:#9a6200}
+  .ah-note{margin-top:8px;padding:9px 11px;background:#f4f2ff;border-radius:10px;font-size:.78rem}
+  .ah-note a{font-weight:700;color:var(--ink)}
+  .ah-sc{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .ah-sc a{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line-2);border-radius:11px;color:inherit;text-decoration:none;cursor:pointer;background:#fafafb}
+  .ah-sc a:hover{border-color:var(--ink);background:#fff}
+  .ah-sc a b{font-size:.84rem}.ah-sc a span{font-size:.72rem;color:var(--muted)}
+  @media(max-width:560px){.ah-ind{display:none}.ah-t .ah-bar{display:none}.bento .b{min-width:0;overflow:hidden}.ah-sets{grid-template-columns:1fr}.ah-h{font-size:1.12rem}.ah-chart{height:120px}}
   /* ===== MODERN SAAS FINISH (owner, 30 Sep 2026: "cards, pattern buttons, premium, modern-day SaaS; keep our black and
      white; everything stays where it is, placement and features — just a modern outlook"). Replaces the flat, square
      "Vignelli" finish that forced every corner square and stripped every shadow. VISUAL ONLY: radius, shadow, border,
@@ -27485,37 +27544,11 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   <h1>FERUM AI</h1>
   <div class="tabs">
     <button class="tab is-active" id="tabHome" onclick="showTab('home')">Home</button>
-    <a class="tab" href="/admin/clicks" style="text-decoration:none;display:inline-flex;align-items:center">Click-outs</a>
     <a class="tab" href="/admin/leads" style="text-decoration:none;display:inline-flex;align-items:center">Leads</a>
-    <div class="navgroup"><button class="navtop">Orders<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
-      <button class="tab" id="tabOrders" onclick="showTab('orders')">Orders</button>
-      <button class="tab" id="tabCpr" onclick="showTab('cpr')">CPR</button>
-      <button class="tab" id="tabDakiya" onclick="showTab('dakiya')">Dakiya</button>
-      <button class="tab" id="tabDelivery" onclick="showTab('delivery')">Delivery / NDR<span id="ndrBadge" hidden style="margin-left:6px;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
-      <button class="tab" id="tabTgaddr" onclick="showTab('tgaddr')">Address lookup<span id="tgBadge" hidden style="margin-left:6px;background:var(--warn);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
-    </div></div>
-    <div class="navgroup"><button class="navtop">Messaging<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
-      <button class="tab" id="tabWa" onclick="showTab('wa')">WhatsApp Messages</button>
-      <button class="tab" id="tabDkc" onclick="showTab('dkc')">Dakiya campaigns</button>
-      <button class="tab" id="tabBolna" onclick="showTab('bolna')">Nutri Voice AI</button>
-    </div></div>
-    <div class="navgroup"><button class="navtop">WABA Flow<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="wabaNavBadge" hidden style="margin-left:6px;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button><div class="navmenu">
-      <button class="tab" id="tabWabahome" onclick="showTab('wabahome')">Dashboard</button>
-      <button class="tab" id="tabWabainbox" onclick="showTab('wabainbox')">Inbox<span id="wabaInboxBadge" hidden style="margin-left:6px;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
-      <button class="tab" id="tabWabaalerts" onclick="showTab('wabaalerts')">Notifications<span id="wabaAlertBadge" hidden style="margin-left:6px;background:var(--warn);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
-      <button class="tab" id="tabWabaflows" onclick="showTab('wabaflows')">Flows</button>
-      <button class="tab" id="tabWabacopy" onclick="showTab('wabacopy')">Message copy<span id="wabaCopyBadge" hidden style="margin-left:6px;background:var(--warn);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
-    </div></div>
+    <a class="tab" href="/admin/clicks" style="text-decoration:none;display:inline-flex;align-items:center">Click-outs</a>
     <div class="navgroup"><button class="navtop">Insights<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
       <button class="tab" id="tabAnalytics" onclick="showTab('analytics')">Analytics</button>
-      <button class="tab" id="tabComplaints" onclick="showTab('complaints')">Complaints<span id="compBadge" hidden style="margin-left:6px;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
-      <button class="tab" id="tabPnl" onclick="showTab('pnl')">P&amp;L</button>
-      <button class="tab" id="tabForecast" onclick="showTab('forecast')">Forecast</button>
-      <button class="tab" id="tabAdsim" onclick="showTab('adsim')">Said yes · map</button>
       <button class="tab" id="tabAdalerts" onclick="showTab('adalerts')">Ad alerts<span id="aaBadge" hidden style="margin-left:6px;background:var(--green);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
-    </div></div>
-    <div class="navgroup"><button class="navtop">Call Leads<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="callsBadge" hidden style="margin-left:6px;background:var(--red);color:#fff;border-radius:999px;padding:1px 6px;font-size:.72rem"></span></button><div class="navmenu">
-      <button class="tab" id="tabCalls" onclick="showTab('calls')">All call leads</button>
     </div></div>
     <div class="navgroup"><button class="navtop">Manage<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
       <button class="tab" id="tabTeam" onclick="showTab('team')">Team</button>
@@ -27523,8 +27556,33 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
       <button class="tab" id="tabSites" onclick="showTab('sites')">Connected sites</button>
       <button class="tab" id="tabSettings" onclick="showTab('settings')">Settings</button>
     </div></div>
+    <div class="navgroup navold"><button class="navtop">Old store tools<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
+      <span class="navsub">Orders</span>
+      <button class="tab" id="tabOrders" onclick="showTab('orders')">Orders</button>
+      <button class="tab" id="tabCpr" onclick="showTab('cpr')">CPR</button>
+      <button class="tab" id="tabDakiya" onclick="showTab('dakiya')">Dakiya</button>
+      <button class="tab" id="tabDelivery" onclick="showTab('delivery')">Delivery / NDR<span id="ndrBadge" hidden style="margin-left:6px;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
+      <button class="tab" id="tabTgaddr" onclick="showTab('tgaddr')">Address lookup<span id="tgBadge" hidden style="margin-left:6px;background:var(--warn);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
+      <span class="navsub">Messaging</span>
+      <button class="tab" id="tabWa" onclick="showTab('wa')">WhatsApp Messages</button>
+      <button class="tab" id="tabDkc" onclick="showTab('dkc')">Dakiya campaigns</button>
+      <button class="tab" id="tabBolna" onclick="showTab('bolna')">Nutri Voice AI</button>
+      <span class="navsub">WABA Flow</span>
+      <button class="tab" id="tabWabahome" onclick="showTab('wabahome')">Dashboard</button>
+      <button class="tab" id="tabWabainbox" onclick="showTab('wabainbox')">Inbox<span id="wabaInboxBadge" hidden style="margin-left:6px;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
+      <button class="tab" id="tabWabaalerts" onclick="showTab('wabaalerts')">Notifications<span id="wabaAlertBadge" hidden style="margin-left:6px;background:var(--warn);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
+      <button class="tab" id="tabWabaflows" onclick="showTab('wabaflows')">Flows</button>
+      <button class="tab" id="tabWabacopy" onclick="showTab('wabacopy')">Message copy<span id="wabaCopyBadge" hidden style="margin-left:6px;background:var(--warn);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
+      <span class="navsub">Calls</span>
+      <button class="tab" id="tabCalls" onclick="showTab('calls')">All call leads</button>
+      <span class="navsub">Reports</span>
+      <button class="tab" id="tabComplaints" onclick="showTab('complaints')">Complaints<span id="compBadge" hidden style="margin-left:6px;background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
+      <button class="tab" id="tabPnl" onclick="showTab('pnl')">P&amp;L</button>
+      <button class="tab" id="tabForecast" onclick="showTab('forecast')">Forecast</button>
+      <button class="tab" id="tabAdsim" onclick="showTab('adsim')">Said yes · map</button>
+    </div></div>
   </div>
-  <span class="muted hdr-meta"><span class="hdr-live" title="Orders refresh every 15 seconds"><i></i>Live · <span id="updated"></span><span id="refreshHold"></span></span><a class="hdr-out" href="/admin/logout">Sign out</a></span>
+  <span class="muted hdr-meta"><span class="hdr-live" title="Refreshes on its own"><i></i>Live · <span id="updated"></span><span id="refreshHold"></span></span><a class="hdr-out" href="/admin/logout">Sign out</a></span>
 </header>
 <main>
   <div id="homeView" class="view">
@@ -31577,6 +31635,7 @@ function showTab(name){
   if(fs && name!=="orders" && fs.value===GLU_SITE) fs.value="";
   if(view==="orders") applySiteMode();
   if(view==="orders") render();
+  if(name==="home") renderHome(true);
   if(name==="wabahome"||name==="wabaalerts") loadWabaSummary();
   if(name==="wabainbox"){ loadWabaThreads(); loadWabaSummary(); }
   if(name==="wabaflows") loadWabaFlows();
@@ -32764,28 +32823,130 @@ async function toggleDoubleTick(enabled){
 function tileHtml(cls,lbl,kpi,sub){
   return '<div class="'+cls+'"><span class="b-lbl'+(cls.indexOf("dark")>=0?" on-dark":"")+'">'+esc(lbl)+'</span><span class="b-kpi">'+esc(String(kpi))+'</span><span class="b-sub">'+esc(sub)+'</span></div>';
 }
-async function renderHome(){
-  var s=(DATA&&DATA.stats)||{}, rows=(DATA&&DATA.rows)||[];
-  var wa={}; try{ var r=await fetch(API+"/api/admin/wa-messages?limit=1"); if(r.ok) wa=await r.json(); }catch(e){}
-  var dtOn=wa.doubletickEnabled!==false, waT=(wa.totals)||{}, dtc=dtOn?"#0f7a37":"#cf2a26";
-  var rev="\\u20b9"+((s.revenue||0)).toLocaleString("en-IN");
-  var pending=rows.filter(function(x){return x.confirm_state==="confirmation_sent"&&!x.denied;}).length;
+/* AFFILIATE HOME (owner, 2026-11-14: the site sells car-insurance affiliate offers now, not a product). Reads
+   /api/admin/home (affiliate-home.js): visitors -> started a form -> completed leads -> partner offer clicks, the daily
+   trend, which partner and which ad bring them, top states, live activity and a setup checklist. The old order tiles
+   are gone from here; the old store tools still live under the "Old store tools" menu. */
+var HOME={days:7,data:null,at:0,busy:false};
+try{ var hd0=Number(localStorage.getItem("srf_home_days")); if(hd0===1||hd0===7||hd0===30) HOME.days=hd0; }catch(e){}
+function homeDays(d){ HOME.days=d; try{ localStorage.setItem("srf_home_days",String(d)); }catch(e){} renderHome(true); }
+async function renderHome(force){
   var el=document.getElementById("homeBento"); if(!el) return;
-  // TOTAL orders = every real order ever (straight from SQL). stats.completed only counts the newest
-  // 1000 lead rows, so it stopped being the total once the table grew past that — it stays as its own
-  // "newest 1000" tile since that is what the Orders table below actually shows.
-  var lifeN=(s.lifetimeOrders!=null)?s.lifetimeOrders:(s.completed||0);
-  var lifeRev="\\u20b9"+((s.lifetimeRevenue!=null?s.lifetimeRevenue:(s.revenue||0))).toLocaleString("en-IN");
-  var tRev="\\u20b9"+((s.todayRevenue||0)).toLocaleString("en-IN");
-  el.innerHTML=
-    tileHtml("b dark","Total orders",lifeN,lifeRev+" collected value \\u00b7 all time")+
-    tileHtml("b","Orders today",(s.todayOrders||0),tRev+" today")+
-    tileHtml("b","Orders in table",(s.completed||0),rev+" \\u00b7 newest 1000 rows")+
-    tileHtml("b","Abandoned / pending",(s.partial||0),(s.nudged||0)+" nudged")+
-    tileHtml("b","Confirmations pending",pending,"awaiting yes / no")+
-    tileHtml("b","Contacts messaged",(waT.contacts||0),"unique numbers")+
-    '<div class="b span4"><span class="b-lbl">Channel health</span><div class="b-row"><span class="b-hd">DoubleTick</span><span class="b-pill" style="background:'+dtc+'1f;color:'+dtc+'">'+(dtOn?"ON":"OFF")+'</span><span class="b-sub">'+(waT.sent||0)+' sent &middot; '+(waT.received||0)+' received</span></div><div class="qa"><button onclick="showTab(&#39;wa&#39;)">WhatsApp Messages</button><button onclick="showTab(&#39;bolna&#39;)">Nutri Voice AI</button></div></div>'+
-    homeNavHtml();   /* every section, one click away — replaces the old 5-button "Quick actions" tile */
+  if(HOME.busy) return;
+  if(!force && HOME.data && Date.now()-HOME.at<30000){ return; }
+  HOME.busy=true;
+  try{
+    var r=await fetch(API+"/api/admin/home?days="+HOME.days,{credentials:"same-origin"});
+    if(r.status===401){ location.href="/admin/login"; return; }
+    var j=await r.json();
+    if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
+    HOME.data=j; HOME.at=Date.now();
+    el.innerHTML=homeHtml(j);
+  }catch(e){
+    if(!HOME.data) el.innerHTML='<div class="b span4"><span class="b-lbl">Couldn&#39;t load the overview</span><span class="b-sub">'+esc(e.message||String(e))+'</span></div>';
+  }finally{ HOME.busy=false; }
+}
+function hNum(n){ return (n==null)?"—":Number(n).toLocaleString("en-US"); }
+function hPct(n){ return (n==null)?"—":(n+"%"); }
+function hDelta(cur,prev){
+  if(!prev && !cur) return '<span class="ah-d">no change</span>';
+  if(!prev) return '<span class="ah-d up">new</span>';
+  var ch=Math.round((cur-prev)/prev*100);
+  if(ch===0) return '<span class="ah-d">same as before</span>';
+  return '<span class="ah-d '+(ch>0?"up":"down")+'">'+(ch>0?"▲ ":"▼ ")+Math.abs(ch)+'%</span>';
+}
+function hAgo(iso){
+  var s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);
+  if(s<60) return "just now"; if(s<3600) return Math.floor(s/60)+"m ago"; if(s<86400) return Math.floor(s/3600)+"h ago"; return Math.floor(s/86400)+"d ago";
+}
+function homeHtml(j){
+  var k=j.kpi||{}, p=j.prev||{}, ra=j.rates||{};
+  var span=j.days===1?"last 24 hours":("last "+j.days+" days");
+  var prevTxt=j.days===1?"vs the 24 hours before":("vs the "+j.days+" days before");
+  var head='<div class="b span4 ah-head"><div class="ah-title"><span class="b-lbl">SmartRateFind · affiliate funnel</span>'+
+    '<span class="ah-h">'+hNum(k.leads)+' lead'+(k.leads===1?"":"s")+' and '+hNum(k.clicks)+' partner click'+(k.clicks===1?"":"s")+' in the '+span+'</span>'+
+    '<span class="b-sub"><i class="ah-live"></i>'+hNum(j.nowVisiting)+' on the site now · '+hNum((j.totals||{}).leads)+' leads all time · days counted in US Eastern time</span></div>'+
+    '<div class="ah-seg">'+[1,7,30].map(function(d){ return '<button class="'+(j.days===d?"on":"")+'" onclick="homeDays('+d+')">'+(d===1?"24 hours":d+" days")+'</button>'; }).join("")+'</div></div>';
+  var step=function(cls,lbl,n,pv,sub){ return '<div class="b '+cls+'"><span class="b-lbl">'+lbl+'</span><span class="b-kpi">'+hNum(n)+'</span><span class="b-sub">'+hDelta(n,pv)+' '+prevTxt+'</span><span class="b-sub ah-rate">'+sub+'</span></div>'; };
+  var tiles=
+    step("","Visitors",k.visitors,p.visitors,"people who opened a page")+
+    step("","Started a form",k.started,p.started,hPct(ra.startRate)+" of visitors")+
+    step("dark","Completed leads",k.leads,p.leads,hPct(ra.finishRate)+" of form starts · "+hPct(ra.leadRate)+" of visitors")+
+    step("","Partner offer clicks",k.clicks,p.clicks,(ra.clicksPerLead==null?"—":ra.clicksPerLead)+" clicks per lead");
+  return head+tiles+homeTrendHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+homeSetupHtml(j)+homeShortcutsHtml(j);
+}
+function homeTrendHtml(j){
+  var s=j.series||[]; if(!s.length) return "";
+  var max=1; s.forEach(function(d){ max=Math.max(max,d.leads,d.clicks); });
+  var step=Math.max(1,Math.ceil(s.length/8));
+  var bars=s.map(function(d,i){
+    var lh=Math.round(d.leads/max*100), ch=Math.round(d.clicks/max*100);
+    var lbl=d.day.slice(5).replace("-","/");
+    return '<div class="ah-col" title="'+esc(d.day)+': '+d.visitors+' visitors, '+d.started+' form starts, '+d.leads+' leads, '+d.clicks+' partner clicks">'+
+      '<div class="ah-bars"><i class="l" style="height:'+lh+'%"></i><i class="c" style="height:'+ch+'%"></i></div><span'+((s.length-1-i)%step?' class="ah-hide"':'')+'>'+lbl+'</span></div>';
+  }).join("");
+  var tl=0,tc=0; s.forEach(function(d){ tl+=d.leads; tc+=d.clicks; });
+  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Leads and partner clicks per day</span>'+
+    '<span class="ah-key"><i class="l"></i>Leads '+hNum(tl)+'<i class="c"></i>Partner clicks '+hNum(tc)+'</span></div>'+
+    '<div class="ah-chart">'+bars+'</div></div>';
+}
+function homeOffersHtml(j){
+  var o=j.offers||[];
+  var body=o.length?('<table class="ah-t"><thead><tr><th>Partner</th><th class="ah-ind">Industry</th><th class="n">Clicks</th><th class="n">Share</th></tr></thead><tbody>'+
+    o.map(function(x){ return '<tr><td><b>'+esc(x.name)+'</b></td><td class="amuted ah-ind">'+esc(x.vertical)+'</td><td class="n">'+hNum(x.clicks)+'</td>'+
+      '<td class="n"><span class="ah-bar"><i style="width:'+(x.share||0)+'%"></i></span>'+hPct(x.share)+'</td></tr>'; }).join("")+'</tbody></table>')
+    :'<span class="b-sub">No partner clicks in this period yet. Clicks show up here as soon as a lead taps an offer.</span>';
+  return '<div class="b span2"><div class="ah-row"><span class="b-lbl">Top partner offers</span><a class="ah-a" href="/admin/leads">All clicks →</a></div>'+body+'</div>';
+}
+function homeCampaignsHtml(j){
+  var c=j.campaigns||[];
+  var body=c.length?('<table class="ah-t"><thead><tr><th>Ad campaign / creative</th><th class="n">Started</th><th class="n">Leads</th><th class="n">Clicks</th></tr></thead><tbody>'+
+    c.map(function(x){ return '<tr><td><b>'+esc(x.campaign||"(no campaign tag)")+'</b>'+(x.creative?'<br><span class="amuted">'+esc(x.creative)+'</span>':'')+'</td>'+
+      '<td class="n">'+hNum(x.started)+'</td><td class="n"><b>'+hNum(x.leads)+'</b></td><td class="n">'+hNum(x.clicks)+'</td></tr>'; }).join("")+'</tbody></table>')
+    :'<span class="b-sub">No tagged ad traffic yet. Ads need utm_campaign and utm_content on their links to show here.</span>';
+  return '<div class="b span2"><div class="ah-row"><span class="b-lbl">Which ads bring leads</span><a class="ah-a" onclick="showTab(&#39;analytics&#39;);asetGo(&#39;ads&#39;)">Ads &amp; creatives →</a></div>'+body+'</div>';
+}
+function homeStatesHtml(j){
+  var st=j.states||[], v=j.verticals||[];
+  var max=1; st.forEach(function(x){ max=Math.max(max,x.leads); });
+  var sBody=st.length?st.map(function(x){ return '<div class="ah-st"><b>'+esc(x.state)+'</b><span class="ah-bar"><i style="width:'+Math.round(x.leads/max*100)+'%"></i></span><span>'+hNum(x.leads)+'</span></div>'; }).join("")
+    :'<span class="b-sub">No leads with a state yet.</span>';
+  var vBody=v.length?('<div class="ah-vs">'+v.map(function(x){ return '<span><b>'+esc(x.label||x.key)+'</b> '+hNum(x.leads)+' leads · '+hNum(x.clicks)+' clicks</span>'; }).join("")+'</div>'):"";
+  return '<div class="b span2"><span class="b-lbl">Where leads come from</span>'+sBody+vBody+'</div>';
+}
+function homeActivityHtml(j){
+  var a=j.activity||[];
+  var body=a.length?('<div class="ah-feed">'+a.map(function(x){
+    var t, cls=x.kind;
+    if(x.kind==="lead") t='<b>New lead</b> '+esc(x.who||"")+(x.state?' · '+esc(x.state):'')+' · '+esc(x.vertical)+(x.creative?' <span class="amuted">from '+esc(x.creative)+'</span>':'');
+    else if(x.kind==="click") t='<b>Partner click</b> '+esc(x.offer||"")+(x.vertical?' <span class="amuted">'+esc(x.vertical)+'</span>':'');
+    else t='<b>Form started</b> '+esc(x.who||"")+' · '+esc(x.vertical)+' <span class="amuted">'+(x.steps||0)+' step'+(x.steps===1?"":"s")+' done, not finished</span>';
+    return '<div class="ah-ev '+cls+'"><i></i><span class="ah-evt">'+t+'</span><span class="amuted ah-ago">'+hAgo(x.at)+'</span></div>';
+  }).join("")+'</div>'):'<span class="b-sub">Nothing yet. New leads, form starts and partner clicks appear here live.</span>';
+  return '<div class="b span2"><div class="ah-row"><span class="b-lbl">Live activity</span><a class="ah-a" href="/admin/leads">Leads page →</a></div>'+body+'</div>';
+}
+function homeSetupHtml(j){
+  var s=j.setup||[];
+  var rows=s.map(function(x){
+    var inner='<span class="ah-ck '+(x.ok?"ok":"no")+'">'+(x.ok?"✓":"!")+'</span><span><b>'+esc(x.label)+'</b><br><span class="amuted">'+esc(x.detail)+'</span></span>';
+    return x.link&&!x.ok?'<a class="ah-set" href="'+esc(x.link)+'">'+inner+'</a>':'<div class="ah-set">'+inner+'</div>';
+  }).join("");
+  var fu=j.followUps?'<div class="ah-note">'+hNum(j.followUps)+' people left a form unfinished this week but gave an email. They can get an email reminder (no calls or texts: no consent yet). <a href="/api/admin/drafts.csv">Download them</a></div>':"";
+  return '<div class="b span2"><span class="b-lbl">Setup &amp; compliance</span><div class="ah-sets">'+rows+'</div>'+fu+'</div>';
+}
+function homeShortcutsHtml(j){
+  var L=[
+    ['href="/admin/leads"',"Leads","forms, partial forms, privacy requests"],
+    ['href="/api/admin/leads.csv"',"Download leads (CSV)","completed leads with consent"],
+    ['href="/admin/clicks"',"Click-outs","ZIP check, offer link, states"],
+    ['href="/offers/auto-insurance" target="_blank" rel="noopener"',"Offers page ↗","what a lead sees after the form"],
+    ['href="/auto-insurance" target="_blank" rel="noopener"',"Ad landing page ↗","/auto-insurance"],
+    ['onclick="showTab(&#39;analytics&#39;);asetGo(&#39;ads&#39;)"',"Creative predictor","which ad will bring more leads"],
+    ['onclick="showTab(&#39;analytics&#39;)"',"Analytics","traffic, heat map, recordings"],
+    ['onclick="showTab(&#39;pages&#39;)"',"Landing pages","build and publish pages"],
+    ['onclick="showTab(&#39;settings&#39;)"',"Settings","pixel, keys, integrations"]
+  ];
+  return '<div class="b span4"><span class="b-lbl">Shortcuts</span><div class="ah-sc">'+L.map(function(x){ return '<a '+x[0]+'><b>'+x[1]+'</b><span>'+x[2]+'</span></a>'; }).join("")+'</div></div>';
 }
 /* Every section, reachable in one click from Home (mirrors the header menus) */
 var HOME_NAV=[

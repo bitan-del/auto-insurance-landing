@@ -103,6 +103,13 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   **OPEN:** first real run with both keys; label outcomes (cost per lead) to measure accuracy; the old Nutriherbs "Creative
   Forecast" (India vocabulary, RTO) in server.js is still there and irrelevant to auto insurance.
 
+## Admin home (2026-11-14)
+- Admin Home = affiliate funnel (`server/affiliate-home.js`, `GET /api/admin/home?days=1|7|30`, renderHome in server.js, classes `ah-*`
+  — NOT `hm-*`, that prefix belongs to the heat map): visitors -> form starts -> leads -> partner clicks with change vs previous
+  period, daily chart (US Eastern days), top partners, ads (utm_campaign/content), states, live feed (names masked), setup checklist,
+  shortcuts. No revenue (no payout data from partners yet). Menus: Home, Leads, Click-outs, Insights (Analytics, Ad alerts), Manage,
+  and "Old store tools" holding every Nutriherbs tab (Orders, Messaging, WABA Flow, Calls, Complaints, P&L, Forecast, Said yes).
+
 ## OPEN — needed from the owner before ads run
 - **OPEN:** contact email or phone (Contact page has the mailing address only).
 - **OPEN:** legal business name (pages say "TrueRateGuide"; use the full entity name if it's an LLC).
