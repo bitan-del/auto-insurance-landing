@@ -26378,6 +26378,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
      so every card added above the log stole its height until three rows were left. Here the view is the scroller and
      the log grows to its full height; the table keeps its own horizontal scroll for the wide columns. */
   #bolnaView{overflow-y:auto;overflow-x:hidden;padding-right:2px}
+  #homeView{overflow-y:auto;overflow-x:hidden;padding-right:2px} /* body never scrolls on desktop; the home tab scrolls itself */
   #bolnaView .tablewrap{flex:none;min-height:0;overflow-x:auto;overflow-y:hidden}
   .livebox{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line-2);border-radius:99px;padding:6px 14px}
   .livebox b{color:var(--green);font-size:1.05rem}
