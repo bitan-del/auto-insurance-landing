@@ -1,14 +1,16 @@
 /* Jev compare panel (admin → Insights → Ads & creatives). Loaded by the admin page; owns #jevBody.
 
-   Two modes: compare 2-6 ad images ("which creative will work better") or 2-4 videos ("which video will get
-   more sales"). Everything Jev needs is prepared here in the browser, so the server needs no image library:
+   Two modes: compare 2-6 ad images ("which creative will work better") or 2-10 videos ("which video will get
+   more leads"). Two engines judge them side by side: Gemini (each video file is uploaded whole, sound included,
+   via /api/admin/jev/compare/upload, then Flash + Gemini Decisions) and Jev (frames + text).
+   Everything Jev needs is prepared here in the browser, so the server needs no image library:
      images  -> re-drawn on a canvas as JPEG, longest side <= 1024 px, shortest >= 280 px (Jev's limits);
      videos  -> about six frames (opening, 1.5 s, the 3-second hook, middle, three-quarters, the ending)
                 taken with <video> + canvas, longest side <= 768 px, sent with their times.
    The server (src/server/jev-compare.js) asks Jev and stores each comparison with small thumbnails. */
 (function () {
   "use strict";
-  var S = { mode: "image", items: [], data: null, busy: false, status: "", error: "", view: null, mountedOn: null, ctxDirty: false };
+  var S = { mode: "image", items: [], data: null, busy: false, status: "", error: "", view: null, mountedOn: null, ctxDirty: false, engines: { gemini: true, jev: true } };
   var IMG_MAX = 1024, FRAME_MAX = 768, MIN_SIDE = 280;
 
   function $(id) { return document.getElementById(id); }
@@ -107,7 +109,19 @@
       render();
     }).catch(function () {});
   }
-  function limits() { return (S.data && S.data.limits && S.data.limits[S.mode]) || { min: 2, max: S.mode === "image" ? 6 : 4 }; }
+  function limits() { return (S.data && S.data.limits && S.data.limits[S.mode]) || { min: 2, max: S.mode === "image" ? 6 : 10 }; }
+  function geminiOn() { return !!(S.data && S.data.geminiKeySet && S.engines.gemini); }
+  function jevOn() { return !!(S.data && S.data.keySet && S.engines.jev); }
+  /* The whole video file goes to Gemini (sound included); the server passes it straight to Google's Files API. */
+  function uploadToGemini(file, it) {
+    var max = (S.data && S.data.maxVideoBytes) || 100 * 1048576;
+    if (file.size > max) { it.uploadError = "over " + Math.round(max / 1048576) + " MB, Gemini skipped"; return Promise.resolve(it); }
+    return fetch("/api/admin/jev/compare/upload", { method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": file.type || "video/mp4", "X-File-Name": encodeURIComponent(file.name) }, body: file })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.ok) it.video = { uri: d.video.uri, mime: d.video.mime }; else it.uploadError = (d && d.error) || "upload failed"; return it; },
+        function (e) { it.uploadError = "upload failed: " + e.message; return it; });
+  }
 
   function addFiles(files) {
     var lim = limits(), list = Array.prototype.slice.call(files || []);
@@ -117,7 +131,13 @@
     S.busy = true; S.status = S.mode === "video" ? "Taking frames from the videos…" : "Preparing images…"; render();
     var p = Promise.resolve();
     list.forEach(function (f) {
-      p = p.then(function () { return (S.mode === "video" ? prepVideo(f) : prepImage(f)).then(function (it) { S.items.push(it); render(); }, function (e) { S.error = e.message; }); });
+      p = p.then(function () {
+        return (S.mode === "video" ? prepVideo(f) : prepImage(f)).then(function (it) {
+          if (S.mode !== "video" || !geminiOn()) return it;
+          S.status = "Uploading " + f.name + " to Gemini (whole video, with sound)…"; render();
+          return uploadToGemini(f, it);
+        }).then(function (it) { S.items.push(it); S.status = ""; render(); }, function (e) { S.error = e.message; });
+      });
     });
     p.then(function () { S.busy = false; S.status = ""; render(); });
   }
@@ -136,20 +156,21 @@
     syncInputs();
     var lim = limits(), ctx = readCtx();
     if (S.items.length < lim.min) { S.error = "Add at least " + lim.min + "."; render(); return; }
-    S.busy = true; S.error = ""; S.status = "Jev is looking at " + S.items.length + (S.mode === "video" ? " videos" : " images") + "… this can take up to a minute."; render();
+    var who = [geminiOn() ? "Gemini" : null, jevOn() ? "Jev" : null].filter(Boolean).join(" and ") || "The models";
+    S.busy = true; S.error = ""; S.status = who + " are looking at " + S.items.length + (S.mode === "video" ? " videos" : " images") + "… this can take a minute or two."; render();
     api("/api/admin/jev/compare/context", { product: ctx.product, audience: ctx.audience, notes: ctx.notes }).catch(function () {});
     api("/api/admin/jev/compare", {
-      kind: S.mode, context: ctx,
-      items: S.items.map(function (it) { return { name: it.name, caption: it.caption, duration: it.duration, frames: it.frames.map(function (f) { return { t: f.t, b64: f.b64, format: f.format }; }) }; }),
+      kind: S.mode, context: ctx, engines: { gemini: S.engines.gemini, jev: S.engines.jev },
+      items: S.items.map(function (it) { return { name: it.name, caption: it.caption, duration: it.duration, video: it.video || null, frames: it.frames.map(function (f) { return { t: f.t, b64: f.b64, format: f.format }; }) }; }),
     }).then(function (d) {
       S.busy = false; S.status = "";
-      if (!d || !d.ok) { S.error = (d && d.error) || "Jev could not answer."; render(); return; }
+      if (!d || !d.ok) { S.error = (d && d.error) || "The models could not answer."; render(); return; }
       S.items = []; S.view = d.run; load();
     }).catch(function (e) { S.busy = false; S.status = ""; S.error = "Network error: " + e.message; render(); });
   }
-  function saveKey() {
-    var k = (($("jvcKey") || {}).value || "").trim();
-    api("/api/admin/jev/key", { key: k }).then(function (d) {
+  function saveKey(which) {
+    var k = ((which === "gemini" ? $("jvcGemKey") : $("jvcKey")) || {}).value || "";
+    api(which === "gemini" ? "/api/admin/jev/compare/gemini-key" : "/api/admin/jev/key", { key: k.trim() }).then(function (d) {
       if (!d || !d.ok) { S.error = (d && d.error) || "Couldn't save the key."; render(); return; }
       S.error = ""; load();
     });
@@ -164,7 +185,63 @@
   function bar(v) { var w = v == null ? 0 : Math.round(v * 100); return '<span class="jvc-bar"><i style="width:' + w + '%"></i></span><span class="jvc-num">' + (v == null ? "—" : w) + "</span>"; }
   function thumb(run, key, frame) { return "/api/admin/jev/compare/thumb?id=" + encodeURIComponent(run.id + "_" + key + (run.kind === "video" ? "_" + frame : "")); }
 
+  var POLICY = {
+    personal_attributes: "implies something personal about the viewer", savings_or_price_claim: "promises a saving or price",
+    guarantee: "guarantees a result", fake_news_or_fake_ui: "looks like news or a fake app screen",
+    government_affiliation: "suggests a government programme", unverifiable_stat: "uses a number we can't back up", sensational_or_shocking: "sensational",
+  };
+  function money(x) { return x == null ? "—" : x < 0.01 ? "$" + x.toFixed(4) : "$" + x.toFixed(2); }
+  function pics(run, key, it) {
+    if (run.kind === "video") return '<div class="jvc-strip">' + (it.frames || []).map(function (t, j) {
+      return '<figure><img src="' + esc(thumb(run, key, j)) + '" alt="" loading="lazy"><figcaption>' + t + " s</figcaption></figure>"; }).join("") + "</div>";
+    return '<img class="jvc-pic" src="' + esc(thumb(run, key, 0)) + '" alt="" loading="lazy">';
+  }
+
+  /* Two-engine result (runs from 14 Nov 2026 on): combined ranking, each engine's view, policy risk, cost. */
+  function renderBoth(run) {
+    var r = run.result, E = r.engines || {}, items = {}, byKey = function (sum, k) { return sum ? (sum.ranking || []).filter(function (x) { return x.key === k; })[0] : null; };
+    (run.items || []).forEach(function (it) { items[it.key] = it; });
+    var top = (r.ranking || [])[0], nm = function (k) { return k && items[k] ? items[k].name : "—"; };
+    var agree = r.agree === true ? "Gemini and Jev agree." : r.agree === false ? "Gemini picks " + esc(nm(r.geminiTop)) + ", Jev picks " + esc(nm(r.jevTop)) + "." : (E.gemini ? "Gemini only." : "Jev only.");
+    var verdict = r.strong
+      ? '<div class="jvc-verdict strong"><b>Strong pick: ' + esc(top.name) + ".</b> " + agree + " Still give it a small test budget before scaling.</div>"
+      : '<div class="jvc-verdict close"><b>Close call.</b> ' + agree + " Test the top 2–3 with a small budget and let real leads decide.</div>";
+    var c = r.cost || {};
+    var head = '<div class="jvc-head"><div><b>Pick: ' + esc(top ? top.name : "—") + '</b> <span class="jvc-muted">most leads for the money, of these ' + (run.kind === "video" ? "videos" : "creatives") + "</span></div>"
+      + '<div class="jvc-muted">' + esc(new Date(run.at).toLocaleString()) + (run.model ? " · " + esc(run.model) : "")
+      + " · cost " + money(c.total) + ' <span title="Gemini Decisions ' + esc(money(c.decisions)) + " · Gemini Flash " + esc(money(c.flash)) + " (estimated rate) · Jev " + esc(money(c.jev)) + '">ⓘ</span>'
+      + ' · <a href="#" data-del="' + esc(run.id) + '">delete</a></div></div>';
+    var errs = ["gemini", "jev"].map(function (k) { return r.errors && r.errors[k] ? '<div class="jvc-muted">' + (k === "gemini" ? "Gemini" : "Jev") + ": " + esc(r.errors[k]) + "</div>" : ""; }).join("");
+    var cards = (r.ranking || []).map(function (x) {
+      var it = items[x.key] || {}, g = byKey(E.gemini, x.key), j = byKey(E.jev, x.key), f = g && g.features;
+      var eng = '<div class="jvc-eng">'
+        + '<div>Combined<br><b>' + pct(x.combined) + "</b> of the vote</div>"
+        + (g ? "<div>Gemini<br><b>" + pct(g.pBest) + '</b> best · worth testing ' + pct(g.worth) + "</div>" : "")
+        + (j ? "<div>Jev<br><b>" + (j.pBest != null ? pct(j.pBest) + "</b> best" : pct(j.composite) + "</b> score") + " · worth testing " + pct(j.worth) + "</div>" : "")
+        + "</div>";
+      var risks = (f && f.policy_risks || []).map(function (k) { return POLICY[k] || k; });
+      var warn = (x.policyRisk != null && x.policyRisk >= 0.5) || risks.length
+        ? '<div class="jvc-warn">⚠ Meta policy risk' + (x.policyRisk != null ? " " + pct(x.policyRisk) : "") + (risks.length ? ": " + esc(risks.join("; ")) : "") + "</div>" : "";
+      var sc = (g && g.scores) || (j && j.scores) || {};
+      var dims = Object.keys(sc).map(function (k) { return '<div class="jvc-dim"><span>' + esc(DIM_LABEL[k] || k) + "</span>" + bar(sc[k].value) + "</div>"; }).join("");
+      var feat = f ? '<details class="jvc-feat"><summary>What Gemini saw</summary>'
+        + "<p><b>" + esc((f.format || "").replace(/_/g, " ")) + "</b> · hook: " + esc((f.hook_type || "").replace(/_/g, " ")) + (f.voiceover ? " · voiceover" : "") + (f.captions ? " · captions" : "") + (f.mentions_state ? " · names " + esc(f.mentions_state) : "") + "</p>"
+        + (f.hook_text ? "<p>First 3 s: “" + esc(f.hook_text) + "”</p>" : "") + (f.cta_text ? "<p>Call to action: “" + esc(f.cta_text) + "”</p>" : "")
+        + (f.main_claim ? "<p>Main claim: " + esc(f.main_claim) + "</p>" : "") + (f.transcript ? '<p class="jvc-muted">' + esc(f.transcript) + "</p>" : "") + "</details>"
+        : (g && g.featureError ? '<div class="jvc-muted">Gemini breakdown failed: ' + esc(g.featureError) + "</div>" : "");
+      return '<div class="jvc-card' + (x.rank === 1 ? " win" : "") + '"><div class="jvc-rank">#' + x.rank + "</div>" + pics(run, x.key, it)
+        + '<div class="jvc-body"><div class="jvc-name">' + esc(x.name) + (x.rank === 1 ? ' <span class="jvc-badge">Pick</span>' : "") + "</div>"
+        + eng + warn + dims + feat + (it.caption ? '<div class="jvc-cap">“' + esc(it.caption) + "”</div>" : "") + "</div></div>";
+    }).join("");
+    return '<div class="jvc-result">' + head + verdict + errs + '<div class="jvc-cards">' + cards + "</div>"
+      + '<p class="jvc-note">How to read this: “Combined” averages each judge’s share of the vote. Gemini’s % comes from comparing all of them directly in one go;'
+      + (E.jev && E.jev.grouped ? " with more than 4 videos Jev scores them in groups, so its number is a score, not a direct pick;" : "")
+      + " bars are separate 0–100 scores for each part of the ad. These are predictions, not results: no model knows your cost per lead before real spend."
+      + " Accuracy will be measured once tested ads have real lead numbers.</p></div>";
+  }
+
   function renderResult(run) {
+    if (run.result && run.result.engines) return renderBoth(run);
     var r = run.result || {}, items = {}, top = (r.ranking || [])[0];
     (run.items || []).forEach(function (it) { items[it.key] = it; });
     var head = '<div class="jvc-head"><div><b>Jev’s pick: ' + esc(top ? top.name : "—") + "</b> "
@@ -199,12 +276,19 @@
     syncInputs();
     if ($("jvcProduct")) S.ctx = readCtx();          // keep what was typed across redraws
     var ctx = S.ctx || d.context || {}, lim = limits(), h = "";
+    if (!d.geminiKeySet) {
+      h += '<div class="jvc-key"><b>Paste a Gemini API key</b> so Gemini can watch the whole video, sound included (Google AI Studio → Get API key). Stored on the server, never shown again.'
+        + '<div class="jvc-row"><input id="jvcGemKey" type="password" autocomplete="off" placeholder="AIza…"><button class="jvc-btn" data-act="gemkey">Save Gemini key</button></div></div>';
+    }
     if (!d.keySet) {
-      h += '<div class="jvc-key"><b>Paste your TypeSafe (Jev) API key to start.</b> It’s stored on the server and never shown again.'
-        + '<div class="jvc-row"><input id="jvcKey" type="password" autocomplete="off" placeholder="apikey_…"><button class="jvc-btn" data-act="key">Save key</button></div></div>';
+      h += '<div class="jvc-key"><b>Paste your TypeSafe (Jev) API key</b> for a second opinion beside Gemini. Stored on the server, never shown again.'
+        + '<div class="jvc-row"><input id="jvcKey" type="password" autocomplete="off" placeholder="apikey_…"><button class="jvc-btn" data-act="key">Save Jev key</button></div></div>';
     }
     h += '<div class="jvc-tabs"><button data-mode="image" class="' + (S.mode === "image" ? "on" : "") + '">Which creative works better? <small>images</small></button>'
-      + '<button data-mode="video" class="' + (S.mode === "video" ? "on" : "") + '">Which video gets more sales? <small>videos</small></button></div>';
+      + '<button data-mode="video" class="' + (S.mode === "video" ? "on" : "") + '">Which video gets more leads? <small>videos</small></button></div>';
+    h += '<div class="jvc-engines"><span class="jvc-muted">Judges:</span>'
+      + '<label><input type="checkbox" data-engine="gemini"' + (S.engines.gemini ? " checked" : "") + (d.geminiKeySet ? "" : " disabled") + '> Gemini <span class="jvc-muted">' + (d.geminiKeySet ? "watches the full video + sound" : "no key") + '</span></label>'
+      + '<label><input type="checkbox" data-engine="jev"' + (S.engines.jev ? " checked" : "") + (d.keySet ? "" : " disabled") + '> Jev <span class="jvc-muted">' + (d.keySet ? "frames + text" : "no key") + "</span></label></div>";
     h += '<details class="jvc-ctx"' + (S.ctxOpen ? " open" : "") + '><summary>What you’re selling and to whom <span class="jvc-muted">— ' + esc(String(ctx.product || "").slice(0, 70)) + "…</span></summary>"
       + '<label>Product / offer<input id="jvcProduct" value="' + esc(ctx.product) + '"></label>'
       + '<label>Audience<input id="jvcAudience" value="' + esc(ctx.audience) + '"></label>'
@@ -212,7 +296,7 @@
       + '<label class="jvc-check"><input type="checkbox" id="jvcUseNotes"' + (ctx.useNotes === false ? "" : " checked") + '> Give Jev these market notes</label></details>';
     var accept = S.mode === "video" ? "video/mp4,video/webm,video/quicktime" : "image/jpeg,image/png,image/webp";
     h += '<div class="jvc-up"><button class="jvc-btn ghost" data-act="pick"' + (S.busy || S.items.length >= lim.max ? " disabled" : "") + ">＋ Add " + (S.mode === "video" ? "videos" : "images")
-      + "</button><span class=\"jvc-muted\">" + lim.min + "–" + lim.max + " at a time · " + (S.mode === "video" ? "MP4 works best; Jev sees about 6 frames from each, including the first 3 seconds and the ending" : "JPEG, PNG or WebP")
+      + "</button><span class=\"jvc-muted\">" + lim.min + "–" + lim.max + " at a time · " + (S.mode === "video" ? "MP4 works best (up to 100 MB each); Gemini gets the whole file, Jev about 6 frames including the first 3 seconds and the ending" : "JPEG, PNG or WebP")
       + '</span><input type="file" id="jvcFile" accept="' + accept + '" multiple hidden></div>';
     if (S.items.length) {
       h += '<div class="jvc-items">' + S.items.map(function (it, i) {
@@ -221,10 +305,13 @@
           : '<img class="jvc-pic" src="' + it.frames[0].url + '" alt="">';
         return '<div class="jvc-item">' + pic + '<div class="jvc-fields"><input id="jvcName' + i + '" value="' + esc(it.name) + '" placeholder="Name">'
           + '<textarea id="jvcCap' + i + '" rows="2" placeholder="Ad text that runs with it (optional)">' + esc(it.caption) + "</textarea>"
-          + (it.duration ? '<span class="jvc-muted">' + it.duration + " s video</span>" : "") + '</div><button class="jvc-x" data-rm="' + i + '" title="Remove">✕</button></div>';
+          + (it.duration ? '<span class="jvc-muted">' + it.duration + " s video"
+            + (it.video ? " · ✓ uploaded to Gemini" : it.uploadError ? ' · <span class="jvc-err">Gemini: ' + esc(it.uploadError) + "</span>" : "") + "</span>" : "")
+          + '</div><button class="jvc-x" data-rm="' + i + '" title="Remove">✕</button></div>';
       }).join("") + "</div>";
     }
-    h += '<div class="jvc-go"><button class="jvc-btn" data-act="go"' + (S.busy || !d.keySet || S.items.length < lim.min ? " disabled" : "") + ">Ask Jev which will win</button>"
+    var canRun = geminiOn() || jevOn();
+    h += '<div class="jvc-go"><button class="jvc-btn" data-act="go"' + (S.busy || !canRun || S.items.length < lim.min ? " disabled" : "") + ">Predict which will win</button>"
       + (S.status ? '<span class="jvc-status">' + esc(S.status) + "</span>" : "") + (S.error ? '<span class="jvc-err">' + esc(S.error) + "</span>" : "") + "</div>";
     if (S.view) h += renderResult(S.view);
     var runs = d.runs || [];
@@ -249,10 +336,12 @@
     var act = t.getAttribute("data-act");
     if (act === "pick") { var f = $("jvcFile"); if (f) f.click(); }
     else if (act === "go") compare();
-    else if (act === "key") saveKey();
+    else if (act === "key") saveKey("jev");
+    else if (act === "gemkey") saveKey("gemini");
   }
   function onChange(e) {
     if (e.target && e.target.id === "jvcFile") { syncInputs(); addFiles(e.target.files); e.target.value = ""; }
+    if (e.target && e.target.getAttribute && e.target.getAttribute("data-engine")) { S.engines[e.target.getAttribute("data-engine")] = e.target.checked; render(); }
   }
   function onToggle(e) { if (e.target && e.target.classList && e.target.classList.contains("jvc-ctx")) S.ctxOpen = e.target.open; }
 
@@ -294,6 +383,12 @@
     ".jvc-card.win .jvc-bar i{background:#1d7a3a}.jvc-num{text-align:right;font-variant-numeric:tabular-nums}",
     ".jvc-cap{margin-top:6px;font-size:12px;color:#555}",
     ".jvc-note{font-size:12px;color:#666;margin:10px 0 0}",
+    ".jvc-engines{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 12px;font-size:13px}.jvc-engines label{display:flex;gap:6px;align-items:center}",
+    ".jvc-verdict{border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:13px}.jvc-verdict.strong{background:#e3f4e8;color:#14532d}.jvc-verdict.close{background:#fff8e6;color:#6b4e00}",
+    ".jvc-eng{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:6px 0 8px}",
+    ".jvc-eng div{background:#f6f6f6;border-radius:8px;padding:6px 8px;font-size:12px}.jvc-eng b{font-size:15px}",
+    ".jvc-warn{background:#fdecea;color:#8a2a17;border-radius:8px;padding:6px 8px;font-size:12px;margin:6px 0}",
+    ".jvc-feat{font-size:12px;color:#444;margin-top:6px}.jvc-feat summary{cursor:pointer;color:#777}.jvc-feat p{margin:3px 0}",
     ".jvc-hist{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:16px;font-size:12px}",
     ".jvc-hist button{border:1px solid #ddd;background:#fff;border-radius:99px;padding:4px 10px;font:inherit;cursor:pointer}.jvc-hist button.on{border-color:#111}",
   ].join("\n");

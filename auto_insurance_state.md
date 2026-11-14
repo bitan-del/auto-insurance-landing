@@ -93,7 +93,15 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - `src/server/clickout.js`: `/api/clickout/check?zip=` (state + tier), `/go` (records click, CAPI Lead with
   event_id = click id, 302 to the offer template with `{click_id}{zip}{state}{insured}{utm_*}{fbclid}{sid}`).
   No offer link -> 503 holding page. Admin `/admin/clicks` for the link, Tier 2/3 ticks and stats.
-- Jev compare (creative scoring) in Insights -> Ads & creatives; only tested against a stand-in.
+- **Creative predictor** (Insights -> Ads & creatives; `server/jev-compare.js` + `server/gemini-video.js`, 2026-11-14): 2-6 images or
+  2-10 videos judged by two engines side by side. **Gemini**: each video uploaded whole (sound included) to the Gemini Files API,
+  Flash (`jev_vision_model`) tags it in a fixed insurance vocabulary + Meta policy risks, then Gemini Decisions
+  (`gemini_decision_model`, default `gemini-decision-1`, POST /v1beta/decisions) ranks all in one request. **Jev**: frames + text;
+  >4 videos are scored in groups of 4 (no direct pick). Panel shows combined ranking, agree/disagree, "strong pick" only when
+  Gemini >= 60% on #1, Jev agrees and policy risk < 50%, plus cost per run. Goal = leads (completed quote requests), not orders.
+  Keys: `gemini_api_key` + `jev_api_key` (write-only). Only tested against stand-ins; Flash cost rate is an estimate (`RATES`).
+  **OPEN:** first real run with both keys; label outcomes (cost per lead) to measure accuracy; the old Nutriherbs "Creative
+  Forecast" (India vocabulary, RTO) in server.js is still there and irrelevant to auto insurance.
 
 ## OPEN — needed from the owner before ads run
 - **OPEN:** contact email or phone (Contact page has the mailing address only).

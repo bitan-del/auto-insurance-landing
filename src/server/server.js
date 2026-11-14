@@ -10301,7 +10301,7 @@ const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, 
 const leads = createLeads({ db, isAuthed, send });
 // Partner offer pages per industry + tracked /out/<offer> redirects.
 const offers = createOffers({ db, isAuthed, send });
-// Jev compare: which creative / which video will sell more, Jev 1.14 reading the pictures itself (see jev-compare.js).
+// Jev compare: which creative / which video will bring more leads. Gemini (full video + sound) and Jev (frames) side by side (jev-compare.js, gemini-video.js).
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 
 const handleRequest = async (req, res) => {
@@ -27895,7 +27895,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
         <div class="apanel"><h3>Packs &amp; payment</h3><div id="amisc"></div></div>
       </section>
       <section class="aset" data-aset="ads">
-        <div class="apanel" id="jevPanel"><h3>Jev · which creative will work better? <span class="muted">compare ad images, or videos, before you spend: Jev looks at the pictures and frames itself</span></h3><div id="jevBody"></div></div>
+        <div class="apanel" id="jevPanel"><h3>Creative predictor · which ad will bring more leads? <span class="muted">compare ad images or videos before you spend: Gemini watches each full video with sound, Jev reads the frames, side by side</span></h3><div id="jevBody"></div></div>
         <div class="apanel" id="creativePanel" hidden><h3>Creatives on this page <span class="muted">what is running, how it is doing, and what to do about it</span></h3><div id="creativeBody"></div></div>
         <div class="apanel" id="combinedAdsPanel" hidden><h3>Total ad spend <span class="muted">Meta + Google, with GST &mdash; your true cost per order</span></h3><div id="combinedAdsBody"></div></div>
         <div class="apanel" id="metaAdsPanel" hidden><h3>Meta Ads <span class="muted">spend, ROAS &amp; profit (Facebook + Instagram)</span></h3><div id="metaAdsBody"></div></div>

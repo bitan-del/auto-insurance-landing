@@ -1,5 +1,10 @@
 /* ==========================================================================
-   JEV COMPARE — which creative will work better / which video will get more sales.
+   JEV COMPARE — which creative will work better / which video will get more leads.
+
+   Two engines since 14 Nov 2026 (owner): Jev (below) and Gemini (gemini-video.js: Flash breakdown + Gemini
+   Decisions watching the full video with sound). Both run side by side on the same creatives; the panel shows
+   each engine's ranking, a combined ranking, whether they agree, Meta policy risk and what the run cost.
+   "Sale" now means a lead: a completed quote request (auto insurance, not orders).
 
    Jev is TypeSafe's System One model (docs.typesafe.ai). Since Jev 1.13/1.14 (Oct 2026) it reads images
    itself: each picture goes in the request's `assets` map (base64 JPEG/PNG, 280-1568 px a side) and is
@@ -13,17 +18,20 @@
      <dim>_<k>   Score 0-4 per creative on atomic dimensions (images: scroll-stop, clarity, trust, fit;
                  videos: 3-second hook, clarity, trust, call to action). Code combines them with fixed
                  weights (TypeSafe's composite-scoring pattern), so the ranking is not one opaque number.
-   "Sale" means an order placed (owner, 7 Nov 2026).
+   Jev takes at most 4 videos per request (64k tokens): with 5-10 videos it scores them in groups of up to 4
+   and ranks on the scores alone (its direct pick only exists within one request).
 
    Routes (admin only): POST /api/admin/jev/compare, GET /api/admin/jev/compare/runs,
    GET /api/admin/jev/compare/thumb?id=, POST /api/admin/jev/compare/delete, POST /api/admin/jev/compare/context.
    The Jev key is the existing write-only `jev_api_key` setting (POST /api/admin/jev/key).
    ========================================================================== */
 import crypto from "node:crypto";
+import { runGemini, uploadVideo, combine, costOf, GEMINI_BASE, MAX_VIDEO_BYTES } from "./gemini-video.js";
 
 const JEV_ENDPOINT = process.env.JEV_ENDPOINT || "https://api.typesafe.ai/v1/systemone";
 
-export const LIMITS = { image: { min: 2, max: 6, frames: 1 }, video: { min: 2, max: 4, frames: 8 } };
+export const LIMITS = { image: { min: 2, max: 6, frames: 1 }, video: { min: 2, max: 10, frames: 8 } };
+const JEV_VIDEOS_PER_REQUEST = 4;
 const MAX_FRAME_B64 = 4 * 1024 * 1024;      // per frame, base64 characters (~3 MB of JPEG)
 const MAX_TOTAL_B64 = 24 * 1024 * 1024;     // per comparison; TypeSafe's whole-request limit is 32 MiB
 
@@ -72,7 +80,7 @@ const ref = () => "asset-" + crypto.randomUUID();
 const letter = (i) => String.fromCharCode(65 + i);   // A, B, C...
 
 /* Build the TypeSafe request for one comparison. Exported for the fixture test. */
-export function buildRequest(kind, items, ctx, { maxFrames } = {}) {
+export function buildRequest(kind, items, ctx, { maxFrames, noBest } = {}) {
   const assets = {};
   const creatives = {};
   const keys = items.map((_, i) => letter(i));
@@ -98,16 +106,16 @@ export function buildRequest(kind, items, ctx, { maxFrames } = {}) {
     task: "Compare these Facebook and Instagram " + what + "s before any money is spent on them.",
     product: clip(ctx.product, 400),
     audience: clip(ctx.audience, 400),
-    goal: "the most sales (orders placed) for the money spent",
+    goal: "the most leads (completed quote requests) for the money spent",
     ...(ctx.notes ? { what_works_in_this_market: clip(ctx.notes, 1500) } : {}),
     creatives,
   };
-  const questions = {
+  const questions = noBest ? {} : {
     best: {
       type: "choice",
       instructions: kind === "image"
-        ? "Which of these creatives will work best as a paid ad for this product and audience: the most orders for the money spent?"
-        : "Which of these videos will get the most sales (orders placed) for the money spent on this product and audience?",
+        ? "Which of these creatives will work best as a paid ad for this product and audience: the most leads (completed quote requests) for the money spent?"
+        : "Which of these videos will get the most leads (completed quote requests) for the money spent on this product and audience?",
       criteria: Object.fromEntries(keys.map((k) => [k, "`creatives." + k + "` (" + creatives[k].name + ")"])),
     },
   };
@@ -115,7 +123,7 @@ export function buildRequest(kind, items, ctx, { maxFrames } = {}) {
     questions["worth_" + k] = {
       type: "noul",
       instructions: "Is `creatives." + k + "` worth a small test budget for this product, audience and goal?",
-      criteria: { true: "worth testing: likely to bring orders at a reasonable cost", false: "not worth testing: likely to waste the budget" },
+      criteria: { true: "worth testing: likely to bring leads at a reasonable cost", false: "not worth testing: likely to waste the budget" },
     };
     for (const [dim, , q, levels] of DIMS[kind]) {
       questions[dim + "_" + k] = { type: "score", instructions: "Rate `creatives." + k + "`. " + q, criteria: levels };
@@ -173,7 +181,14 @@ function cleanItems(kind, raw) {
       return { format, b64, t: Number(f.t) || 0 };
     });
     if (!frames.length) throw new Error("Creative " + letter(i) + " has no picture.");
-    return { name: clip(it.name, 80).trim() || "Creative " + letter(i), caption: clip(it.caption, 1500).trim(), duration: Number(it.duration) || null, frames };
+    // a video already uploaded to Gemini (POST /api/admin/jev/compare/upload): only Google's own file addresses
+    let video = null;
+    if (kind === "video" && it.video && typeof it.video.uri === "string") {
+      const mime = String(it.video.mime || "").toLowerCase();
+      if (!it.video.uri.startsWith(GEMINI_BASE + "/") || !/^video\/[a-z0-9.+-]+$/.test(mime)) throw new Error("Video " + letter(i) + " has a bad Gemini file address.");
+      video = { uri: it.video.uri, mime };
+    }
+    return { name: clip(it.name, 80).trim() || "Creative " + letter(i), caption: clip(it.caption, 1500).trim(), duration: Number(it.duration) || null, frames, video };
   });
   if (total > MAX_TOTAL_B64) throw new Error("These creatives are too large together. Compare fewer, or shorter videos.");
   return items;
@@ -220,6 +235,46 @@ export function createJevCompare({ db, getSetting, setSetting, isAuthed, send, r
     throw last;
   }
 
+  /* Jev over any number of creatives: one request when they fit (its direct pick + scores), else groups of up to
+     JEV_VIDEOS_PER_REQUEST scored without a pick, ranked on composite then "worth". Keys stay global (A..J). */
+  async function runJev(kind, items, ctx) {
+    if (kind === "image" || items.length <= JEV_VIDEOS_PER_REQUEST) {
+      const out = await compare(kind, items, ctx);
+      return { summary: summarise(kind, items, out.res.answers), framesPerVideo: out.framesPerVideo, longContext: out.longContext,
+        usage: { in: (out.res.usage && out.res.usage.input_tokens) || 0, out: 0 }, model: out.res.model || "" };
+    }
+    const rows = [];
+    let usageIn = 0, framesPerVideo = null, longContext = false, model = "";
+    for (let o = 0; o < items.length; o += JEV_VIDEOS_PER_REQUEST) {
+      const group = items.slice(o, o + JEV_VIDEOS_PER_REQUEST);
+      const attempts = [[null, false], [null, true], [5, true], [3, true]];
+      let out = null, last = null;
+      for (const [maxFrames, long] of attempts) {
+        try { out = { res: await ask(buildRequest(kind, group, ctx, { maxFrames, noBest: true }), long), maxFrames, long }; break; }
+        catch (e) { last = e; if (!e.tooLong) throw e; }
+      }
+      if (!out) throw last;
+      usageIn += (out.res.usage && out.res.usage.input_tokens) || 0;
+      if (out.maxFrames) framesPerVideo = Math.min(framesPerVideo || 99, out.maxFrames);
+      longContext = longContext || out.long; model = out.res.model || model;
+      summarise(kind, group, out.res.answers).ranking.forEach((r) => {
+        const gi = o + (r.key.charCodeAt(0) - 65);
+        rows.push({ ...r, key: letter(gi), name: items[gi].name, pBest: null });
+      });
+    }
+    rows.sort((a, b) => (b.composite ?? -1) - (a.composite ?? -1) || (b.worth ?? -1) - (a.worth ?? -1));
+    rows.forEach((r, i) => { r.rank = i + 1; });
+    return { summary: { best: rows[0] ? rows[0].key : null, bestConfidence: null, ranking: rows, grouped: true }, framesPerVideo, longContext, usage: { in: usageIn, out: 0 }, model };
+  }
+
+  /* Raw request body as bytes, refusing anything over the cap. */
+  const readBytes = (req, max) => new Promise((resolve, reject) => {
+    const chunks = []; let n = 0;
+    req.on("data", (c) => { n += c.length; if (n > max) { reject(Object.assign(new Error("too large"), { tooLarge: true })); req.destroy(); return; } chunks.push(c); });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+
   async function handle(req, res, method, url) {
     const path = url.split("?")[0];
     if (!path.startsWith("/api/admin/jev/compare")) return false;
@@ -228,13 +283,14 @@ export function createJevCompare({ db, getSetting, setSetting, isAuthed, send, r
     if (method === "GET" && path === "/api/admin/jev/compare/runs") {
       const runs = db.prepare("SELECT id, at, kind, items, result, model FROM jev_compare_runs ORDER BY at DESC LIMIT 30").all().map((r) => ({
         id: r.id, at: r.at, kind: r.kind, model: r.model, items: JSON.parse(r.items || "[]"), result: JSON.parse(r.result || "null") }));
-      send(res, 200, { ok: true, keySet: !!getSetting("jev_api_key"), context: context(), defaults: DEFAULT_CONTEXT, limits: LIMITS,
+      send(res, 200, { ok: true, keySet: !!getSetting("jev_api_key"), geminiKeySet: !!getSetting("gemini_api_key"), maxVideoBytes: MAX_VIDEO_BYTES,
+        context: context(), defaults: DEFAULT_CONTEXT, limits: LIMITS,
         dims: Object.fromEntries(Object.entries(DIMS).map(([k, v]) => [k, v.map((d) => ({ key: d[0], weight: d[1] }))])), runs }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "GET" && path === "/api/admin/jev/compare/thumb") {
       const id = new URL(url, "http://x").searchParams.get("id") || "";
-      const row = /^jc[a-z0-9]{6,40}_[A-H](_[0-9])?$/.test(id) ? qThumbGet.get(id) : null;
+      const row = /^jc[a-z0-9]{6,40}_[A-J](_[0-9])?$/.test(id) ? qThumbGet.get(id) : null;
       if (!row) { send(res, 404, { error: "not found" }); return true; }
       res.writeHead(200, { "Content-Type": row.type || "image/jpeg", "Cache-Control": "private, max-age=86400" });
       res.end(Buffer.from(row.data));
@@ -257,16 +313,63 @@ export function createJevCompare({ db, getSetting, setSetting, isAuthed, send, r
       send(res, 200, { ok: true, deleted: n });
       return true;
     }
+    if (method === "POST" && path === "/api/admin/jev/compare/gemini-key") {
+      const b = await readBody(req);
+      const k = String(b.key || "").trim();
+      if (!/^[A-Za-z0-9_\-]{20,200}$/.test(k)) { send(res, 200, { ok: false, error: "That doesn't look like a Gemini API key." }); return true; }
+      setSetting("gemini_api_key", k);              // write-only; the same key the rest of the admin uses for Gemini
+      send(res, 200, { ok: true });
+      return true;
+    }
+    /* One video, raw bytes in the body (Content-Type video/*, X-File-Name), sent on to the Gemini Files API.
+       The browser calls this per video before comparing; the server keeps nothing. */
+    if (method === "POST" && path === "/api/admin/jev/compare/upload") {
+      const key = getSetting("gemini_api_key");
+      if (!key) { send(res, 200, { ok: false, error: "Gemini key not set." }); return true; }
+      const mime = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+      if (!/^video\/[a-z0-9.+-]+$/.test(mime)) { send(res, 200, { ok: false, error: "Send a video file (MP4, MOV or WebM)." }); return true; }
+      let buf;
+      try { buf = await readBytes(req, MAX_VIDEO_BYTES); }
+      catch (e) { send(res, 200, { ok: false, error: e.tooLarge ? "Video is over " + Math.round(MAX_VIDEO_BYTES / 1048576) + " MB. Export a smaller copy." : "Upload failed." }); return true; }
+      if (!buf.length) { send(res, 200, { ok: false, error: "Empty file." }); return true; }
+      try {
+        const name = decodeURIComponent(String(req.headers["x-file-name"] || "ad video")).slice(0, 100);
+        send(res, 200, { ok: true, video: await uploadVideo(key, buf, mime, name) });
+      } catch (e) {
+        console.error("[jev-compare upload]", e.message);
+        send(res, 200, { ok: false, error: e.status === 400 || e.status === 403 ? "Google rejected the Gemini key or the file: " + e.message : "Couldn't upload to Gemini: " + e.message });
+      }
+      return true;
+    }
     if (method === "POST" && path === "/api/admin/jev/compare") {
-      if (!getSetting("jev_api_key")) { send(res, 200, { ok: false, error: "Jev key not set. Paste your TypeSafe key in this panel first." }); return true; }
+      const jevKey = !!getSetting("jev_api_key"), gemKey = getSetting("gemini_api_key");
+      if (!jevKey && !gemKey) { send(res, 200, { ok: false, error: "No key set. Paste a Gemini key or your TypeSafe (Jev) key in this panel first." }); return true; }
       const b = await readBody(req, 30 * 1024 * 1024);
       const kind = b.kind === "video" ? "video" : "image";
       let items;
       try { items = cleanItems(kind, b.items); } catch (e) { send(res, 200, { ok: false, error: e.message }); return true; }
       const ctx = { ...context(), ...(b.context ? { product: clip(b.context.product, 400), audience: clip(b.context.audience, 400), notes: b.context.useNotes === false ? "" : clip(b.context.notes, 1500) } : {}) };
+      const want = b.engines || {};
+      const useJev = jevKey && want.jev !== false;
+      const gemSkip = !gemKey ? "no Gemini key" : want.gemini === false ? "switched off" : kind === "video" && items.some((it) => !it.video) ? "a video wasn't uploaded to Gemini" : null;
+      if (!useJev && gemSkip) { send(res, 200, { ok: false, error: "Nothing to run: Gemini " + gemSkip + (jevKey ? ", Jev switched off." : ", and no Jev key.") }); return true; }
       try {
-        const out = await compare(kind, items, ctx);
-        const result = { ...summarise(kind, items, out.res.answers), framesPerVideo: out.framesPerVideo, longContext: out.longContext };
+        const [g, j] = await Promise.allSettled([
+          gemSkip ? Promise.resolve(null) : runGemini({ key: gemKey, kind, items, ctx,
+            flashModel: getSetting("jev_vision_model") || "gemini-3.5-flash", decisionModel: getSetting("gemini_decision_model") || "gemini-decision-1" }),
+          useJev ? runJev(kind, items, ctx) : Promise.resolve(null),
+        ]);
+        const gem = g.status === "fulfilled" ? g.value : null, jev = j.status === "fulfilled" ? j.value : null;
+        const errors = {
+          gemini: g.status === "rejected" ? "Gemini could not answer: " + g.reason.message : gemSkip ? "Not run: " + gemSkip + "." : null,
+          jev: j.status === "rejected" ? (j.reason.tooLong ? "Too much for Jev in one go even with fewer frames." : j.reason.status === 401 ? "TypeSafe rejected the Jev key." : "Jev could not answer: " + j.reason.message) : !useJev ? (jevKey ? "Not run: switched off." : "Not run: no Jev key.") : null,
+        };
+        if (!gem && !jev) { console.error("[jev-compare]", errors.gemini, errors.jev); send(res, 200, { ok: false, error: [errors.gemini, errors.jev].filter(Boolean).join(" ") }); return true; }
+        const both = combine(items, gem && gem.summary, jev && jev.summary);
+        const cost = costOf({ decisions: gem && gem.usage.decisions, flash: gem && gem.usage.flash, jev: jev && jev.usage });
+        const result = { ...both, engines: { gemini: gem ? gem.summary : null, jev: jev ? jev.summary : null }, errors, cost,
+          framesPerVideo: jev ? jev.framesPerVideo : null, longContext: jev ? jev.longContext : false };
+        const out = { res: { model: [gem && gem.model, jev && jev.model].filter(Boolean).join(" + "), usage: cost.usage } };
         const id = "jc" + Date.now().toString(36) + crypto.randomBytes(4).toString("hex");
         items.forEach((it, i) => {
           const k = letter(i);
@@ -279,8 +382,7 @@ export function createJevCompare({ db, getSetting, setSetting, isAuthed, send, r
         send(res, 200, { ok: true, run: { id, at: new Date().toISOString(), kind, items: meta, result, model: out.res.model || "" } }, { "Cache-Control": "no-store" });
       } catch (e) {
         console.error("[jev-compare]", e.message);
-        const msg = e.tooLong ? "Too much for Jev in one go even with fewer frames. Compare fewer or shorter creatives." : e.status === 401 ? "TypeSafe rejected the Jev key." : "Jev could not answer: " + e.message;
-        send(res, 200, { ok: false, error: msg });
+        send(res, 200, { ok: false, error: "Couldn't save the comparison: " + e.message });
       }
       return true;
     }
