@@ -191,6 +191,47 @@
     government_affiliation: "suggests a government programme", unverifiable_stat: "uses a number we can't back up", sensational_or_shocking: "sensational",
   };
   function money(x) { return x == null ? "—" : x < 0.01 ? "$" + x.toFixed(4) : "$" + x.toFixed(2); }
+
+  /* ---------- per $100: leads (engines' estimate) -> partner clicks -> sales (owner's funnel numbers) ---------- */
+  function num(x) { return x == null ? "—" : x >= 10 ? String(Math.round(x)) : x >= 1 ? x.toFixed(1) : x >= 0.01 ? x.toFixed(2) : x.toFixed(3); }
+  function dollars(x) { return x == null || !isFinite(x) ? "—" : "$" + (x >= 1000 ? Math.round(x).toLocaleString() : x >= 10 ? Math.round(x) : x.toFixed(2)); }
+  function funnel() { return (S.data && S.data.funnel) || { clickRate: 0.6, buyRate: 0.05 }; }
+  function per100(leads) {
+    if (leads == null) return null;
+    var f = funnel(), clicks = leads * f.clickRate, sales = clicks * f.buyRate;
+    return { leads: leads, clicks: clicks, sales: sales, cpl: leads > 0 ? 100 / leads : null, cps: sales > 0 ? 100 / sales : null };
+  }
+  function per100Html(x, g, j) {
+    var p = per100(x.leadsPer100);
+    if (!p) return "";
+    var who = [g && g.leads100 ? "Gemini " + num(g.leads100.expected) : null, j && j.leads100 ? "Jev " + num(j.leads100.expected) : null].filter(Boolean).join(" · ");
+    return '<div class="jvc-100"><div class="jvc-100t">What $100 of ads might bring <span class="jvc-muted">(estimate)</span></div>'
+      + '<div class="jvc-flow"><span><b>$100</b> ad spend</span><i>→</i><span><b>' + num(p.leads) + "</b> fill in the quote form</span><i>→</i>"
+      + "<span><b>" + num(p.clicks) + "</b> click through to a partner</span><i>→</i><span class=\"sale\"><b>" + num(p.sales) + "</b> buy a policy</span></div>"
+      + '<div class="jvc-100s">In other words: each lead costs about <b>' + dollars(p.cpl) + "</b>, and you would spend about <b>" + dollars(p.cps) + "</b> in ads for each policy sold.</div>"
+      + (x.leadsRange ? '<div class="jvc-100s">These are averages. Likely range: <b>' + x.leadsRange.low + "–" + x.leadsRange.high + (x.leadsRange.highOpen ? "+" : "")
+        + "</b> leads per $100, so treat the numbers above as a rough guide, not a promise.</div>" : "")
+      + '<div class="jvc-muted">Leads: ' + esc(who) + " (the models' guess for ads like this). Clicks and sales use your funnel numbers above the results.</div></div>";
+  }
+  function funnelBox() {
+    var f = funnel(), s = (S.data && S.data.site) || { leads: 0, clicks: 0 };
+    var own = s.leads ? s.clicks + " partner click" + (s.clicks === 1 ? "" : "s") + " from " + s.leads + " lead" + (s.leads === 1 ? "" : "s") + " (" + Math.round(s.clicks / s.leads * 100) + "%)"
+      + (s.leads < 20 ? ", too few to trust yet" : "") : "no leads yet";
+    return '<div class="jvc-funnel"><b>How “sales per $100” is worked out</b>'
+      + '<p class="jvc-muted">A sale means someone goes from our site to a partner and buys a policy there. We can’t see those purchases yet (partners would have to report them back), so this is three steps multiplied together:</p>'
+      + "<ol><li><b>Leads per $100</b>: Gemini and Jev each estimate how many people will fill in the quote form for $100 of Meta ads with this creative. This is their guess based on how ads like it usually do, not your own results.</li>"
+      + '<li><b>Of those leads, how many click a partner offer?</b> <input id="jvcClick" type="number" min="0" max="500" step="1" value="' + Math.round(f.clickRate * 100) + '">% <span class="jvc-muted">Your site so far: ' + esc(own) + ".</span></li>"
+      + '<li><b>Of those partner clicks, how many buy a policy?</b> <input id="jvcBuy" type="number" min="0" max="100" step="0.5" value="' + (Math.round(f.buyRate * 1000) / 10) + '">% <span class="jvc-muted">Ask your affiliate network for its conversion rate and put it here.</span></li></ol>'
+      + '<div class="jvc-row" style="margin-top:4px"><button class="jvc-btn" data-act="funnel">Save these numbers</button>'
+      + (f.custom ? '<button class="jvc-btn ghost" data-act="funnelreset">Back to defaults</button>' : '<span class="jvc-muted" style="align-self:center">Using defaults (60% and 5%) until you change them.</span>') + "</div></div>";
+  }
+  function saveFunnel(reset) {
+    var c = Number(($("jvcClick") || {}).value), b = Number(($("jvcBuy") || {}).value);
+    api("/api/admin/jev/compare/funnel", reset ? { reset: true } : { clickRate: c / 100, buyRate: b / 100 }).then(function (d) {
+      if (!d || !d.ok) { S.error = (d && d.error) || "Couldn't save."; render(); return; }
+      S.error = ""; S.data.funnel = d.funnel; render();
+    });
+  }
   function pics(run, key, it) {
     if (run.kind === "video") return '<div class="jvc-strip">' + (it.frames || []).map(function (t, j) {
       return '<figure><img src="' + esc(thumb(run, key, j)) + '" alt="" loading="lazy"><figcaption>' + t + " s</figcaption></figure>"; }).join("") + "</div>";
@@ -231,9 +272,12 @@
         : (g && g.featureError ? '<div class="jvc-muted">Gemini breakdown failed: ' + esc(g.featureError) + "</div>" : "");
       return '<div class="jvc-card' + (x.rank === 1 ? " win" : "") + '"><div class="jvc-rank">#' + x.rank + "</div>" + pics(run, x.key, it)
         + '<div class="jvc-body"><div class="jvc-name">' + esc(x.name) + (x.rank === 1 ? ' <span class="jvc-badge">Pick</span>' : "") + "</div>"
-        + eng + warn + dims + feat + (it.caption ? '<div class="jvc-cap">“' + esc(it.caption) + "”</div>" : "") + "</div></div>";
+        + eng + per100Html(x, g, j) + warn + dims + feat + (it.caption ? '<div class="jvc-cap">“' + esc(it.caption) + "”</div>" : "") + "</div></div>";
     }).join("");
-    return '<div class="jvc-result">' + head + verdict + errs + '<div class="jvc-cards">' + cards + "</div>"
+    var hasLeads = (r.ranking || []).some(function (x) { return x.leadsPer100 != null; });
+    return '<div class="jvc-result">' + head + verdict + errs
+      + (hasLeads ? funnelBox() : '<div class="jvc-muted" style="margin-bottom:8px">This comparison was run before “sales per $100” existed. Run it again to get that estimate.</div>')
+      + '<div class="jvc-cards">' + cards + "</div>"
       + '<p class="jvc-note">How to read this: “Combined” averages each judge’s share of the vote. Gemini’s % comes from comparing all of them directly in one go;'
       + (E.jev && E.jev.grouped ? " with more than 4 videos Jev scores them in groups, so its number is a score, not a direct pick;" : "")
       + " bars are separate 0–100 scores for each part of the ad. These are predictions, not results: no model knows your cost per lead before real spend."
@@ -338,6 +382,8 @@
     else if (act === "go") compare();
     else if (act === "key") saveKey("jev");
     else if (act === "gemkey") saveKey("gemini");
+    else if (act === "funnel") saveFunnel(false);
+    else if (act === "funnelreset") saveFunnel(true);
   }
   function onChange(e) {
     if (e.target && e.target.id === "jvcFile") { syncInputs(); addFiles(e.target.files); e.target.value = ""; }
@@ -389,6 +435,13 @@
     ".jvc-eng div{background:#f6f6f6;border-radius:8px;padding:6px 8px;font-size:12px}.jvc-eng b{font-size:15px}",
     ".jvc-warn{background:#fdecea;color:#8a2a17;border-radius:8px;padding:6px 8px;font-size:12px;margin:6px 0}",
     ".jvc-feat{font-size:12px;color:#444;margin-top:6px}.jvc-feat summary{cursor:pointer;color:#777}.jvc-feat p{margin:3px 0}",
+    ".jvc-100{background:#f2f8f4;border:1px solid #cfe6d6;border-radius:10px;padding:10px 12px;margin:6px 0 8px;font-size:13px}",
+    ".jvc-100t{font-weight:700;margin-bottom:6px}.jvc-100s{margin:6px 0 4px}",
+    ".jvc-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.jvc-flow span{background:#fff;border:1px solid #e3ece6;border-radius:8px;padding:5px 9px}",
+    ".jvc-flow span b{font-size:16px;margin-right:3px}.jvc-flow span.sale{border-color:#1d7a3a;background:#e3f4e8}.jvc-flow i{font-style:normal;color:#999}",
+    ".jvc-funnel{border:1px solid #e5e5e5;border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fcfcfc;font-size:13px}",
+    ".jvc-funnel p{margin:4px 0 6px}.jvc-funnel ol{margin:4px 0;padding-left:20px}.jvc-funnel li{margin:6px 0}",
+    ".jvc-funnel input{width:70px;padding:5px 7px;border:1px solid #ccc;border-radius:7px;font:inherit;margin:0 2px 0 6px}",
     ".jvc-hist{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:16px;font-size:12px}",
     ".jvc-hist button{border:1px solid #ddd;background:#fff;border-radius:99px;padding:4px 10px;font:inherit;cursor:pointer}.jvc-hist button.on{border-color:#111}",
   ].join("\n");

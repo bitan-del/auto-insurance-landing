@@ -170,6 +170,44 @@ export const GDIMS = {
 
 const letter = (i) => String.fromCharCode(65 + i);
 
+/* LEADS PER $100 (owner, 15 Nov 2026: "how many sales will I get per $100"). Both engines answer the same choice
+   question per creative; its calibrated probabilities over these bands give an expected number. The midpoint of
+   each band stands for it (12+ counts as 15). This is the models' read of how ads like it usually do, not this
+   account's history: the panel says so, and real spend and leads should replace it once ads have run. */
+export const LEAD_BANDS = [
+  ["under_1", "fewer than 1 lead per $100 (each lead costs over $100)", 0.5],
+  ["1_to_2", "1 to 2 leads per $100 (each lead costs about $50 to $100)", 1.5],
+  ["2_to_4", "2 to 4 leads per $100 (each lead costs about $25 to $50)", 3],
+  ["4_to_7", "4 to 7 leads per $100 (each lead costs about $14 to $25)", 5.5],
+  ["7_to_12", "7 to 12 leads per $100 (each lead costs about $8 to $14)", 9.5],
+  ["12_plus", "12 or more leads per $100 (each lead costs under about $8)", 15],
+];
+export function leadsQuestion(label) {
+  return { type: "choice",
+    instructions: "If $100 is spent on Facebook and Instagram ads running " + label + " for this product and audience in the US, how many leads"
+      + " (people who complete the quote request form) will it bring? Think about the usual cost per lead for this kind of offer on Meta, then how much better or worse this creative is than a typical one.",
+    criteria: Object.fromEntries(LEAD_BANDS.map((b) => [b[0], b[1]])) };
+}
+/* -> { expected, band, probabilities } or null */
+export function parseLeads(a) {
+  if (!a || !a.probabilities) return null;
+  let tot = 0, exp = 0;
+  for (const [id, , mid] of LEAD_BANDS) { const p = Number(a.probabilities[id]) || 0; tot += p; exp += p * mid; }
+  if (!tot) return null;
+  return { expected: Math.round((exp / tot) * 100) / 100, band: a.choice || null,
+    probabilities: Object.fromEntries(LEAD_BANDS.map((b) => [b[0], Math.round(((Number(a.probabilities[b[0]]) || 0) / tot) * 1000) / 1000])) };
+}
+
+/* The middle half of the engines' averaged answer (25th to 75th percentile), in leads per $100: { low, high, highOpen }. */
+const BAND_EDGES = { under_1: [0, 1], "1_to_2": [1, 2], "2_to_4": [2, 4], "4_to_7": [4, 7], "7_to_12": [7, 12], "12_plus": [12, 12] };
+export function leadsRange(dists) {
+  if (!dists || !dists.length) return null;
+  const p = LEAD_BANDS.map((b) => dists.reduce((a, d) => a + (Number(d[b[0]]) || 0), 0) / dists.length);
+  const at = (q) => { let c = 0; for (let i = 0; i < p.length; i++) { c += p[i]; if (c >= q) return i; } return p.length - 1; };
+  const lo = at(0.25), hi = at(0.75);
+  return { low: BAND_EDGES[LEAD_BANDS[lo][0]][0], high: BAND_EDGES[LEAD_BANDS[hi][0]][1], highOpen: LEAD_BANDS[hi][0] === "12_plus" };
+}
+
 export function buildDecisionsRequest(kind, items, ctx, features, model) {
   const keys = items.map((_, i) => letter(i));
   const what = kind === "image" ? "ad images" : "video ads";
@@ -205,6 +243,7 @@ export function buildDecisionsRequest(kind, items, ctx, features, model) {
       instructions: "Would Meta likely reject or restrict Creative " + k + "? Meta's rules for insurance ads ban implying the viewer's personal attributes (age, finances, driving record), guaranteed savings or prices, fake news or fake app screens, implied government affiliation and sensational content.",
       criteria: { true_description: "likely rejected or restricted", false_description: "likely approved" } };
     for (const [dim, , q, levels] of GDIMS[kind]) questions[dim + "_" + k] = { type: "score", instructions: "Rate Creative " + k + ". " + q, criteria: levels };
+    questions["leads_" + k] = leadsQuestion("Creative " + k);
   }
   return { model: "models/" + String(model || "gemini-decision-1").replace(/^models\//, ""), input, questions };
 }
@@ -228,7 +267,7 @@ export function summariseDecisions(kind, items, answers) {
     return { key: k, name: items[i].name, pBest: typeof probs[k] === "number" ? probs[k] : null,
       composite: w ? Math.round((s / w) * 100) / 100 : null,
       worth: worth && typeof worth.noul === "number" ? worth.noul : null,
-      policyRisk: pol && typeof pol.noul === "number" ? pol.noul : null, scores };
+      policyRisk: pol && typeof pol.noul === "number" ? pol.noul : null, leads100: parseLeads(answers["leads_" + k]), scores };
   });
   rows.sort((a, b) => (b.pBest ?? -1) - (a.pBest ?? -1) || (b.composite ?? -1) - (a.composite ?? -1));
   rows.forEach((r, i) => { r.rank = i + 1; });
@@ -291,7 +330,11 @@ export function combine(items, gem, jev) {
   const rows = keys.map((k, i) => {
     const vals = [g && g[k], j && j[k]].filter((x) => x != null);
     const gr = gem && gem.ranking.find((x) => x.key === k), jr = jev && jev.ranking.find((x) => x.key === k);
+    const lv = [gr && gr.leads100 && gr.leads100.expected, jr && jr.leads100 && jr.leads100.expected].filter((x) => x != null);
+    const dists = [gr && gr.leads100, jr && jr.leads100].filter(Boolean).map((l) => l.probabilities);
     return { key: k, name: items[i].name, combined: vals.length ? Math.round((vals.reduce((a, x) => a + x, 0) / vals.length) * 1000) / 1000 : null,
+      leadsPer100: lv.length ? Math.round((lv.reduce((a, x) => a + x, 0) / lv.length) * 100) / 100 : null,
+      leadsRange: leadsRange(dists),
       gemini: g ? Math.round(g[k] * 1000) / 1000 : null, jev: j ? Math.round(j[k] * 1000) / 1000 : null,
       policyRisk: gr ? gr.policyRisk : null, geminiRank: gr ? gr.rank : null, jevRank: jr ? jr.rank : null };
   });

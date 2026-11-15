@@ -99,6 +99,11 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   (`gemini_decision_model`, default `gemini-decision-1`, POST /v1beta/decisions) ranks all in one request. **Jev**: frames + text;
   >4 videos are scored in groups of 4 (no direct pick). Panel shows combined ranking, agree/disagree, "strong pick" only when
   Gemini >= 60% on #1, Jev agrees and policy risk < 50%, plus cost per run. Goal = leads (completed quote requests), not orders.
+  Decisions API shape gotchas (fixed 2026-11-15): noul criteria = `{true_description,false_description}` (Jev uses `{true,false}`);
+  no `name` on image/video input blocks. **Sales per $100** (2026-11-15): both engines answer `leads_<k>` (choice over
+  LEAD_BANDS, expected value + 25-75% range) -> x partner clicks per lead x purchases per partner click (owner-set in the panel,
+  setting `jev_compare_funnel`, defaults 60% / 5%). "Sale" = visitor buys a policy on the partner site; not measurable until
+  partner postbacks exist, so the purchase rate is the owner's number. Model leads are generic guesses, not this account's data.
   Keys: `gemini_api_key` + `jev_api_key` (write-only). Only tested against stand-ins; Flash cost rate is an estimate (`RATES`).
   **OPEN:** first real run with both keys; label outcomes (cost per lead) to measure accuracy; the old Nutriherbs "Creative
   Forecast" (India vocabulary, RTO) in server.js is still there and irrelevant to auto insurance.

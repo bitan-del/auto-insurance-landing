@@ -26,7 +26,11 @@
    The Jev key is the existing write-only `jev_api_key` setting (POST /api/admin/jev/key).
    ========================================================================== */
 import crypto from "node:crypto";
-import { runGemini, uploadVideo, combine, costOf, GEMINI_BASE, MAX_VIDEO_BYTES } from "./gemini-video.js";
+import { runGemini, uploadVideo, combine, costOf, GEMINI_BASE, MAX_VIDEO_BYTES, leadsQuestion, parseLeads } from "./gemini-video.js";
+
+/* Sales per $100 = leads per $100 (the engines' estimate) x partner clicks per lead x purchases per partner click.
+   The last two are the owner's numbers (editable in the panel) until partner postbacks report real purchases. */
+export const DEFAULT_FUNNEL = { clickRate: 0.6, buyRate: 0.05 };
 
 const JEV_ENDPOINT = process.env.JEV_ENDPOINT || "https://api.typesafe.ai/v1/systemone";
 
@@ -128,6 +132,7 @@ export function buildRequest(kind, items, ctx, { maxFrames, noBest } = {}) {
     for (const [dim, , q, levels] of DIMS[kind]) {
       questions[dim + "_" + k] = { type: "score", instructions: "Rate `creatives." + k + "`. " + q, criteria: levels };
     }
+    questions["leads_" + k] = leadsQuestion("`creatives." + k + "`");
   }
   return { model: "jev-latest", state, questions, assets };
 }
@@ -158,7 +163,8 @@ export function summarise(kind, items, answers) {
     }
     const worth = answers["worth_" + k];
     return { key: k, name: items[i].name, pBest: typeof probs[k] === "number" ? probs[k] : null,
-      composite: w ? Math.round((s / w) * 100) / 100 : null, worth: worth && typeof worth.noul === "number" ? worth.noul : null, scores };
+      composite: w ? Math.round((s / w) * 100) / 100 : null, worth: worth && typeof worth.noul === "number" ? worth.noul : null,
+      leads100: parseLeads(answers["leads_" + k]), scores };
   });
   rows.sort((a, b) => (b.pBest ?? -1) - (a.pBest ?? -1) || (b.composite ?? -1) - (a.composite ?? -1));
   rows.forEach((r, i) => { r.rank = i + 1; });
@@ -202,6 +208,19 @@ export function createJevCompare({ db, getSetting, setSetting, isAuthed, send, r
 
   const context = () => {
     try { return { ...DEFAULT_CONTEXT, ...(JSON.parse(getSetting("jev_compare_context") || "{}") || {}) }; } catch { return { ...DEFAULT_CONTEXT }; }
+  };
+
+  const funnel = () => {
+    try { const f = JSON.parse(getSetting("jev_compare_funnel") || "{}") || {}; return { ...DEFAULT_FUNNEL, ...f, custom: !!(f.clickRate != null || f.buyRate != null) }; }
+    catch { return { ...DEFAULT_FUNNEL, custom: false }; }
+  };
+  /* The site's own record so far: completed leads, and partner clicks (offer-page clicks + direct single-offer links). */
+  const siteRecord = () => {
+    const has = (t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t);
+    const n = (sql) => { try { return db.prepare(sql).get().n || 0; } catch { return 0; } };
+    const leads = has("ins_leads") ? n("SELECT COUNT(*) n FROM ins_leads") : 0;
+    const clicks = (has("ins_offer_clicks") ? n("SELECT COUNT(*) n FROM ins_offer_clicks") : 0) + (has("clickouts") ? n("SELECT COUNT(*) n FROM clickouts WHERE outcome = 'sent'") : 0);
+    return { leads, clicks };
   };
 
   async function ask(body, longContext) {
@@ -284,7 +303,7 @@ export function createJevCompare({ db, getSetting, setSetting, isAuthed, send, r
       const runs = db.prepare("SELECT id, at, kind, items, result, model FROM jev_compare_runs ORDER BY at DESC LIMIT 30").all().map((r) => ({
         id: r.id, at: r.at, kind: r.kind, model: r.model, items: JSON.parse(r.items || "[]"), result: JSON.parse(r.result || "null") }));
       send(res, 200, { ok: true, keySet: !!getSetting("jev_api_key"), geminiKeySet: !!getSetting("gemini_api_key"), maxVideoBytes: MAX_VIDEO_BYTES,
-        context: context(), defaults: DEFAULT_CONTEXT, limits: LIMITS,
+        context: context(), defaults: DEFAULT_CONTEXT, limits: LIMITS, funnel: funnel(), defaultFunnel: DEFAULT_FUNNEL, site: siteRecord(),
         dims: Object.fromEntries(Object.entries(DIMS).map(([k, v]) => [k, v.map((d) => ({ key: d[0], weight: d[1] }))])), runs }, { "Cache-Control": "no-store" });
       return true;
     }
@@ -301,6 +320,18 @@ export function createJevCompare({ db, getSetting, setSetting, isAuthed, send, r
       const ctx = { product: clip(b.product, 400), audience: clip(b.audience, 400), notes: clip(b.notes, 1500) };
       setSetting("jev_compare_context", JSON.stringify(ctx));
       send(res, 200, { ok: true, context: context() });
+      return true;
+    }
+    if (method === "POST" && path === "/api/admin/jev/compare/funnel") {
+      const b = await readBody(req);
+      const rate = (v, lo, hi) => { const x = Number(v); return isFinite(x) && x >= lo && x <= hi ? Math.round(x * 10000) / 10000 : null; };
+      if (b.reset) setSetting("jev_compare_funnel", "{}");
+      else {
+        const clickRate = rate(b.clickRate, 0, 5), buyRate = rate(b.buyRate, 0, 1);   // clicks per lead can pass 100% (several offers)
+        if (clickRate == null || buyRate == null) { send(res, 200, { ok: false, error: "Use a percentage: clicks 0–500%, purchases 0–100%." }); return true; }
+        setSetting("jev_compare_funnel", JSON.stringify({ clickRate, buyRate }));
+      }
+      send(res, 200, { ok: true, funnel: funnel() });
       return true;
     }
     if (method === "POST" && path === "/api/admin/jev/compare/delete") {
