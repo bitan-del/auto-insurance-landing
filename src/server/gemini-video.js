@@ -16,6 +16,8 @@
                  (score 0-4). Its probabilities are calibrated; the code turns them into a ranking.
    Request shape is from Google's Gen AI SDK 3.3.0 types (CreateDecisionRequest: model "models/<id>", input =
    content blocks, questions keyed by id; answers .choice/.probabilities/.confidence/.noul/.score).
+   Noul criteria are { true_description, false_description }, NOT { true, false } (that is Jev's shape; Google
+   rejects it with "Unknown parameter 'true'"). Choice criteria = { optionId: text }, score criteria = [levels].
 
    Cost: Decisions bills input tokens only ($0.10 per 1M, Google codelab, Nov 2026). The Flash rate below is an
    ESTIMATE for the cost line in the panel; check Google's price page and change FLASH_RATE if it differs.
@@ -197,10 +199,10 @@ export function buildDecisionsRequest(kind, items, ctx, features, model) {
   };
   for (const k of keys) {
     questions["worth_" + k] = { type: "noul", instructions: "Is Creative " + k + " worth a small test budget for this product, audience and goal?",
-      criteria: { true: "worth testing: likely to bring leads at a reasonable cost", false: "not worth testing: likely to waste the budget" } };
+      criteria: { true_description: "worth testing: likely to bring leads at a reasonable cost", false_description: "not worth testing: likely to waste the budget" } };
     questions["policy_" + k] = { type: "noul",
       instructions: "Would Meta likely reject or restrict Creative " + k + "? Meta's rules for insurance ads ban implying the viewer's personal attributes (age, finances, driving record), guaranteed savings or prices, fake news or fake app screens, implied government affiliation and sensational content.",
-      criteria: { true: "likely rejected or restricted", false: "likely approved" } };
+      criteria: { true_description: "likely rejected or restricted", false_description: "likely approved" } };
     for (const [dim, , q, levels] of GDIMS[kind]) questions[dim + "_" + k] = { type: "score", instructions: "Rate Creative " + k + ". " + q, criteria: levels };
   }
   return { model: "models/" + String(model || "gemini-decision-1").replace(/^models\//, ""), input, questions };
