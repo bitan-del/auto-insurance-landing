@@ -187,8 +187,9 @@ export function buildDecisionsRequest(kind, items, ctx, features, model) {
     if (it.duration) about.length_seconds = it.duration;
     if (features && features[i]) about.breakdown = features[i];
     input.push({ type: "text", text: "Creative " + k + ": " + JSON.stringify(about) });
-    if (it.video) input.push({ type: "video", uri: it.video.uri, mime_type: it.video.mime, name: "creative_" + k });
-    else { const f = it.frames[0]; input.push({ type: "image", mime_type: f.format === "png" ? "image/png" : "image/jpeg", data: f.b64, name: "creative_" + k }); }
+    // No `name` on media blocks: Decisions rejects it ("Unknown parameter 'name'"). The text block above labels each one.
+    if (it.video) input.push({ type: "video", uri: it.video.uri, mime_type: it.video.mime });
+    else { const f = it.frames[0]; input.push({ type: "image", mime_type: f.format === "png" ? "image/png" : "image/jpeg", data: f.b64 }); }
   });
   const questions = {
     best: {
