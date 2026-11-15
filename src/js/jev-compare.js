@@ -193,7 +193,7 @@
   function money(x) { return x == null ? "—" : x < 0.01 ? "$" + x.toFixed(4) : "$" + x.toFixed(2); }
 
   /* ---------- per $100: leads (engines' estimate) -> partner clicks -> sales (owner's funnel numbers) ---------- */
-  function num(x) { return x == null ? "—" : x >= 10 ? String(Math.round(x)) : x >= 1 ? x.toFixed(1) : x >= 0.01 ? x.toFixed(2) : x.toFixed(3); }
+  function num(x) { return x == null ? "—" : x === 0 ? "0" : x >= 10 ? String(Math.round(x)) : x >= 1 ? x.toFixed(1) : x >= 0.01 ? x.toFixed(2) : x.toFixed(3); }
   function dollars(x) { return x == null || !isFinite(x) ? "—" : "$" + (x >= 1000 ? Math.round(x).toLocaleString() : x >= 10 ? Math.round(x) : x.toFixed(2)); }
   function funnel() { return (S.data && S.data.funnel) || { clickRate: 0.6, buyRate: 0.05 }; }
   function per100(leads) {
@@ -213,6 +213,81 @@
         + "</b> leads per $100, so treat the numbers above as a rough guide, not a promise.</div>" : "")
       + '<div class="jvc-muted">Leads: ' + esc(who) + " (the models' guess for ads like this). Clicks and sales use your funnel numbers above the results.</div></div>";
   }
+  /* ---------- confidence + ad plan (owner, 15 Nov 2026: "run ads based on a confidence score") ----------
+     Confidence = how much the two judges agree and how sure they are. It is NOT the chance the ad succeeds.
+       30%  both estimate a similar number of leads per $100 (smaller / larger)
+       20%  both give a similar "worth testing" answer
+       20%  both put it at the same place in the ranking
+       30%  the leads answer is focused on a narrow range (1 - spread)
+     With only one judge it is scaled down to 60% of that: one opinion is never high confidence. */
+  var BANDS = ["under_1", "1_to_2", "2_to_4", "4_to_7", "7_to_12", "12_plus"];
+  function confidence(x, g, j) {
+    var parts = [], add = function (w, v) { if (v != null && isFinite(v)) parts.push([w, Math.max(0, Math.min(1, v))]); };
+    var gl = g && g.leads100, jl = j && j.leads100;
+    if (gl && jl && gl.expected > 0 && jl.expected > 0) add(0.3, Math.min(gl.expected, jl.expected) / Math.max(gl.expected, jl.expected));
+    if (g && j && g.worth != null && j.worth != null) add(0.2, 1 - Math.abs(g.worth - j.worth));
+    if (x.geminiRank != null && x.jevRank != null) add(0.2, x.geminiRank === x.jevRank ? 1 : Math.abs(x.geminiRank - x.jevRank) === 1 ? 0.5 : 0);
+    var ds = [gl, jl].filter(Boolean).map(function (l) { return l.probabilities || {}; });
+    if (ds.length) {
+      var h = 0;
+      BANDS.forEach(function (b) { var p = ds.reduce(function (a, d) { return a + (Number(d[b]) || 0); }, 0) / ds.length; if (p > 0) h -= p * Math.log(p); });
+      add(0.3, 1 - h / Math.log(BANDS.length));
+    }
+    if (!parts.length) return null;
+    var wt = parts.reduce(function (a, p) { return a + p[0]; }, 0), v = parts.reduce(function (a, p) { return a + p[0] * p[1]; }, 0) / wt;
+    var single = !(g && j);
+    var score = Math.round(v * (single ? 0.6 : 1) * 100);
+    return { score: score, label: score >= 70 ? "High" : score >= 45 ? "Medium" : "Low", single: single };
+  }
+  function confChip(c) {
+    if (!c) return "";
+    return '<span class="jvc-conf ' + c.label.toLowerCase() + '" title="How much Gemini and Jev agree and how sure they are. Not the chance the ad succeeds.">Confidence ' + c.score + " · " + c.label + "</span>";
+  }
+  function testBudget() { var v = 300; try { v = Number(localStorage.getItem("jvc_budget")) || 300; } catch (e) {} return Math.max(20, Math.min(100000, v)); }
+  /* Who gets money: policy-risky ads are fixed first; the top 3 by combined vote are tested; the rest wait.
+     A high-confidence strong pick gets half the budget; otherwise the budget is split evenly so real leads decide. */
+  function adPlan(r, E) {
+    var byKey = function (sum, k) { return sum ? (sum.ranking || []).filter(function (y) { return y.key === k; })[0] : null; };
+    var rows = (r.ranking || []).map(function (x) {
+      var g = byKey(E.gemini, x.key), j = byKey(E.jev, x.key);
+      return { x: x, c: confidence(x, g, j), risky: x.policyRisk != null && x.policyRisk >= 0.5 };
+    });
+    var test = rows.filter(function (o) { return !o.risky; }).slice(0, 3);
+    var B = testBudget(), lead = test[0];
+    var concentrate = !!(lead && r.strong && lead.c && lead.c.score >= 70 && test.length > 1);
+    test.forEach(function (o, i) {
+      o.budget = concentrate ? (i === 0 ? B * 0.5 : B * 0.5 / (test.length - 1)) : B / test.length;
+      o.budget = Math.round(o.budget / 5) * 5;
+      o.action = concentrate && i === 0 ? "Run: main budget" : "Test small";
+    });
+    rows.forEach(function (o) { if (o.risky) o.action = "Fix first"; else if (o.budget == null) o.action = "Hold"; });
+    return { rows: rows, budget: B, concentrate: concentrate };
+  }
+  function planHtml(r, E) {
+    var P = adPlan(r, E);
+    if (!P.rows.some(function (o) { return o.x.leadsPer100 != null; })) return "";
+    var body = P.rows.map(function (o) {
+      var x = o.x, l = x.leadsPer100, rg = x.leadsRange, b = o.budget, cpl = l > 0 ? 100 / l : null;
+      var exp = b && l != null ? num(l * b / 100) + " leads" + (rg ? ' <span class="jvc-muted">(' + num(rg.low * b / 100) + "–" + num(rg.high * b / 100) + (rg.highOpen ? "+" : "") + ")</span>" : "") : "—";
+      var stop = b && cpl ? "Spends " + dollars(Math.min(b, Math.max(30, cpl * 3))) + " with no lead" : "—";
+      var why = o.action === "Fix first" ? "Meta would likely reject or limit it (" + pct(x.policyRisk) + " risk). Change it, then compare again."
+        : o.action === "Hold" ? "Ranked below the top 3. Keep it for the next round." : "";
+      return "<tr><td><b>" + esc(x.name) + "</b>" + (why ? '<div class="jvc-muted">' + esc(why) + "</div>" : "") + "</td>"
+        + '<td><span class="jvc-act ' + (o.action === "Fix first" ? "fix" : o.action === "Hold" ? "hold" : o.action.indexOf("Run") === 0 ? "run" : "test") + '">' + esc(o.action) + "</span></td>"
+        + "<td>" + (o.c ? confChip(o.c) : "—") + "</td><td><b>" + (b ? dollars(b) : "$0") + "</b></td><td>" + exp + "</td><td>" + stop + "</td></tr>";
+    }).join("");
+    var lowAll = P.rows.every(function (o) { return !o.c || o.c.score < 45; });
+    return '<div class="jvc-plan"><div class="jvc-plan-h"><b>Ad plan</b> for a test budget of $<input id="jvcBudget" type="number" min="20" step="10" value="' + P.budget + '"></div>'
+      + '<div class="jvc-tw"><table><thead><tr><th>Ad</th><th>What to do</th><th>Confidence</th><th>Budget</th><th>Leads you might get</th><th>Turn it off if it…</th></tr></thead><tbody>' + body + "</tbody></table></div>"
+      + '<ul class="jvc-plan-n">'
+      + "<li><b>Confidence</b> (0–100) shows how much Gemini and Jev agree and how sure they are: High 70+, Medium 45–69, Low under 45. It is <b>not</b> the chance an ad will work.</li>"
+      + "<li>" + (P.concentrate ? "Both judges clearly favour the top ad, so it gets half the budget and the others share the rest."
+        : "The judges aren’t sure enough to back one ad, so the budget is split evenly. Let real leads pick the winner.") + "</li>"
+      + "<li>After the test, move the money to whichever ad got the <b>lowest real cost per lead</b>, whatever the prediction said. Real results always beat these guesses.</li>"
+      + (lowAll ? "<li><b>All confidence is low:</b> treat this run as a coin toss between the top ads and keep budgets small.</li>" : "")
+      + "</ul></div>";
+  }
+
   function funnelBox() {
     var f = funnel(), s = (S.data && S.data.site) || { leads: 0, clicks: 0 };
     var own = s.leads ? s.clicks + " partner click" + (s.clicks === 1 ? "" : "s") + " from " + s.leads + " lead" + (s.leads === 1 ? "" : "s") + " (" + Math.round(s.clicks / s.leads * 100) + "%)"
@@ -271,12 +346,12 @@
         + (f.main_claim ? "<p>Main claim: " + esc(f.main_claim) + "</p>" : "") + (f.transcript ? '<p class="jvc-muted">' + esc(f.transcript) + "</p>" : "") + "</details>"
         : (g && g.featureError ? '<div class="jvc-muted">Gemini breakdown failed: ' + esc(g.featureError) + "</div>" : "");
       return '<div class="jvc-card' + (x.rank === 1 ? " win" : "") + '"><div class="jvc-rank">#' + x.rank + "</div>" + pics(run, x.key, it)
-        + '<div class="jvc-body"><div class="jvc-name">' + esc(x.name) + (x.rank === 1 ? ' <span class="jvc-badge">Pick</span>' : "") + "</div>"
+        + '<div class="jvc-body"><div class="jvc-name">' + esc(x.name) + (x.rank === 1 ? ' <span class="jvc-badge">Pick</span>' : "") + " " + confChip(confidence(x, g, j)) + "</div>"
         + eng + per100Html(x, g, j) + warn + dims + feat + (it.caption ? '<div class="jvc-cap">“' + esc(it.caption) + "”</div>" : "") + "</div></div>";
     }).join("");
     var hasLeads = (r.ranking || []).some(function (x) { return x.leadsPer100 != null; });
     return '<div class="jvc-result">' + head + verdict + errs
-      + (hasLeads ? funnelBox() : '<div class="jvc-muted" style="margin-bottom:8px">This comparison was run before “sales per $100” existed. Run it again to get that estimate.</div>')
+      + (hasLeads ? planHtml(r, E) + funnelBox() : '<div class="jvc-muted" style="margin-bottom:8px">This comparison was run before “sales per $100” existed. Run it again to get that estimate.</div>')
       + '<div class="jvc-cards">' + cards + "</div>"
       + '<p class="jvc-note">How to read this: “Combined” averages each judge’s share of the vote. Gemini’s % comes from comparing all of them directly in one go;'
       + (E.jev && E.jev.grouped ? " with more than 4 videos Jev scores them in groups, so its number is a score, not a direct pick;" : "")
@@ -387,6 +462,11 @@
   }
   function onChange(e) {
     if (e.target && e.target.id === "jvcFile") { syncInputs(); addFiles(e.target.files); e.target.value = ""; }
+    if (e.target && e.target.id === "jvcBudget") {
+      var v = Number(e.target.value);
+      if (isFinite(v) && v >= 20) { try { localStorage.setItem("jvc_budget", String(Math.round(v))); } catch (er) {} }
+      render(); return;
+    }
     if (e.target && e.target.getAttribute && e.target.getAttribute("data-engine")) { S.engines[e.target.getAttribute("data-engine")] = e.target.checked; render(); }
   }
   function onToggle(e) { if (e.target && e.target.classList && e.target.classList.contains("jvc-ctx")) S.ctxOpen = e.target.open; }
@@ -439,6 +519,16 @@
     ".jvc-100t{font-weight:700;margin-bottom:6px}.jvc-100s{margin:6px 0 4px}",
     ".jvc-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.jvc-flow span{background:#fff;border:1px solid #e3ece6;border-radius:8px;padding:5px 9px}",
     ".jvc-flow span b{font-size:16px;margin-right:3px}.jvc-flow span.sale{border-color:#1d7a3a;background:#e3f4e8}.jvc-flow i{font-style:normal;color:#999}",
+    ".jvc-conf{display:inline-block;border-radius:99px;padding:1px 9px;font-size:11px;font-weight:700;vertical-align:middle;margin-left:4px;white-space:nowrap}",
+    ".jvc-conf.high{background:#e3f4e8;color:#14532d}.jvc-conf.medium{background:#fff4d6;color:#7a5200}.jvc-conf.low{background:#f3f3f3;color:#555}",
+    ".jvc-plan{border:2px solid #111;border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff;font-size:13px}",
+    ".jvc-plan-h{font-size:15px;margin-bottom:8px}.jvc-plan-h input{width:90px;padding:4px 7px;border:1px solid #ccc;border-radius:7px;font:inherit}",
+    ".jvc-tw{overflow-x:auto}.jvc-plan table{width:100%;border-collapse:collapse;min-width:640px}",
+    ".jvc-plan th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#777;padding:6px 8px;border-bottom:1px solid #eee}",
+    ".jvc-plan td{padding:8px;border-bottom:1px solid #f2f2f2;vertical-align:top}",
+    ".jvc-act{display:inline-block;border-radius:7px;padding:2px 8px;font-weight:700;font-size:12px;white-space:nowrap}",
+    ".jvc-act.run{background:#1d7a3a;color:#fff}.jvc-act.test{background:#e3f4e8;color:#14532d}.jvc-act.hold{background:#f1f1f1;color:#666}.jvc-act.fix{background:#fdecea;color:#8a2a17}",
+    ".jvc-plan-n{margin:10px 0 0;padding-left:18px;color:#444}.jvc-plan-n li{margin:4px 0}",
     ".jvc-funnel{border:1px solid #e5e5e5;border-radius:10px;padding:12px 14px;margin-bottom:12px;background:#fcfcfc;font-size:13px}",
     ".jvc-funnel p{margin:4px 0 6px}.jvc-funnel ol{margin:4px 0;padding-left:20px}.jvc-funnel li{margin:6px 0}",
     ".jvc-funnel input{width:70px;padding:5px 7px;border:1px solid #ccc;border-radius:7px;font:inherit;margin:0 2px 0 6px}",

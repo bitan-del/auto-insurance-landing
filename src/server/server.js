@@ -20434,7 +20434,7 @@ const handleRequest = async (req, res) => {
        server that alone was 2-4 s. It is fixed per deploy, so it is revalidated instead: the browser keeps it
        and asks each time (no-cache), an unchanged build answers 304 with no body, and a deploy changes the
        ETag (ADMIN_BUILD hashes the source), so new code still shows up without a hard refresh. */
-    const tag = '"admin-' + ADMIN_BUILD + '"';
+    const tag = '"admin-' + ADMIN_ETAG + '"';
     if (String(req.headers["if-none-match"] || "") === tag) { res.writeHead(304, { ETag: tag, "Cache-Control": "private, no-cache" }); return res.end(); }
     return sendCompressed(req, res, 200, { "Content-Type": "text/html", "Cache-Control": "private, no-cache", ETag: tag }, ADMIN_HTML);
   }
@@ -40745,3 +40745,6 @@ setInterval(() => { try { flowsOnAbandoned(); } catch (e) { console.error("[flow
 const ADMIN_BUILD = crypto.createHash("sha1").update(ADMIN_HTML_SRC).digest("hex").slice(0, 12);
 const JVC_VER = (() => { try { return crypto.createHash("md5").update(fs.readFileSync(path.join(ROOT, "js", "jev-compare.js"))).digest("hex").slice(0, 10); } catch { return "0"; } })();
 const ADMIN_HTML = ADMIN_HTML_SRC.split("__NH_BUILD__").join(ADMIN_BUILD).split("__JVC_VER__").join(JVC_VER);
+// The page's ETag hashes the FINAL html (with the predictor script's version in it). Hashing only the source meant a
+// deploy that changed just /js/jev-compare.js kept answering 304, so browsers kept the old script (fixed 15 Nov 2026).
+const ADMIN_ETAG = crypto.createHash("sha1").update(ADMIN_HTML).digest("hex").slice(0, 12);
