@@ -59,6 +59,8 @@ export function createOffers({ db, isAuthed, send }) {
   async function handle(req, res, method, url, ip) {
     const path = url.split("?")[0];
     const qs = url.includes("?") ? url.slice(url.indexOf("?")) : "";
+    // Credit cards were removed from the site (2026-11-16): old links and ads land on the home page.
+    if (method === "GET" && /^\/(offers|get-quotes)\/credit-cards\/?$/.test(path)) { res.writeHead(301, { Location: "/" + qs }); res.end(); return true; }
     if (method === "GET" && path === "/get-quotes/auto-insurance") { res.writeHead(302, { Location: "/auto-insurance" + qs }); res.end(); return true; }
     if (method === "GET" && path.startsWith("/offers/")) {
       const v = path.slice("/offers/".length).replace(/\/+$/, "");

@@ -6,8 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Brand home page. Hero: pick a category, enter a ZIP, see options. Auto insurance hands the ZIP to the
        /auto-insurance funnel (ZIP check -> one question -> /go); the other categories have no offer yet. -->
-  <title>SmartRateFind: Compare Auto Insurance, Credit Cards, Debt Relief and More</title>
-  <meta name="description" content="Compare auto insurance quotes, credit cards, debt relief, auto warranties and home improvement financing in minutes. Free, no obligation.">
+  <title>SmartRateFind: Compare Auto Insurance, Debt Relief, Auto Warranty and More</title>
+  <meta name="description" content="Compare auto insurance quotes, debt relief, auto warranties and home improvement financing in minutes. Free, no obligation.">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
@@ -568,7 +568,6 @@
 
       <div role="tablist" aria-label="What do you want to compare?" class="tabs" id="tabs">
         <button class="tab" role="tab" type="button" data-cat="auto" aria-selected="true">Auto Insurance</button>
-        <button class="tab" role="tab" type="button" data-cat="cards" aria-selected="false">Credit Cards</button>
         <button class="tab" role="tab" type="button" data-cat="debt" aria-selected="false">Debt Relief</button>
         <button class="tab" role="tab" type="button" data-cat="warranty" aria-selected="false">Auto Warranty</button>
         <button class="tab" role="tab" type="button" data-cat="home" aria-selected="false">Home Improvement</button>
@@ -587,7 +586,6 @@
           <p class="msg" id="msg" role="alert"></p>
           <div class="verts" id="verts" role="group" aria-label="Choose what to compare">
             <button class="vert" type="button" data-cat="auto" aria-pressed="true"><img class="vico" src="/assets/icon-car.webp?v=2" alt="" width="46" height="46">Auto Insurance</button>
-            <button class="vert" type="button" data-cat="cards" aria-pressed="false"><img class="vico" src="/assets/icon-cards.webp?v=2" alt="" width="46" height="46">Credit Cards</button>
             <button class="vert" type="button" data-cat="debt" aria-pressed="false"><img class="vico" src="/assets/icon-coins.webp?v=2" alt="" width="46" height="46">Debt Relief</button>
             <button class="vert" type="button" data-cat="warranty" aria-pressed="false"><img class="vico" src="/assets/icon-shield.webp?v=2" alt="" width="46" height="46">Auto Warranty</button>
             <button class="vert" type="button" data-cat="home" aria-pressed="false"><img class="vico" src="/assets/icon-house.webp?v=2" alt="" width="46" height="46">Home Improvement</button>
@@ -751,7 +749,7 @@
           <img class="wico" src="/assets/icon-car.webp?v=2" alt="" loading="lazy">
           <span class="wnum" data-count="5">5</span>
           <h3>Ways to Compare</h3>
-          <p>Auto insurance, credit cards, debt relief, auto warranty and home improvement, all compared in one place.</p>
+          <p>Auto insurance, debt relief, auto warranty and home improvement, all compared in one place.</p>
         </div>
         <div class="witem" data-reveal style="--d:.31s">
           <img class="wico" src="/assets/icon-moon.webp?v=2" alt="" loading="lazy">
@@ -803,9 +801,6 @@
       auto:{h:"Compare Car Insurance Quotes in Minutes", btn:"See my quotes", badge:"Quotes in your area", ready:true, list:"Top quotes for you",
         sub:"The same cover can differ by hundreds of dollars a year between carriers.",
         partners:[["PP","#2f6db5","Policy Plug","Auto insurance"],["LM","#1a1446","Liberty Mutual","Car insurance"],["C","#2bb673","Compare.com","Quotes from several insurers"],["AQ","#2449b8","AutoQuote Insurance","Insurers quoting now"]]},
-      cards:{h:"Compare Credit Cards on Fees and APR", btn:"See my options", badge:"Compare fees and APR",
-        sub:"Ranked on the fee, the APR and the real starting limit, not the headline offer.",
-        tiles:[["card","#e8f0ff","#1f5eff","Low intro APR","Balance transfer","0%","intro"],["card","#e7f6ee","#1d7a3a","No annual fee","Everyday card","$0","/yr"],["card","#fff3e3","#b4600e","Cash back","Flat rate","%","back"],["card","#f1ecff","#6b46c1","Build credit","Secured card","$","deposit"]]},
       debt:{h:"Compare Debt Relief Options in Minutes", btn:"See my options", badge:"Know the cost upfront",
         sub:"Settlement programmes and consolidation loans, with what each one costs.",
         tiles:[["debt","#e8f0ff","#1f5eff","Debt settlement","Programme fee shown","%","fee"],["debt","#e7f6ee","#1d7a3a","Consolidation loan","One monthly payment","APR",""],["debt","#fff3e3","#b4600e","Credit counselling","Management plan","$","/mo"],["debt","#f1ecff","#6b46c1","Balance transfer","Card option","0%","intro"]]},
@@ -837,7 +832,7 @@
     zip.addEventListener("input", function(){ zip.value = zip.value.replace(/[^0-9]/g, "").slice(0, 5); msg.textContent = ""; });
     form.addEventListener("submit", function(e){
       e.preventDefault();
-      var OFFERS={cards:"credit-cards",debt:"debt-relief",warranty:"auto-warranty",home:"home-improvement"};
+      var OFFERS={debt:"debt-relief",warranty:"auto-warranty",home:"home-improvement"};
       if (OFFERS[cur]) { location.assign("/get-quotes/" + OFFERS[cur]); return; }
       if (zip.value.length !== 5) { msg.textContent = "Please enter a valid 5-digit US ZIP code."; zip.focus(); return; }
       if (!CATS[cur].ready) { msg.textContent = "We're adding " + CATS[cur].h.replace(/^Compare | in Minutes| on Fees and APR/g, "").toLowerCase() + " soon. Auto insurance is open now."; return; }
@@ -884,7 +879,6 @@
       <p class="nav-sec">Compare</p>
       <a href="/" style="--i:1" aria-current="page"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span>Home</a>
       <a href="/auto-insurance" style="--i:2"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></span>Auto insurance<span class="nav-tag live">Live</span></a>
-      <a href="/get-quotes/credit-cards" style="--i:3"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>Credit cards</a>
       <a href="/get-quotes/debt-relief" style="--i:4"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/></svg></span>Debt relief</a>
       <a href="/get-quotes/auto-warranty" style="--i:5"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9.5C7.4 20.2 4 16.5 4 12V6z"/></svg></span>Auto warranty</a>
       <a href="/get-quotes/home-improvement" style="--i:6"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/></svg></span>Home improvement</a>

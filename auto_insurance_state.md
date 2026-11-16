@@ -156,3 +156,4 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - Partner links (offers-data.js) are fbt.smartratefind.com/<code> since 2026-11-16 (from "Auto Data01.xlsx"); credit cards still goo.truerateguide.com (no new links given).
 - `/out/<id>` (offers.js `withMetaIds`) appends `fbp`/`fbc` cookies to spunkstats links (goo.truerateguide.com etc.) for spunkstats' Meta CAPI. Verified the short links still redirect with them.
 - Spunkstats' CAPI needs a pixel added in its dashboard (Meta tab → Add new) with the pixel ID + a CAPI token.
+- Credit cards removed from the site (2026-11-16): offers, form, home tab, menu, partners list. /offers/credit-cards and /get-quotes/credit-cards 301 to /. Old credit-card leads still show in the admin (label kept in leads.js).

@@ -10317,12 +10317,10 @@ const PAGES = {
   "/partners": "partners.html",
   // offer list pages, one per industry (src/offers.html reads the industry from the path)
   "/offers/auto-insurance": "offers.html",
-  "/offers/credit-cards": "offers.html",
   "/offers/debt-relief": "offers.html",
   "/offers/auto-warranty": "offers.html",
   "/offers/home-improvement": "offers.html",
   // per-industry forms that unlock the offer pages (src/quote.html reads the industry from the path)
-  "/get-quotes/credit-cards": "quote.html",
   "/get-quotes/debt-relief": "quote.html",
   "/get-quotes/auto-warranty": "quote.html",
   "/get-quotes/home-improvement": "quote.html",

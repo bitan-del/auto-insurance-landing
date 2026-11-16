@@ -29,7 +29,7 @@ export const CONSENT = {
     + "quotes and policy renewal reminders. Consent is not a condition of any purchase. Message and data rates may apply. "
     + "I can opt out at any time by replying STOP, using the unsubscribe link in an email, or at smartratefind.com/data-privacy. "
     + "I also agree to the Terms of Use and Privacy Policy.",
-  // all industries (credit cards, debt relief, vehicle protection, home improvement, insurance)
+  // all industries (debt relief, vehicle protection, home improvement, insurance; credit cards until 2026-11-16)
   v2: "By checking this box and clicking \"See my offers\", I agree that SmartRateFind and the partners listed at "
     + "smartratefind.com/partners may contact me at the email address and phone number I provided, including by calls "
     + "and text messages that may use automated technology or prerecorded or artificial voice messages, about offers for "
@@ -40,7 +40,6 @@ export const CONSENT = {
 
 // Per-industry qualifying questions: answer key -> allowed values (anything else is rejected).
 export const QUESTIONS = {
-  "credit-cards": { goal: ["build_credit", "cashback", "higher_limit", "no_deposit"] },
   "debt-relief": { amount: ["under_10k", "10k_20k", "20k_50k", "over_50k"], type: ["credit_cards", "personal_loans", "medical", "other"] },
   "auto-warranty": { year: ["2020_plus", "2015_2019", "2010_2014", "older"], miles: ["under_50k", "50k_100k", "100k_150k", "over_150k"] },
   "home-improvement": { project: ["roofing", "windows", "siding", "other"], owner: ["yes", "no"] },
