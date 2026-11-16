@@ -75,7 +75,8 @@ function collect() {
       list.push({ rank: list.length + 1, id: id, advertiser: body[0] || "", start: startLine.replace("Started running on ", "").split(" · ")[0],
         dup: dupLine ? parseInt(dupLine, 10) || 1 : 1, multi: L.indexOf("This ad has multiple versions") >= 0,
         media: video ? "video" : carousel ? "carousel" : "image", cta: cta, copy: rest.slice(0, 6).map(function (x) { return x.slice(0, 400); }), host: host,
-        img: (vid && vid.poster) || (imgs[0] && imgs[0].src) || "" });
+        img: (vid && vid.poster) || (imgs[0] && imgs[0].src) || "",
+        video: vid && /^https:/.test(vid.currentSrc || vid.src || "") ? (vid.currentSrc || vid.src) : "" });
     });
   }
   function done() {
@@ -109,6 +110,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
   db.exec(`CREATE TABLE IF NOT EXISTS trend_scans (id INTEGER PRIMARY KEY AUTOINCREMENT, cat TEXT, query TEXT, at TEXT, n INTEGER, total INTEGER)`);
   db.exec(`CREATE TABLE IF NOT EXISTS trend_ads (scan_id INTEGER, rank INTEGER, ad_id TEXT, advertiser TEXT, start TEXT, dup INTEGER,
     multi INTEGER, media TEXT, cta TEXT, copy TEXT, host TEXT, img TEXT)`);
+  try { db.exec("ALTER TABLE trend_ads ADD COLUMN video TEXT"); } catch {}   // the ad's video file (Meta's link, expires after some days)
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_scan ON trend_ads(scan_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_ad ON trend_ads(ad_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_scans_cat ON trend_scans(cat, at)");
@@ -127,11 +129,12 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
     try {
       const sid = db.prepare("INSERT INTO trend_scans (cat, query, at, n, total) VALUES (?, ?, ?, ?, ?)")
         .run(cat.key, String(b.query || cat.query).slice(0, 80), at, ads.length, Number(b.total) || null).lastInsertRowid;
-      const ins = db.prepare("INSERT INTO trend_ads (scan_id, rank, ad_id, advertiser, start, dup, multi, media, cta, copy, host, img) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)");
+      const ins = db.prepare("INSERT INTO trend_ads (scan_id, rank, ad_id, advertiser, start, dup, multi, media, cta, copy, host, img, video) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
       ads.forEach((a, i) => ins.run(sid, Number(a.rank) || i + 1, String(a.id || "").slice(0, 40), String(a.advertiser || "").slice(0, 120),
         String(a.start || "").slice(0, 20), Math.max(1, Number(a.dup) || 1), a.multi ? 1 : 0, ["video", "carousel", "image"].includes(a.media) ? a.media : "image",
         String(a.cta || "").slice(0, 40), JSON.stringify((Array.isArray(a.copy) ? a.copy : []).slice(0, 6).map((x) => String(x).slice(0, 400))),
-        String(a.host || "").slice(0, 100), /^https:\/\//.test(a.img || "") ? String(a.img).slice(0, 900) : ""));
+        String(a.host || "").slice(0, 100), /^https:\/\//.test(a.img || "") ? String(a.img).slice(0, 900) : "",
+        /^https:\/\//.test(a.video || "") ? String(a.video).slice(0, 1500) : ""));
       db.exec("COMMIT");
       return { ok: true, scan: Number(sid), n: ads.length };
     } catch (e) { db.exec("ROLLBACK"); throw e; }
@@ -179,7 +182,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       if (sustained) tags.push("Sustained");
       return {
         id: a.ad_id, rank: a.rank, advertiser: a.advertiser, start: a.start, liveDays, dup: a.dup, multi: !!a.multi, media: a.media, cta: a.cta,
-        copy: JSON.parse(a.copy || "[]"), host: a.host, img: a.img, tags,
+        copy: JSON.parse(a.copy || "[]"), host: a.host, img: a.img, video: a.video || "", tags,
         scores: { impressions: round(pct), rising: round(Math.max(0, rise)), sustained: round(held), best: round(0.5 * pct + 0.25 * Math.min(1, Math.max(0, rise) * 2) + 0.25 * held) },
         link: "https://www.facebook.com/ads/library/?id=" + encodeURIComponent(a.ad_id),
       };

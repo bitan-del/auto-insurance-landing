@@ -29,6 +29,7 @@
 import fs from "node:fs";
 import dns from "node:dns/promises";
 import net from "node:net";
+import { uploadVideo } from "./gemini-video.js";
 
 const PAGE = fs.readFileSync(new URL("./strategist-page.html", import.meta.url), "utf8");
 const DAY = 86400000;
@@ -143,6 +144,126 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
       .map((e) => ({ name: e.name, ads: e.ads, bestRank: e.best, categories: [...e.cats], domain: [...e.hosts.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || "" }));
   }
 
+  /* ---------- detail: every ad scored, videos ranked with reasons, each brand broken down ---------- */
+  const r1 = (x) => Math.round(x * 10) / 10;
+  function detail() {
+    const w = watch();
+    const matches = (adv, name) => { const x = adv.toLowerCase(), n = name.toLowerCase(); return x === n || x.includes(n) || n.includes(x); };
+    const all = [], overview = [];
+    for (const c of cats()) {
+      let r; try { r = trends.ranked(c.key); } catch { continue; }
+      if (!r.latest || !(r.ads || []).length) continue;
+      const n = r.latest.n;
+      const vids = r.ads.filter((a) => a.media === "video").length;
+      overview.push({ category: c.label, key: c.key, scannedAt: r.latest.at, ads: n, totalOnMeta: r.latest.total, days: r.history.days, comparedWith: r.history.comparedWith,
+        video: vids, image: r.ads.filter((a) => a.media === "image").length, carousel: r.ads.filter((a) => a.media === "carousel").length,
+        rising: r.ads.filter((a) => a.scores.rising > 0).length, longRunning: r.ads.filter((a) => a.tags.includes("Long-running")).length,
+        scaled: r.ads.filter((a) => a.tags.includes("Scaled")).length, advertisers: new Set(r.ads.map((a) => a.advertiser)).size, patterns: trends.strategy(r.ads, c.query) });
+      for (const a of r.ads) {
+        const wm = w.find((x) => matches(a.advertiser, x.name));
+        all.push({ ...a, category: c.label, cat: c.key, of: n, watched: wm ? wm.name : "", self: !!(wm && wm.self) });
+      }
+    }
+    // video score, 0-100, every part shown so the number can be checked by hand
+    const scoreVideo = (a) => {
+      const parts = [
+        { key: "placement", label: "Placement", max: 40, pts: 40 * a.scores.impressions,
+          why: "#" + a.rank + " of " + a.of + " in Meta's impressions order (better than " + Math.round(a.scores.impressions * 100) + "% of ads in the scan)" },
+        { key: "momentum", label: "Momentum", max: 20, pts: 20 * Math.min(1, a.scores.rising * 2),
+          why: a.scores.rising > 0 ? "Climbed " + Math.round(a.scores.rising * 100) + " places-percentile since the last weekly scan" : "No climb since the last weekly scan (or only one scan so far)" },
+        { key: "staying", label: "Staying power", max: 20, pts: 20 * a.scores.sustained,
+          why: "In the top 40% in " + Math.round(a.scores.sustained * 100) + "% of daily scans this month" },
+        { key: "longevity", label: "Longevity", max: 10, pts: 10 * Math.min(1, (a.liveDays || 0) / 60),
+          why: a.liveDays != null ? "Running " + a.liveDays + " days — advertisers rarely keep paying for losers this long" : "Start date not shown" },
+        { key: "scaling", label: "Scaling", max: 10, pts: a.dup >= 3 || a.multi ? 10 : a.dup === 2 ? 5 : 0,
+          why: a.dup > 1 ? a.dup + " copies of this creative are running" + (a.multi ? ", plus extra versions" : "") : a.multi ? "Has several versions" : "Single copy" },
+      ].map((p) => ({ ...p, pts: r1(p.pts) }));
+      return { score: Math.round(parts.reduce((t, p) => t + p.pts, 0)), parts };
+    };
+    const brief = (a) => ({ id: a.id, advertiser: a.advertiser, category: a.category, cat: a.cat, rank: a.rank, of: a.of, media: a.media, cta: a.cta, start: a.start,
+      liveDays: a.liveDays, copies: a.dup, multi: a.multi, tags: a.tags, img: a.img, video: a.video, host: a.host, link: a.link, watched: a.watched, self: a.self,
+      copy: a.copy || [], placement: Math.round(a.scores.impressions * 100), momentum: Math.round(a.scores.rising * 100), held: Math.round(a.scores.sustained * 100),
+      best: Math.round(a.scores.best * 100) });
+    const videos = all.filter((a) => a.media === "video").map((a) => ({ ...brief(a), ...scoreVideo(a) }))
+      .sort((a, b) => b.score - a.score || a.rank - b.rank).slice(0, 60).map((v, i) => ({ ...v, videoRank: i + 1 }));
+    const ads = all.slice().sort((a, b) => b.scores.best - a.scores.best).slice(0, 200).map(brief);
+    // per brand: the watchlist first, then the biggest advertisers in the scans
+    const names = [...w.map((x) => x.name)];
+    const byAdv = new Map(); for (const a of all) byAdv.set(a.advertiser, (byAdv.get(a.advertiser) || 0) + 1);
+    for (const [n] of [...byAdv.entries()].sort((a, b) => b[1] - a[1])) { if (names.length >= 16) break; if (!names.some((x) => matches(n, x))) names.push(n); }
+    const top = (arr) => { const m = new Map(); for (const x of arr) if (x) m.set(x, (m.get(x) || 0) + 1); return [...m.entries()].sort((a, b) => b[1] - a[1])[0] || null; };
+    const brands = names.map((name) => {
+      const mine = all.filter((a) => matches(a.advertiser, name));
+      const wm = w.find((x) => x.name === name);
+      if (!mine.length) return { name, watched: !!wm, self: !!(wm && wm.self), ads: 0 };
+      const sorted = mine.slice().sort((a, b) => b.scores.best - a.scores.best);
+      const live = mine.map((a) => a.liveDays).filter((d) => d != null);
+      const longest = mine.filter((a) => a.liveDays != null).sort((a, b) => b.liveDays - a.liveDays)[0];
+      const share = (m) => Math.round((mine.filter((a) => a.media === m).length / mine.length) * 100);
+      return { name, watched: !!wm, self: !!(wm && wm.self), ads: mine.length, categories: [...new Set(mine.map((a) => a.category))],
+        bestRank: Math.min(...mine.map((a) => a.rank)), inTop10: mine.filter((a) => a.rank <= 10).length,
+        formats: { video: share("video"), image: share("image"), carousel: share("carousel") },
+        avgLiveDays: live.length ? Math.round(live.reduce((t, d) => t + d, 0) / live.length) : null,
+        longest: longest ? { days: longest.liveDays, copy: (longest.copy || [])[0] || "", link: longest.link } : null,
+        rising: mine.filter((a) => a.scores.rising > 0).length, scaled: mine.filter((a) => a.tags.includes("Scaled")).length,
+        topCta: top(mine.map((a) => a.cta)), topSite: top(mine.map((a) => a.host)),
+        bestAd: brief(sorted[0]), hooks: sorted.slice(0, 3).map((a) => (a.copy || [])[0] || "").filter(Boolean) };
+    });
+    return { overview, videos, ads, brands };
+  }
+
+  /* ---------- one video, broken down by Gemini (the video itself when Meta's link still works, else the poster) ---------- */
+  db.exec("CREATE TABLE IF NOT EXISTS strat_video_notes (ad_id TEXT PRIMARY KEY, at TEXT, source TEXT, json TEXT)");
+  const metaCdn = (u) => { try { const x = new URL(u); return x.protocol === "https:" && /(\.|^)(fbcdn\.net|cdninstagram\.com)$/.test(x.hostname); } catch { return false; } };
+  async function grab(u, max) {
+    if (!metaCdn(u) && process.env.STRATEGIST_ALLOW_LOCAL !== "1") return null;
+    const r = await fetch(u, { signal: AbortSignal.timeout(60000) }).catch(() => null);
+    if (!r || !r.ok) return null;
+    const len = Number(r.headers.get("content-length") || 0); if (len > max) return null;
+    const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > max) return null;
+    return { buf, mime: (r.headers.get("content-type") || "").split(";")[0] || "application/octet-stream" };
+  }
+  const VIDEO_PROMPT = [
+    "You are breaking down a competitor's Meta video ad for a US auto-insurance comparison brand's creative team. Be concrete and detailed.",
+    "Use what you can see and hear; when only a poster frame is given, say so in 'limits' and don't invent the audio or later scenes.",
+    "Return JSON: {",
+    "\"summary\": one plain sentence,",
+    "\"hook\": {\"text\": exact words shown/spoken in the first 3 seconds, \"type\": e.g. question|bold claim|price|testimonial|news|problem|demo, \"why\": why it stops the scroll},",
+    "\"timeline\": [{\"t\": e.g. '0-3s', \"what\": what happens on screen and in audio}] (up to 8 beats),",
+    "\"format\": e.g. UGC selfie|talking head|motion graphics|screen recording|skit|slideshow, \"length\": seconds or '',",
+    "\"persona\": who is on screen, \"voiceover\": bool, \"captions\": bool, \"music\": short or '',",
+    "\"offer\": the promise or offer, \"proof\": proof devices used (numbers, logos, reviews, comparisons), \"cta\": as said/shown,",
+    "\"emotion\": main emotion it plays on, \"angle\": the strategic angle in a few words,",
+    "\"scores\": {\"hook\":1-10, \"clarity\":1-10, \"offer\":1-10, \"trust\":1-10, \"cta\":1-10},",
+    "\"why_it_works\": [3-5 bullets], \"weak_spots\": [2-4 bullets],",
+    "\"compliance\": [risks under Meta's personal-attributes and financial-claims rules, or state insurance ad rules; empty if none],",
+    "\"our_version\": {\"hook\": a hook for our brand, \"script\": [4-6 lines, beat by beat], \"shots\": [3-5 shots to film], \"length\": seconds},",
+    "\"limits\": what you could not judge}",
+  ].join(" ");
+  async function analyseVideo(id) {
+    const cached = db.prepare("SELECT * FROM strat_video_notes WHERE ad_id = ?").get(id);
+    if (cached) return { ok: true, cached: true, source: cached.source, at: cached.at, note: JSON.parse(cached.json) };
+    const v = detail().videos.find((x) => x.id === id) || detail().ads.find((x) => x.id === id);
+    if (!v) return { ok: false, error: "That ad isn't in the latest scans." };
+    const { key, model } = ai();
+    if (!key) return { ok: false, error: "Add the Gemini key in Settings first." };
+    const facts = "Advertiser: " + v.advertiser + "\nCategory: " + v.category + "\nAd text: " + v.copy.join(" | ") + "\nCTA button: " + (v.cta || "none") +
+      "\nLanding site: " + (v.host || "?") + "\nPlacement: #" + v.rank + " of " + v.of + " by impressions; live " + (v.liveDays ?? "?") + " days; " + v.copies + " copies.";
+    let part = null, source = "text only";
+    if (v.video) {
+      const f = await grab(v.video, 60 * 1024 * 1024);
+      if (f) { try { const up = await uploadVideo(key, f.buf, /video/.test(f.mime) ? f.mime : "video/mp4", v.advertiser + " " + v.id); part = { file_data: { mime_type: up.mime, file_uri: up.uri } }; source = "full video"; } catch (e) { console.error("[strategy] video upload:", e.message); } }
+    }
+    if (!part && v.img) {
+      const f = await grab(v.img, 8 * 1024 * 1024);
+      if (f) { part = { inline_data: { mime_type: /image/.test(f.mime) ? f.mime : "image/jpeg", data: f.buf.toString("base64") } }; source = "poster frame"; }
+    }
+    const out = await gemini({ key, model, system: VIDEO_PROMPT, maxTokens: 4000,
+      contents: [{ role: "user", parts: [...(part ? [part] : []), { text: facts + "\n\nMedia given: " + source + "." }] }] });
+    db.prepare("INSERT OR REPLACE INTO strat_video_notes (ad_id, at, source, json) VALUES (?, ?, ?, ?)").run(id, new Date().toISOString(), source, JSON.stringify(out));
+    return { ok: true, cached: false, source, at: new Date().toISOString(), note: out };
+  }
+
   /* ---------- the board: signal chips + watched brands' ads as cards, computed straight from the data ---------- */
   function board() {
     const signals = [], ads = [];
@@ -216,6 +337,13 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
       blocks.push({ id: "watch:" + x.name.toLowerCase(), label: (x.self ? "Your ads · " : "Watchlist · ") + x.name + " (" + hits.length + " ads in scans)",
         text: JSON.stringify({ name: x.name, own_brand: !!x.self, domain: x.domain || "", ads_in_latest_scans: hits.slice(0, 25) }), empty: !hits.length });
     }
+    try {
+      const v = detail().videos.slice(0, 15).map((x) => ({ video_rank: x.videoRank, score: x.score, advertiser: x.advertiser, category: x.category, rank: x.rank, of: x.of,
+        live_days: x.liveDays, copies: x.copies, momentum: x.momentum, cta: x.cta, copy: x.copy.slice(0, 2).join(" | ").slice(0, 240),
+        breakdown: x.parts.map((p) => p.label + " " + p.pts + "/" + p.max).join(", ") }));
+      const notes = db.prepare("SELECT ad_id, json FROM strat_video_notes ORDER BY at DESC LIMIT 6").all().map((r) => { const j = JSON.parse(r.json); return { ad: r.ad_id, hook: j.hook, angle: j.angle, format: j.format, scores: j.scores }; });
+      if (v.length) blocks.push({ id: "videos", label: "Video ranking (" + v.length + " top videos)", text: JSON.stringify({ how_scored: "placement 40, momentum 20, staying power 20, longevity 10, scaling 10", videos: v, ai_breakdowns: notes }) });
+    } catch {}
     const since = (d) => new Date(Date.now() - d * DAY).toISOString();
     try {
       const rows = db.prepare(`SELECT COALESCE(NULLIF(utm_content,''),'(no ad tag)') ad, COALESCE(NULLIF(utm_campaign,''),'') campaign,
@@ -320,7 +448,8 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
           .map((m) => { let card = null; if (m.role === "assistant") { try { card = cleanCard(JSON.parse(m.text)); } catch { card = cleanCard({ read: m.text }); } }
             return { id: m.id, at: m.at, role: m.role, text: m.role === "user" ? m.text : "", card, sources: m.sources ? JSON.parse(m.sources) : [] }; });
         const blocks = grounding();
-        send(res, 200, { ok: true, brand: brand(), watch: watch(), seen: seenAdvertisers(), chat, aiReady: !!ai().key, ...board(),
+        send(res, 200, { ok: true, brand: brand(), watch: watch(), seen: seenAdvertisers(), chat, aiReady: !!ai().key, ...board(), ...detail(),
+          analysed: db.prepare("SELECT ad_id FROM strat_video_notes").all().map((r) => r.ad_id),
           data: blocks.map((b) => ({ id: b.id, label: b.label, empty: !!b.empty })) }, nc);
         return true;
       }
@@ -345,6 +474,7 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
         if (!q) { send(res, 200, { ok: false, error: "Ask a question first." }); return true; }
         send(res, 200, await ask(q), nc); return true;
       }
+      if (path === "/api/admin/strategy/video") { send(res, 200, await analyseVideo(clip(body.id, 40)), nc); return true; }
       if (path === "/api/admin/strategy/clear") { db.exec("DELETE FROM strat_chat"); send(res, 200, { ok: true }); return true; }
       send(res, 404, { error: "not found" }); return true;
     } catch (e) {

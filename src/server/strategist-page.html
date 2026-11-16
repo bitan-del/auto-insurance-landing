@@ -57,24 +57,68 @@ h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);ma
 .self{border-style:dashed}
 .addrow{display:flex;gap:8px;margin-top:14px;max-width:520px} .addrow input{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:0}
 /* ---- ask ---- */
-.ask-top{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;align-items:start} @media(max-width:960px){.ask-top{grid-template-columns:1fr}}
-.signals{background:radial-gradient(120% 120% at 0% 0%,#2f2a78,#15142A 70%);border-radius:20px;padding:18px;color:#fff;min-height:220px;position:relative;overflow:hidden}
-.signals h3{margin:0 0 2px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#b9b4ff} .signals p{margin:0 0 14px;color:#cfcbef;font-size:13px}
-.wall{display:flex;flex-wrap:wrap;gap:8px}
-.sig{display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--ink);border-radius:10px;padding:7px 11px;font-size:13px;font-weight:500;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.sig:nth-child(3n){transform:rotate(-1.2deg)} .sig:nth-child(4n+1){transform:rotate(.8deg)}
-.sig i{width:8px;height:8px;border-radius:50%;background:var(--lav)} .sig.funnel i{background:#f59e0b} .sig.watch i{background:#22c55e} .sig.bad i{background:var(--bad)}
-.empty{color:#cfcbef;font-size:13px}
-.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}
-.adc{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--sh);display:flex;flex-direction:column}
-.adc .im{height:120px;background:#eceaf6 center/cover no-repeat;position:relative}
-.adc .im .v{position:absolute;top:10px;left:10px} .adc .im .md{position:absolute;top:10px;right:10px;background:rgba(21,20,42,.75);color:#fff}
-.adc .bd{padding:12px 14px;display:grid;gap:8px}
-.adc .nm{font-weight:700} .adc .cp{font-size:12px;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.rows{display:grid;gap:5px;border-top:1px solid var(--line);padding-top:8px}
-.row{display:flex;justify-content:space-between;align-items:center;font-size:13px;gap:8px} .row span{color:var(--mut)} .row b{font-weight:700}
-.dl{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px} .dl.good{color:var(--good);background:var(--good-l)} .dl.bad{color:var(--bad);background:var(--bad-l)} .dl.neutral{color:var(--mut);background:#f1f0f6}
-.chat{margin-top:22px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:18px 0 20px}
+.tabs button{border:0;background:none;padding:10px 14px;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1px;font-size:15px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--lav-d)} .tabs button span{font-size:12px;background:var(--lav-l);color:var(--lav-d);border-radius:99px;padding:1px 7px;margin-left:6px}
+.pane{font-size:15px}
+.blank{padding:28px;text-align:center;color:var(--mut);background:#fff;border:1px dashed var(--line);border-radius:16px;line-height:1.7}
+.catblock{margin-bottom:28px}
+.cathead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px} .cathead h2{font-size:22px;margin:0} .cathead p{margin:0;color:var(--mut);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kpi b{display:block;font-size:30px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi strong{display:block;font-size:14px;margin:4px 0 2px} .kpi p{margin:0;color:var(--mut);font-size:13px;line-height:1.45}
+.mixbar{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:6px 0 6px;font-size:13px;font-weight:700;color:#fff}
+.mixbar div{display:flex;align-items:center;padding:0 10px;white-space:nowrap;overflow:hidden;min-width:0}
+.mixbar .video{background:var(--lav-d)} .mixbar .image{background:#2bb3a3} .mixbar .carousel{background:#f59e0b}
+.two2{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media(max-width:860px){.two2{grid-template-columns:1fr}}
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px} .box h3{margin:0 0 10px;font-size:15px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:8px 14px;font-size:14px;align-items:baseline} .kv span{color:var(--ink2)} .kv b{text-align:right;font-variant-numeric:tabular-nums}
+.kv small{grid-column:1/-1;color:var(--mut);font-size:12px;margin-top:-6px}
+.siglist{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.siglist li{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:9px 12px;border-radius:10px;background:#fbfaff;border:1px solid var(--line)}
+.siglist li i{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px;background:var(--lav)} .siglist li.funnel i{background:#f59e0b} .siglist li.watch i{background:#22c55e} .siglist li.bad i{background:var(--bad)}
+details.legend{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:14px;font-size:14px}
+details.legend summary{cursor:pointer;font-weight:700} details.legend dl{display:grid;grid-template-columns:160px 1fr;gap:8px 14px;margin:12px 0 0} details.legend dt{font-weight:700} details.legend dd{margin:0;color:var(--ink2)}
+@media(max-width:640px){details.legend dl{grid-template-columns:1fr} details.legend dd{margin-bottom:6px}}
+.ctrl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.ctrl select,.ctrl input[type=search]{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;font-size:14px}
+.ctrl label{display:flex;gap:6px;align-items:center;font-size:14px}
+.vrow{display:grid;grid-template-columns:64px 220px 1fr 300px;gap:18px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:var(--sh)}
+@media(max-width:1100px){.vrow{grid-template-columns:52px 180px 1fr}.vrow .vscore{grid-column:1/-1}}
+@media(max-width:640px){.vrow{grid-template-columns:1fr}.vrow .vrank{display:flex;gap:10px;align-items:baseline}}
+.vrank b{display:block;font-size:34px;font-weight:800;color:var(--lav-d);line-height:1} .vrank small{color:var(--mut);font-size:12px}
+.vmedia{position:relative;border-radius:12px;overflow:hidden;background:#eceaf6;aspect-ratio:4/5;max-height:300px}
+.vmedia img,.vmedia video{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+.vmedia a.play{position:absolute;inset:0;display:grid;place-items:center;text-decoration:none}
+.vmedia a.play span{background:rgba(21,20,42,.75);color:#fff;border-radius:99px;padding:8px 14px;font-size:13px;font-weight:700}
+.vinfo h3{margin:0 0 4px;font-size:18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.vinfo .hook{font-size:15px;line-height:1.55;margin:8px 0 12px;color:var(--ink);background:#fbfaff;border-left:3px solid var(--lav);padding:8px 12px;border-radius:0 10px 10px 0}
+.vinfo .more{font-size:14px;color:var(--ink2);margin:-4px 0 12px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:0 0 12px}
+.facts div{background:#f7f6fc;border-radius:10px;padding:8px 10px;font-size:13px;color:var(--mut)} .facts div b{display:block;color:var(--ink);font-size:15px}
+.vscore .big{display:flex;align-items:baseline;gap:8px;margin-bottom:10px} .vscore .big b{font-size:40px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.vscore .big span{font-weight:700} .vscore .big small{color:var(--mut)}
+.part{margin-bottom:9px;font-size:13px} .part .top{display:flex;justify-content:space-between;font-weight:600} .part .top b{font-variant-numeric:tabular-nums}
+.part .bar{height:7px;border-radius:9px;background:#efedf6;overflow:hidden;margin:4px 0 3px} .part .bar i{display:block;height:100%;background:var(--lav-d)}
+.part p{margin:0;color:var(--mut);font-size:12px;line-height:1.4}
+.g80{color:var(--good)} .g60{color:var(--lav-d)} .g40{color:var(--warn)} .g0{color:var(--mut)}
+.note{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:14px}
+.note h4{margin:0 0 6px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--lav-d)}
+.note ul,.note ol{margin:0;padding-left:20px;font-size:14px;line-height:1.6}
+.note table{width:100%;border-collapse:collapse;font-size:14px} .note td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top} .note td:first-child{width:80px;font-weight:700;color:var(--lav-d);white-space:nowrap}
+.note .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.tablewrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:14px}
+table.data{width:100%;border-collapse:collapse;font-size:14px;min-width:900px}
+table.data th{position:sticky;top:0;background:#f7f6fc;text-align:left;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
+table.data th.num,table.data td.num{text-align:right;font-variant-numeric:tabular-nums}
+table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top} table.data tr:nth-child(even) td{background:#fcfbff}
+#aTable td:not(:nth-child(2)){white-space:nowrap} table.data td .cp{color:var(--mut);font-size:12px;max-width:340px;margin-top:2px}
+.bcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:14px;margin-top:16px}
+.bcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px;font-size:14px}
+.bcard h3{margin:0;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bcard q{display:block;background:#fbfaff;border-left:3px solid var(--lav);padding:6px 10px;border-radius:0 8px 8px 0;font-style:normal;quotes:none}
+.chat{margin-top:4px}
 .prompts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:14px}
 .pq{text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;cursor:pointer;box-shadow:var(--sh);display:grid;gap:4px}
 .pq:hover{border-color:var(--lav)} .pq small{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d)}
@@ -87,23 +131,25 @@ h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);ma
 .thinking{display:grid;gap:6px;color:var(--mut);font-size:13px} .thinking b{color:var(--lav-d);font-weight:600}
 .src{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--lav-l);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--lav-d)}
 .src span{background:#fff;border-radius:99px;padding:2px 9px;font-weight:600}
-.verdict{display:flex;gap:10px;align-items:flex-start;font-size:15px} .verdict b{font-weight:700}
+.verdict{display:flex;gap:10px;align-items:flex-start;font-size:16px} .verdict b{font-weight:700}
 .tag{font-size:11px;font-weight:800;letter-spacing:.06em;border-radius:7px;padding:3px 8px;flex:none}
 .tag.SCALE,.tag.RISING,.tag.PROVEN{background:var(--good-l);color:var(--good)} .tag.KILL{background:var(--bad-l);color:var(--bad)}
 .tag.ITERATE,.tag.TEST,.tag.STRONG{background:var(--lav-l);color:var(--lav-d)} .tag.WATCH,.tag.STEADY,.tag.NEW{background:#f1f0f6;color:var(--mut)} .tag.NEED{background:var(--warn-l);color:var(--warn)}
-.mt{display:grid;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.mt .row{padding:9px 12px;background:#fcfbff} .mt .row:nth-child(even){background:#fff}
-.tbl h4{margin:0 0 6px;font-size:13px} .tbl .row{padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:#fcfbff}
-.minis{display:grid;gap:6px} .mini{display:flex;gap:10px;align-items:center;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:14px;gap:8px} .row span{color:var(--ink2)} .row b{font-weight:700}
+.dl{font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px} .dl.good{color:var(--good);background:var(--good-l)} .dl.bad{color:var(--bad);background:var(--bad-l)} .dl.neutral{color:var(--mut);background:#f1f0f6}
+.mt{display:grid;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mt .row{padding:10px 12px;background:#fcfbff} .mt .row:nth-child(even){background:#fff}
+.tbl h4{margin:0 0 6px;font-size:14px} .tbl .row{padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:#fcfbff}
+.minis{display:grid;gap:6px} .mini{display:flex;gap:10px;align-items:center;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
 .mini .rk{font-weight:800;color:var(--lav-d);min-width:34px}
-.read{display:flex;gap:10px;background:#fffdf5;border:1px solid #f4e6bf;border-radius:12px;padding:10px 12px;font-size:13px} .read b{color:var(--warn)}
+.read{display:flex;gap:10px;background:#fffdf5;border:1px solid #f4e6bf;border-radius:12px;padding:10px 12px;font-size:14px} .read b{color:var(--warn)}
 .next ol{margin:4px 0 0;padding-left:20px} .next li{margin-bottom:3px}
-.conf{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mut)} .conf div{flex:1;height:5px;border-radius:9px;background:#efedf6;overflow:hidden} .conf div i{display:block;height:100%;background:var(--good)}
-.fu{display:flex;flex-wrap:wrap;gap:6px} .fu button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer} .fu button:hover{border-color:var(--lav)}
+.conf{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--mut)} .conf div{flex:1;height:6px;border-radius:9px;background:#efedf6;overflow:hidden} .conf div i{display:block;height:100%;background:var(--good)}
+.fu{display:flex;flex-wrap:wrap;gap:6px} .fu button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 12px;font-size:13px;cursor:pointer} .fu button:hover{border-color:var(--lav)}
 .composer{position:sticky;bottom:14px;margin-top:16px;display:flex;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 10px 30px rgba(21,20,42,.12)}
-.composer textarea{flex:1;border:0;outline:0;resize:none;padding:8px 10px;min-height:42px;max-height:140px}
-.miss{font-size:12px;color:var(--warn);background:var(--warn-l);border-radius:10px;padding:8px 10px}
-.brandline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.composer textarea{flex:1;border:0;outline:0;resize:none;padding:8px 10px;min-height:42px;max-height:140px;font-size:15px}
+.miss{font-size:13px;color:var(--warn);background:var(--warn-l);border-radius:10px;padding:8px 10px}
+.brandline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 </style></head><body>
 <header>
   <div class="logo"><i></i>Ferum Strategy</div>
@@ -157,17 +203,36 @@ h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);ma
   <section id="s-ask" class="hide">
     <div class="brandline"><span class="eyebrow" id="brandTag">Ferum AI</span><span class="muted" id="dataNote"></span></div>
     <h1>Know what to test <em>next</em>.</h1>
-    <p class="sub">Answers come only from your scans, your watchlist and your own funnel — each one shows what it used.</p>
-    <div class="ask-top">
-      <div class="signals"><h3>Signals</h3><p>Everything Ferum is seeing right now.</p><div class="wall" id="wall"></div></div>
-      <div class="card"><h2>Watched ads</h2><p class="muted" style="margin:0 0 10px">Best-placed ads from brands you follow, from the latest scans.</p><div id="boardSmall"></div></div>
+    <p class="sub">Everything here comes from your Meta Ad Library scans, your watchlist and your own funnel. Every number says where it came from.</p>
+    <nav class="tabs" id="tabs">
+      <button data-t="overview">Overview</button>
+      <button data-t="videos">Video ranking<span id="nVid">0</span></button>
+      <button data-t="brands">Competitors<span id="nBr">0</span></button>
+      <button data-t="ads">All ads<span id="nAds">0</span></button>
+      <button data-t="chat">Ask Ferum</button>
+    </nav>
+    <div class="pane" id="t-overview"></div>
+    <div class="pane hide" id="t-videos">
+      <div class="ctrl">
+        <select id="vCat"><option value="">All categories</option></select>
+        <select id="vSort"><option value="score">Sort: video score</option><option value="rank">Sort: placement</option><option value="momentum">Sort: momentum</option><option value="live">Sort: longest running</option><option value="copies">Sort: most copies</option></select>
+        <label><input type="checkbox" id="vWatch"> Only brands I watch</label>
+        <span class="muted" id="vCount"></span>
+      </div>
+      <div id="vList"></div>
     </div>
-    <div class="board" id="board"></div>
-    <div class="chat">
-      <div class="prompts" id="prompts"></div>
-      <div class="thread" id="thread"></div>
-      <form class="composer" id="askForm"><textarea id="q" rows="1" placeholder="Ask about competitors, creatives, angles…"></textarea><button class="btn lav" id="askBtn">Ask</button></form>
-      <p class="muted" style="text-align:right"><a href="#" id="clear">Clear conversation</a></p>
+    <div class="pane hide" id="t-brands"></div>
+    <div class="pane hide" id="t-ads">
+      <div class="ctrl"><input type="search" id="aFind" placeholder="Filter by advertiser, words in the ad, CTA…" style="flex:1;min-width:220px"><select id="aMedia"><option value="">All formats</option><option>video</option><option>image</option><option>carousel</option></select><span class="muted" id="aCount"></span></div>
+      <div class="tablewrap"><table class="data" id="aTable"></table></div>
+    </div>
+    <div class="pane hide" id="t-chat">
+      <div class="chat">
+        <div class="prompts" id="prompts"></div>
+        <div class="thread" id="thread"></div>
+        <form class="composer" id="askForm"><textarea id="q" rows="1" placeholder="Ask about competitors, videos, angles, what to kill or scale…"></textarea><button class="btn lav" id="askBtn">Ask</button></form>
+        <p class="muted" style="text-align:right"><a href="#" id="clear">Clear conversation</a></p>
+      </div>
     </div>
   </section>
 </main>
@@ -266,10 +331,248 @@ h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);ma
     api("/watch", { watch: list }).then(function (d) { if (!d.ok) { $("watchErr").textContent = d.error; return; } load().then(function () { stage("ask"); }); });
   };
 
-  /* ---------- 3 ask ---------- */
+  /* ---------- 3 ask: tabs ---------- */
+  var D = {};
+  var TABS = ["overview", "videos", "brands", "ads", "chat"];
+  function tab(t) {
+    TABS.forEach(function (k) { $("t-" + k).classList.toggle("hide", k !== t); });
+    Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.dataset.t === t); });
+    try { localStorage.setItem("ferum_strategy_tab", t); } catch (e) {}
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.onclick = function () { tab(b.dataset.t); }; });
+  function fmtDate(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
+  function num(n) { return n == null ? "—" : Number(n).toLocaleString("en-US"); }
+  function blank(text) { return el("div", "blank", text); }
+  var NO_SCANS = "No scans yet. Open Panel → Trending ads, open the Ad Library link for a category, click the “Send to Ferum” bookmark, then paste here. Every table on this page fills from those scans.";
+  function kpi(big, label, text) { var k = el("div", "kpi"); k.appendChild(el("b", null, big)); k.appendChild(el("strong", null, label)); k.appendChild(el("p", null, text)); return k; }
+  function pctOf(a, b) { return b ? Math.round(a / b * 100) : 0; }
+
+  function drawOverview() {
+    var p = $("t-overview"); p.textContent = "";
+    if (!D.overview || !D.overview.length) { p.appendChild(blank(NO_SCANS)); }
+    (D.overview || []).forEach(function (o) {
+      var b = el("div", "catblock"), h = el("div", "cathead");
+      h.appendChild(el("h2", null, o.category));
+      h.appendChild(el("p", null, "Scanned " + fmtDate(o.scannedAt) + " · " + num(o.ads) + " ads read" + (o.totalOnMeta ? " of about " + num(o.totalOnMeta) + " live on Meta" : "") +
+        " · " + o.days + " day" + (o.days === 1 ? "" : "s") + " of history" + (o.comparedWith ? " · momentum compared with " + fmtDate(o.comparedWith) : " · momentum needs a second scan a week later")));
+      b.appendChild(h);
+      var k = el("div", "kpis");
+      k.appendChild(kpi(num(o.ads), "Ads ranked", "From the top of Meta's “most impressions” order for this search, US only."));
+      k.appendChild(kpi(num(o.advertisers), "Advertisers", "Different pages running those ads."));
+      k.appendChild(kpi(pctOf(o.video, o.ads) + "%", "Are videos", num(o.video) + " videos, " + num(o.image) + " images, " + num(o.carousel) + " carousels."));
+      k.appendChild(kpi(num(o.rising), "Climbing this week", o.comparedWith ? "Ads in the top 40% that moved up since the last weekly scan." : "Needs two scans about a week apart."));
+      k.appendChild(kpi(num(o.longRunning), "Running 30+ days", "Advertisers keep paying for these — a strong sign they convert."));
+      k.appendChild(kpi(num(o.scaled), "Being scaled", "3+ copies of the same creative, or several versions running."));
+      b.appendChild(k);
+      var mix = el("div", "box"); mix.appendChild(el("h3", null, "Format mix"));
+      var bar = el("div", "mixbar");
+      [["video", o.video], ["image", o.image], ["carousel", o.carousel]].forEach(function (x) { if (!x[1]) return; var s = el("div", x[0], x[0] + " " + pctOf(x[1], o.ads) + "%"); s.style.flex = String(x[1]); bar.appendChild(s); });
+      mix.appendChild(bar); mix.appendChild(el("p", "muted", "Share of the " + num(o.ads) + " ranked ads in each format."));
+      var g = el("div", "two2"); g.appendChild(mix);
+      var pt = o.patterns;
+      if (pt) {
+        var lead = el("div", "box"); lead.appendChild(el("h3", null, "What the top " + pt.based_on + " ads have in common"));
+        var kv = el("div", "kv");
+        function line(l, v, s) { kv.appendChild(el("span", null, l)); kv.appendChild(el("b", null, v)); if (s) kv.appendChild(el("small", null, s)); }
+        line("Put a number or $ in the copy", pt.withNumber + "%", "e.g. “save $500”, “20% off”");
+        line("Open with a question", pt.questions + "%");
+        line("Typical ad text length", pt.medianPrimaryText ? pt.medianPrimaryText + " characters" : "—", "median of the main text");
+        line("Scaled (3+ copies)", pt.scaled + "%"); line("Running 30+ days", pt.longRunning + "%");
+        (pt.ctas || []).slice(0, 3).forEach(function (c, i) { line(i ? "Next CTA" : "Most-used CTA button", "“" + c[0] + "” · " + c[1] + " ads"); });
+        lead.appendChild(kv); g.appendChild(lead);
+        var ph = el("div", "box"); ph.appendChild(el("h3", null, "Phrases that keep coming back"));
+        var kv2 = el("div", "kv"); (pt.phrases || []).slice(0, 10).forEach(function (x) { kv2.appendChild(el("span", null, "“" + x[0] + "”")); kv2.appendChild(el("b", null, x[1] + " ads")); });
+        if (!(pt.phrases || []).length) kv2.appendChild(el("span", "muted", "No phrase repeats in 3+ top ads yet."));
+        ph.appendChild(kv2); g.appendChild(ph);
+        var ls = el("div", "box"); ls.appendChild(el("h3", null, "Where the ads send people"));
+        var kv3 = el("div", "kv"); (pt.landingSites || []).forEach(function (x) { if (!x[0]) return; kv3.appendChild(el("span", null, x[0])); kv3.appendChild(el("b", null, x[1] + " ads")); });
+        ls.appendChild(kv3); g.appendChild(ls);
+      }
+      b.appendChild(g); p.appendChild(b);
+    });
+    var sb = el("div", "box"); sb.appendChild(el("h3", null, "Signals right now"));
+    var ul = el("ul", "siglist");
+    (D.signals || []).forEach(function (s) { var li = el("li", s.kind + (s.tone === "bad" ? " bad" : "")); li.appendChild(el("i")); li.appendChild(el("span", null, s.text)); ul.appendChild(li); });
+    if (!(D.signals || []).length) ul.appendChild(el("li", null, "Nothing yet — signals appear after the first scan and the first click-outs."));
+    sb.appendChild(ul); p.appendChild(sb);
+    var lg = el("details", "legend"); lg.appendChild(el("summary", null, "How to read these numbers"));
+    var dl = el("dl");
+    [["Placement", "Where the ad sits in Meta's “most impressions” order for the search. #1 of 200 = the most-shown ad. Meta does not publish spend or sales, so this is the best public stand-in for reach."],
+     ["Momentum", "How far an ad in the top 40% moved up since the scan about a week earlier. A brand-new ad that lands high counts as climbing from zero."],
+     ["Staying power", "Share of this month's daily scans in which the ad sat in the top 40%."],
+     ["Live days", "Days since the ad started running. Advertisers stop paying for losing ads, so 30+ days usually means it works."],
+     ["Copies", "How many ads use this exact creative and text. 3+ means the advertiser is pushing budget into it."],
+     ["Video score", "0–100: placement 40 + momentum 20 + staying power 20 + longevity 10 (60 days = full) + scaling 10. Each video shows its own breakdown."]]
+      .forEach(function (x) { dl.appendChild(el("dt", null, x[0])); dl.appendChild(el("dd", null, x[1])); });
+    lg.appendChild(dl); p.appendChild(lg);
+  }
+
+  function grade(s) { return s >= 80 ? ["g80", "Proven winner"] : s >= 60 ? ["g60", "Strong"] : s >= 40 ? ["g40", "Promising"] : ["g0", "Early / weak"]; }
+  function media(v) {
+    var m = el("div", "vmedia");
+    if (v.video) {
+      var vd = el("video"); vd.controls = true; vd.preload = "none"; vd.playsInline = true; vd.src = v.video; if (v.img) vd.poster = v.img;
+      vd.setAttribute("referrerpolicy", "no-referrer");
+      vd.onerror = function () { m.textContent = ""; m.appendChild(poster(v)); };
+      m.appendChild(vd);
+    } else m.appendChild(poster(v));
+    return m;
+  }
+  function poster(v) {
+    var f = document.createDocumentFragment();
+    if (v.img) { var im = el("img"); im.src = v.img; im.alt = ""; im.loading = "lazy"; im.referrerPolicy = "no-referrer"; f.appendChild(im); }
+    var a = el("a", "play"); a.href = v.link; a.target = "_blank"; a.rel = "noopener"; a.appendChild(el("span", null, "▶ Watch in Ad Library")); f.appendChild(a);
+    return f;
+  }
+  function badge(v) { return v.self ? el("span", "pill good", "Your ad") : v.watched ? el("span", "pill lav", "Watching") : null; }
+  function videoRow(v, i) {
+    var r = el("div", "vrow");
+    var rk = el("div", "vrank"); rk.appendChild(el("b", null, "#" + (i + 1))); rk.appendChild(el("small", null, "of " + D.videos.length + " videos")); r.appendChild(rk);
+    r.appendChild(media(v));
+    var inf = el("div", "vinfo"), h = el("h3", null, v.advertiser); var bg = badge(v); if (bg) h.appendChild(bg); h.appendChild(el("span", "pill grey", v.category)); inf.appendChild(h);
+    inf.appendChild(el("div", "hook", v.copy[0] || "(no ad text)"));
+    if (v.copy.length > 1) inf.appendChild(el("div", "more", v.copy.slice(1, 3).join(" · ")));
+    var f = el("div", "facts");
+    function fact(big, small) { var d = el("div"); d.appendChild(el("b", null, big)); d.appendChild(document.createTextNode(small)); f.appendChild(d); }
+    fact("#" + v.rank + " of " + v.of, "placement by impressions");
+    fact(v.liveDays != null ? v.liveDays + " days" : "—", v.start ? "live since " + v.start : "live");
+    fact(v.copies > 1 ? v.copies + " copies" : "1 copy", v.multi ? "plus extra versions" : "of this creative");
+    fact(v.momentum ? "+" + v.momentum + " pts" : "flat", "momentum this week");
+    fact(v.cta || "—", "CTA button");
+    fact(v.host || "—", "landing site");
+    inf.appendChild(f);
+    var act = el("div", "chips");
+    var go = el("button", "btn lav", (D.analysed || []).indexOf(v.id) >= 0 ? "Show AI breakdown" : "Break down this video with AI"); go.type = "button";
+    var lk = el("a", "btn ghost", "Open in Ad Library ↗"); lk.href = v.link; lk.target = "_blank"; lk.rel = "noopener"; lk.style.textDecoration = "none";
+    act.appendChild(go); act.appendChild(lk); inf.appendChild(act); r.appendChild(inf);
+    var sc = el("div", "vscore"), g = grade(v.score), big = el("div", "big");
+    big.appendChild(el("b", g[0], String(v.score))); big.appendChild(el("small", null, "/100")); big.appendChild(el("span", g[0], g[1])); sc.appendChild(big);
+    v.parts.forEach(function (p) {
+      var pr = el("div", "part"), t = el("div", "top"); t.appendChild(el("span", null, p.label)); t.appendChild(el("b", null, p.pts + " / " + p.max)); pr.appendChild(t);
+      var bar = el("div", "bar"), fi = el("i"); fi.style.width = Math.round(p.pts / p.max * 100) + "%"; bar.appendChild(fi); pr.appendChild(bar);
+      pr.appendChild(el("p", null, p.why)); sc.appendChild(pr);
+    });
+    r.appendChild(sc);
+    var holder = el("div", "note hide"); r.appendChild(holder);
+    go.onclick = function () {
+      if (!holder.classList.contains("hide") && holder.dataset.done) { holder.classList.add("hide"); return; }
+      holder.classList.remove("hide"); holder.textContent = ""; holder.appendChild(el("div", "thinking", "● Ferum is watching the ad and taking it apart… (up to a minute for a full video)"));
+      go.disabled = true;
+      api("/video", { id: v.id }).then(function (d) {
+        go.disabled = false; holder.textContent = "";
+        if (!d.ok) { holder.appendChild(el("div", "err", d.error || "Couldn't break it down.")); return; }
+        holder.dataset.done = "1"; go.textContent = "Hide AI breakdown"; if ((D.analysed || []).indexOf(v.id) < 0) (D.analysed = D.analysed || []).push(v.id);
+        drawNote(holder, d);
+      }).catch(function (e) { go.disabled = false; holder.textContent = ""; holder.appendChild(el("div", "err", e.message)); });
+    };
+    return r;
+  }
+  function list(title, arr, ordered) { var d = el("div"); d.appendChild(el("h4", null, title)); var l = el(ordered ? "ol" : "ul"); (arr || []).forEach(function (x) { l.appendChild(el("li", null, String(x))); }); d.appendChild(l); return d; }
+  function drawNote(h, d) {
+    var n = d.note || {};
+    h.appendChild(el("p", "muted", "Based on the " + d.source + (d.cached ? " · saved " + fmtDate(d.at) : "") + (n.limits ? " · Limits: " + n.limits : "")));
+    if (n.summary) h.appendChild(el("p", null, n.summary));
+    var g = el("div", "grid3");
+    var hk = el("div"); hk.appendChild(el("h4", null, "Hook (first 3 seconds)"));
+    if (n.hook) { hk.appendChild(el("div", "hook", n.hook.text || "")); var kv = el("div", "kv"); kv.appendChild(el("span", null, "Type")); kv.appendChild(el("b", null, n.hook.type || "—")); hk.appendChild(kv); if (n.hook.why) hk.appendChild(el("p", null, n.hook.why)); }
+    g.appendChild(hk);
+    var at = el("div"); at.appendChild(el("h4", null, "The ad at a glance")); var kv4 = el("div", "kv");
+    [["Format", n.format], ["Length", n.length ? n.length + (/s$/.test(String(n.length)) ? "" : "s") : ""], ["On screen", n.persona], ["Voiceover", n.voiceover == null ? "" : n.voiceover ? "yes" : "no"], ["Captions", n.captions == null ? "" : n.captions ? "yes" : "no"],
+     ["Music", n.music], ["Offer", n.offer], ["Proof", Array.isArray(n.proof) ? n.proof.join(", ") : n.proof], ["CTA", n.cta], ["Emotion", n.emotion], ["Angle", n.angle]]
+      .forEach(function (x) { if (!x[1]) return; kv4.appendChild(el("span", null, x[0])); kv4.appendChild(el("b", null, String(x[1]))); });
+    at.appendChild(kv4); g.appendChild(at);
+    if (n.scores) { var sc = el("div"); sc.appendChild(el("h4", null, "Scores")); ["hook", "clarity", "offer", "trust", "cta"].forEach(function (k) { var v = Number(n.scores[k]) || 0; var pr = el("div", "part"), t = el("div", "top"); t.appendChild(el("span", null, k === "cta" ? "CTA" : k[0].toUpperCase() + k.slice(1))); t.appendChild(el("b", null, v + " / 10")); pr.appendChild(t); var bar = el("div", "bar"), fi = el("i"); fi.style.width = v * 10 + "%"; bar.appendChild(fi); pr.appendChild(bar); sc.appendChild(pr); }); g.appendChild(sc); }
+    h.appendChild(g);
+    if (n.timeline && n.timeline.length) { var tl = el("div"); tl.appendChild(el("h4", null, "Beat by beat")); var tb = el("table"); n.timeline.forEach(function (x) { var tr = el("tr"); tr.appendChild(el("td", null, x.t || "")); tr.appendChild(el("td", null, x.what || "")); tb.appendChild(tr); }); tl.appendChild(tb); h.appendChild(tl); }
+    var g2 = el("div", "grid3");
+    if (n.why_it_works) g2.appendChild(list("Why it works", n.why_it_works));
+    if (n.weak_spots) g2.appendChild(list("Weak spots", n.weak_spots));
+    if (n.compliance && n.compliance.length) g2.appendChild(list("Compliance flags", n.compliance));
+    h.appendChild(g2);
+    if (n.our_version) {
+      var ov = el("div", "box"); ov.appendChild(el("h4", null, "Our version" + (n.our_version.length ? " · " + n.our_version.length + (/s$/.test(String(n.our_version.length)) ? "" : "s") : "")));
+      if (n.our_version.hook) ov.appendChild(el("div", "hook", n.our_version.hook));
+      var g3 = el("div", "grid3"); if (n.our_version.script) g3.appendChild(list("Script", n.our_version.script, true)); if (n.our_version.shots) g3.appendChild(list("Shots to film", n.our_version.shots, true));
+      ov.appendChild(g3); h.appendChild(ov);
+    }
+  }
+  function drawVideos() {
+    var box = $("vList"); box.textContent = "";
+    var cat = $("vCat").value, sort = $("vSort").value, w = $("vWatch").checked;
+    var v = (D.videos || []).filter(function (x) { return (!cat || x.cat === cat) && (!w || x.watched); });
+    var by = { score: function (a, b) { return b.score - a.score; }, rank: function (a, b) { return a.rank - b.rank; }, momentum: function (a, b) { return b.momentum - a.momentum || b.score - a.score; },
+      live: function (a, b) { return (b.liveDays || 0) - (a.liveDays || 0); }, copies: function (a, b) { return b.copies - a.copies || b.score - a.score; } };
+    v = v.slice().sort(by[sort]);
+    $("vCount").textContent = v.length + " video" + (v.length === 1 ? "" : "s");
+    if (!(D.videos || []).length) { box.appendChild(blank(NO_SCANS)); return; }
+    if (!v.length) { box.appendChild(blank("No videos match these filters.")); return; }
+    v.forEach(function (x, i) { box.appendChild(videoRow(x, i)); });
+  }
+  ["vCat", "vSort", "vWatch"].forEach(function (id) { $(id).onchange = drawVideos; });
+
+  function drawBrands() {
+    var p = $("t-brands"); p.textContent = "";
+    var B = (D.brands || []).filter(function (b) { return b.ads; });
+    if (!B.length) { p.appendChild(blank((D.brands || []).length ? "None of your brands are in the latest scans yet. " + NO_SCANS : NO_SCANS)); return; }
+    var wrap = el("div", "tablewrap"), t = el("table", "data"), hd = el("tr");
+    [["Brand"], ["Ads", 1], ["Best rank", 1], ["In top 10", 1], ["Video", 1], ["Image", 1], ["Avg days live", 1], ["Climbing", 1], ["Scaled", 1], ["Top CTA"], ["Main site"]].forEach(function (c) { hd.appendChild(el("th", c[1] ? "num" : "", c[0])); });
+    t.appendChild(hd);
+    B.forEach(function (b) {
+      var tr = el("tr"), n = el("td"); n.appendChild(el("b", null, b.name)); var bg = b.self ? el("span", "pill good", "you") : b.watched ? el("span", "pill lav", "watching") : null; if (bg) { bg.style.marginLeft = "6px"; n.appendChild(bg); }
+      n.appendChild(el("div", "cp", b.categories.join(", "))); tr.appendChild(n);
+      [b.ads, "#" + b.bestRank, b.inTop10, b.formats.video + "%", b.formats.image + "%", b.avgLiveDays == null ? "—" : b.avgLiveDays, b.rising, b.scaled].forEach(function (x) { tr.appendChild(el("td", "num", String(x))); });
+      tr.appendChild(el("td", null, b.topCta ? b.topCta[0] + " (" + b.topCta[1] + ")" : "—")); tr.appendChild(el("td", null, b.topSite ? b.topSite[0] : "—"));
+      t.appendChild(tr);
+    });
+    wrap.appendChild(t); p.appendChild(wrap);
+    var cards = el("div", "bcards");
+    B.forEach(function (b) {
+      var c = el("div", "bcard"), h = el("h3", null, b.name); if (b.watched) h.appendChild(el("span", "pill lav", b.self ? "you" : "watching")); c.appendChild(h);
+      c.appendChild(el("div", null, b.ads + " ads in the latest scans · best placement #" + b.bestRank + " · " + b.inTop10 + " in the top 10 · " + b.formats.video + "% video"));
+      if (b.bestAd) { c.appendChild(el("b", null, "Best-placed ad (#" + b.bestAd.rank + ", " + b.bestAd.media + ", " + (b.bestAd.liveDays != null ? b.bestAd.liveDays + " days live" : "") + ")")); c.appendChild(el("q", null, b.bestAd.copy[0] || "(no text)")); }
+      if (b.longest) { c.appendChild(el("b", null, "Longest-running ad: " + b.longest.days + " days")); c.appendChild(el("q", null, b.longest.copy || "(no text)")); }
+      if (b.hooks && b.hooks.length > 1) { c.appendChild(el("b", null, "Opening lines of their top ads")); var ol = el("ol"); ol.style.margin = "0"; b.hooks.forEach(function (x) { ol.appendChild(el("li", null, x)); }); c.appendChild(ol); }
+      cards.appendChild(c);
+    });
+    p.appendChild(cards);
+  }
+
+  var aSort = { k: "best", dir: -1 };
+  function drawAds() {
+    var t = $("aTable"); t.textContent = "";
+    var q = $("aFind").value.toLowerCase(), m = $("aMedia").value;
+    var rows = (D.ads || []).filter(function (a) { return (!m || a.media === m) && (!q || (a.advertiser + " " + a.copy.join(" ") + " " + a.cta + " " + a.host).toLowerCase().indexOf(q) >= 0); });
+    rows.sort(function (a, b) { var x = a[aSort.k], y = b[aSort.k]; x = x == null ? -1 : x; y = y == null ? -1 : y; return (typeof x === "string" ? x.localeCompare(y) : x - y) * aSort.dir; });
+    $("aCount").textContent = rows.length + " ads";
+    var cols = [["Score", "best", 1], ["Advertiser", "advertiser"], ["Category", "category"], ["Format", "media"], ["Placement", "rank", 1], ["Momentum", "momentum", 1], ["Staying", "held", 1], ["Days live", "liveDays", 1], ["Copies", "copies", 1], ["CTA", "cta"], ["", ""]];
+    var hd = el("tr");
+    cols.forEach(function (c) { var th = el("th", c[2] ? "num" : "", c[0] + (aSort.k === c[1] && c[1] ? (aSort.dir < 0 ? " ↓" : " ↑") : "")); if (c[1]) th.onclick = function () { aSort = { k: c[1], dir: aSort.k === c[1] ? -aSort.dir : (c[1] === "rank" ? 1 : -1) }; drawAds(); }; hd.appendChild(th); });
+    t.appendChild(hd);
+    if (!rows.length) { var tr0 = el("tr"), td0 = el("td", null, (D.ads || []).length ? "No ads match." : NO_SCANS); td0.colSpan = cols.length; tr0.appendChild(td0); t.appendChild(tr0); return; }
+    rows.slice(0, 200).forEach(function (a) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "num", String(a.best)));
+      var n = el("td"); n.appendChild(el("b", null, a.advertiser)); var bg = badge(a); if (bg) { bg.style.marginLeft = "6px"; n.appendChild(bg); } n.appendChild(el("div", "cp", (a.copy[0] || "").slice(0, 140))); tr.appendChild(n);
+      tr.appendChild(el("td", null, a.category)); tr.appendChild(el("td", null, a.media));
+      tr.appendChild(el("td", "num", "#" + a.rank + " / " + a.of)); tr.appendChild(el("td", "num", a.momentum ? "+" + a.momentum : "—")); tr.appendChild(el("td", "num", a.held + "%"));
+      tr.appendChild(el("td", "num", a.liveDays == null ? "—" : String(a.liveDays))); tr.appendChild(el("td", "num", String(a.copies))); tr.appendChild(el("td", null, a.cta || "—"));
+      var lk = el("td"), l = el("a", null, "Ad ↗"); l.href = a.link; l.target = "_blank"; l.rel = "noopener"; lk.appendChild(l); tr.appendChild(lk);
+      t.appendChild(tr);
+    });
+  }
+  $("aFind").oninput = drawAds; $("aMedia").onchange = drawAds;
+
+  function drawAll() {
+    $("nVid").textContent = (D.videos || []).length; $("nBr").textContent = (D.brands || []).filter(function (b) { return b.ads; }).length; $("nAds").textContent = (D.ads || []).length;
+    var cs = $("vCat"), cur = cs.value; while (cs.options.length > 1) cs.remove(1);
+    (D.overview || []).forEach(function (o) { var op = el("option", null, o.category); op.value = o.key; cs.appendChild(op); }); cs.value = cur;
+    drawOverview(); drawVideos(); drawBrands(); drawAds();
+  }
+
+  /* ---------- Ask Ferum ---------- */
   var PROMPTS = [
+    ["Video ranking", "Rank the top 5 competitor videos and tell me what each one does in the first 3 seconds."],
     ["Scaling now", "Which competitor ads are scaling this week, and what do they have in common?"],
-    ["Diagnose", "Which of our ads is underperforming and why?"],
     ["Kill / iterate / scale", "Should we kill, iterate or scale our current ads?"],
     ["Untested angles", "Which angles are competitors running that we haven't tried?"],
     ["Hooks", "Give me 5 hooks for this week based on what's winning."],
@@ -278,40 +581,6 @@ h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);ma
   function drawPrompts(show) {
     var p = $("prompts"); p.textContent = ""; if (!show) return;
     PROMPTS.forEach(function (x) { var b = el("button", "pq"); b.type = "button"; b.appendChild(el("small", null, x[0])); b.appendChild(el("span", null, x[1])); b.onclick = function () { send(x[1]); }; p.appendChild(b); });
-  }
-  function drawSignals(sig) {
-    var w = $("wall"); w.textContent = "";
-    if (!sig || !sig.length) { w.appendChild(el("div", "empty", "No signals yet. Run a Trending-ads scan (Panel → Trending ads → Send to Ferum) and tag your ads with utm_content.")); return; }
-    sig.forEach(function (s) { var c = el("span", "sig " + s.kind + (s.tone === "bad" ? " bad" : "")); c.appendChild(el("i")); c.appendChild(document.createTextNode(s.text)); w.appendChild(c); });
-  }
-  function daysSince(s) { var t = Date.parse(s); return isNaN(t) ? null : Math.max(0, Math.round((Date.now() - t) / 864e5)); }
-  function adCard(a) {
-    var c = el("div", "adc"), im = el("div", "im");
-    if (a.img && /^https:/.test(a.img)) im.style.backgroundImage = "url(\"" + a.img.replace(/"/g, "%22") + "\")";
-    im.appendChild(el("span", "tag v " + a.verdict, a.verdict)); im.appendChild(el("span", "pill md", a.media));
-    c.appendChild(im);
-    var bd = el("div", "bd"); bd.appendChild(el("div", "nm", a.advertiser + (a.self ? " (you)" : "")));
-    var tags = el("div", "chips"); var d = daysSince(a.start);
-    if (d != null) tags.appendChild(el("span", "pill " + (d >= 30 ? "good" : "grey"), "Active " + d + " days"));
-    if (a.copies > 1) tags.appendChild(el("span", "pill lav", a.copies + " copies"));
-    tags.appendChild(el("span", "pill grey", a.category));
-    bd.appendChild(tags);
-    if (a.copy) bd.appendChild(el("div", "cp", a.copy));
-    var rows = el("div", "rows");
-    function row(l, v, dl, tone) { var r = el("div", "row"); r.appendChild(el("span", null, l)); var b = el("b", null, v); if (dl) b.appendChild(el("span", "dl " + tone, dl)); r.appendChild(b); rows.appendChild(r); }
-    row("Placement", "#" + a.rank + " of " + a.of, "top " + Math.max(1, 100 - a.impressions) + "%", a.impressions >= 60 ? "good" : "neutral");
-    row("Momentum", a.rising ? "+" + a.rising + " pts" : "flat", "", "neutral");
-    row("Held top 40%", a.held + "% of scans", "", "neutral");
-    if (a.cta) row("CTA", a.cta, "", "neutral");
-    bd.appendChild(rows); c.appendChild(bd); return c;
-  }
-  function drawBoard(b) {
-    var big = $("board"), small = $("boardSmall"); big.textContent = ""; small.textContent = "";
-    if (!b || !b.length) { small.appendChild(el("p", "muted", S.watch.length > 1 ? "None of the brands you watch are in the latest scans yet." : "Pick brands to watch to see their ads here.")); return; }
-    var mini = el("div", "minis");
-    b.slice(0, 5).forEach(function (a) { var m = el("div", "mini"); m.appendChild(el("span", "rk", "#" + a.rank)); m.appendChild(el("span", null, a.advertiser)); m.appendChild(el("span", "tag " + a.verdict, a.verdict)); m.lastChild.style.marginLeft = "auto"; mini.appendChild(m); });
-    small.appendChild(mini);
-    b.slice(0, 6).forEach(function (a) { big.appendChild(adCard(a)); });
   }
   function answerCard(q, m) {
     var c = el("div", "qa"), hd = el("div", "hd"); var lg = el("div", "logo"); lg.appendChild(el("i")); lg.appendChild(document.createTextNode("Ferum AI")); hd.appendChild(lg);
@@ -339,7 +608,7 @@ h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);ma
   }
   var busy = false;
   function send(q) {
-    q = String(q || "").trim(); if (!q || busy) return; busy = true; $("askBtn").disabled = true; $("q").value = "";
+    q = String(q || "").trim(); if (!q || busy) return; busy = true; tab("chat"); $("askBtn").disabled = true; $("q").value = "";
     drawPrompts(false);
     var card = answerCard(q, null); $("thread").appendChild(card); card.scrollIntoView({ behavior: "smooth", block: "start" });
     api("/ask", { q: q }).then(function (d) {
@@ -359,13 +628,15 @@ h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);ma
       $("brandTag").textContent = d.brand ? d.brand.name + (d.brand.industry ? " · " + d.brand.industry : "") : "Ferum AI";
       var live = (d.data || []).filter(function (x) { return !x.empty; }).length;
       $("dataNote").textContent = (d.aiReady ? "" : "AI not connected (add the Gemini key in Settings) · ") + live + " data source" + (live === 1 ? "" : "s") + " live";
-      drawSignals(d.signals); drawBoard(d.board); drawThread(d.chat || []);
+      D = d; drawAll(); drawThread(d.chat || []);
       return d;
     });
   }
   load().then(function (d) {
     var h = location.hash.slice(1);
     stage(["brand", "watch", "ask"].indexOf(h) >= 0 ? h : !d.brand ? "brand" : (d.watch || []).length < 2 ? "watch" : "ask");
+    var t = "overview"; try { t = localStorage.getItem("ferum_strategy_tab") || t; } catch (e) {}
+    tab(TABS.indexOf(t) >= 0 ? t : "overview");
   });
 })();
 </script>
