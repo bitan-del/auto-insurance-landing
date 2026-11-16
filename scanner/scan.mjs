@@ -83,7 +83,13 @@ async function scanOne(job) {
       const b = page.getByRole("button", { name: label });
       if (await b.count().catch(() => 0)) { await b.first().click().catch(() => {}); break; }
     }
-    await page.waitForFunction(() => /Library ID:/.test(document.body.innerText), null, { timeout: 45000 });
+    try {
+      await page.waitForFunction(() => !!document.body && /Library ID:/.test(document.body.innerText), null, { timeout: 45000 });
+    } catch (e) {
+      // say what Meta showed instead (a login wall, a block page, an empty result), so the fix is obvious
+      const seen = await page.evaluate(() => (document.title + " | " + location.href + " | " + (document.body ? document.body.innerText.slice(0, 200) : "")).replace(/\s+/g, " ")).catch(() => "");
+      throw new Error("no ads on the page: " + seen);
+    }
     const seen = new Map();
     let stall = 0;
     while (seen.size < MAX && stall < 6) {
@@ -94,7 +100,7 @@ async function scanOne(job) {
       await page.waitForTimeout(2200);
     }
     const ads = [...seen.values()].slice(0, MAX);
-    const total = await page.evaluate(() => { const m = document.body.innerText.match(/~?([\d,]+) results/); return m ? Number(m[1].replace(/,/g, "")) : null; });
+    const total = await page.evaluate(() => { const m = (document.body ? document.body.innerText : "").match(/~?([\d,]+) results/); return m ? Number(m[1].replace(/,/g, "")) : null; });
     log(job.key, "→", ads.length, "ads in", Math.round((Date.now() - t0) / 1000) + "s");
     const r = await fetch(APP + "/api/internal/trends/ingest", {
       method: "POST", headers: { "Content-Type": "application/json", "X-Scanner-Key": KEY },
