@@ -45,6 +45,7 @@ import { createOffers } from "./offers.js";
 import { createAffiliateHome } from "./affiliate-home.js";
 import { createJevCompare } from "./jev-compare.js";
 import { createTrends } from "./trends.js";
+import { createStrategist } from "./strategist.js";
 import { sourceOf, metaPlatform } from "./attribution.js";
 import { attributionRollupRepair, ATTRIBUTION_VERSION } from "./attribution-rollup.js";
 
@@ -10309,6 +10310,7 @@ const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, se
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 // Trending ads: daily Meta Ad Library scans per category, ranked 4 ways (trends.js + the scanner container).
 const trends = createTrends({ db, isAuthed, send, readBody, getSetting, setSetting });
+const strategist = createStrategist({ db, isAuthed, send, readBody, getSetting, setSetting, trends, categories: trends.categories });
 
 const handleRequest = async (req, res) => {
   const url = req.url || "/";
@@ -10324,6 +10326,7 @@ const handleRequest = async (req, res) => {
   if (await affiliateHome.handle(req, res, method, url)) return;
   if (await jevCompare.handle(req, res, method, url)) return;
   if (await trends.handle(req, res, method, url)) return;
+  if (await strategist.handle(req, res, method, url)) return;
 
 
 
@@ -27552,6 +27555,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
     <a class="tab" href="/admin/leads" style="text-decoration:none;display:inline-flex;align-items:center">Leads</a>
     <a class="tab" href="/admin/clicks" style="text-decoration:none;display:inline-flex;align-items:center">Click-outs</a>
     <a class="tab" href="/admin/trends" style="text-decoration:none;display:inline-flex;align-items:center">Trending ads</a>
+    <a class="tab" href="/admin/strategy" style="text-decoration:none;display:inline-flex;align-items:center">Strategy</a>
     <div class="navgroup"><button class="navtop">Insights<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
       <button class="tab" id="tabAnalytics" onclick="showTab('analytics')">Analytics</button>
       <button class="tab" id="tabAdalerts" onclick="showTab('adalerts')">Ad alerts<span id="aaBadge" hidden style="margin-left:6px;background:var(--green);color:#fff;border-radius:99px;padding:1px 7px;font-size:.68rem;font-weight:700"></span></button>
@@ -32946,6 +32950,7 @@ function homeShortcutsHtml(j){
     ['href="/api/admin/leads.csv"',"Download leads (CSV)","completed leads with consent"],
     ['href="/admin/clicks"',"Click-outs","ZIP check, offer link, states"],
     ['href="/admin/trends"',"Trending ads","what is winning on Meta in our categories"],
+    ['href="/admin/strategy"',"Strategy","ask Ferum what to test next, from your real data"],
     ['href="/offers/auto-insurance" target="_blank" rel="noopener"',"Offers page ↗","what a lead sees after the form"],
     ['href="/auto-insurance" target="_blank" rel="noopener"',"Ad landing page ↗","/auto-insurance"],
     ['onclick="showTab(&#39;analytics&#39;);asetGo(&#39;ads&#39;)"',"Creative predictor","which ad will bring more leads"],

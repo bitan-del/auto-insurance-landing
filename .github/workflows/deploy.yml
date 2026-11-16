@@ -47,6 +47,8 @@ jobs:
           node --test tools/jev-compare-fixture.mjs
           # trending ads: ingest guard, the four rankings, tags
           node --test tools/trends-fixture.mjs
+          # strategy: brand from a website, watchlist, answers grounded in scans with sources (stub Gemini)
+          node --test tools/strategist-fixture.mjs
 
       - name: Skip deploy (no VPS configured yet)
         if: env.VPS_HOST == ''

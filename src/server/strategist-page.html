@@ -1,0 +1,372 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strategy — Ferum AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#15142A;--ink2:#2b2850;--mut:#6b6788;--line:#e7e3f3;--bg:#f6f5fb;--card:#fff;--lav:#8B80FF;--lav-d:#5B4CF0;--lav-l:#efedff;
+  --good:#0f9d6b;--good-l:#e3f7ef;--bad:#d9434b;--bad-l:#fdecee;--warn:#c27a0e;--warn-l:#fdf3e1;--sh:0 1px 2px rgba(21,20,42,.04),0 8px 24px rgba(21,20,42,.06)}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+a{color:var(--lav-d)}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 20px;background:rgba(246,245,251,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.logo{font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}.logo i{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--lav),var(--lav-d));display:inline-block}
+.stages{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px;margin:0 auto}
+.stages button{border:0;background:none;padding:7px 14px;border-radius:99px;font-weight:600;color:var(--mut);cursor:pointer;display:flex;gap:8px;align-items:center}
+.stages button b{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--lav-l);color:var(--lav-d)}
+.stages button.on{background:var(--ink);color:#fff}.stages button.on b{background:var(--lav);color:#fff}
+.stages button.done b{background:var(--good);color:#fff}
+header .back{font-size:13px;color:var(--mut);text-decoration:none}
+@media(max-width:640px){header{flex-wrap:wrap;padding:10px 12px}.stages{order:3;width:100%;justify-content:space-between}.stages button{padding:6px 8px;font-size:12px;gap:5px}header .back{margin-left:auto}h1{font-size:28px}.adc .im{height:80px}}
+main{max-width:1180px;margin:0 auto;padding:26px 16px 80px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--lav-d);background:var(--lav-l);border-radius:99px;padding:5px 12px}
+.eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--lav-d)}
+h1{font-size:34px;line-height:1.1;letter-spacing:-.03em;margin:12px 0 6px} h1 em{font-style:normal;color:var(--lav-d)}
+h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);margin:0 0 18px;max-width:640px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:18px}
+.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff;display:inline-flex;gap:8px;align-items:center}
+.btn.lav{background:var(--lav-d)} .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)} .btn:disabled{opacity:.5;cursor:default}
+.err{color:var(--bad);font-size:13px;margin-top:8px} .muted{color:var(--mut);font-size:12px}
+.hide{display:none!important}
+/* ---- brand ---- */
+.urlbox{display:flex;gap:10px;padding:8px;border-radius:16px;background:#fff;border:1px solid var(--line);box-shadow:var(--sh);max-width:680px}
+.urlbox input{flex:1;border:0;outline:0;padding:10px 12px;font-size:16px;min-width:0}
+.reading{margin-top:18px;display:grid;gap:8px;max-width:680px}
+.reading div{display:flex;gap:10px;align-items:center;color:var(--mut)} .reading div.on{color:var(--ink);font-weight:600} .reading div.ok{color:var(--good)}
+.reading div:before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid currentColor}
+.reading div.on:before{border-color:var(--lav-d);border-top-color:transparent;animation:spin .8s linear infinite} .reading div.ok:before{background:currentColor}
+@keyframes spin{to{transform:rotate(360deg)}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px} @media(max-width:860px){.two{grid-template-columns:1fr}}
+.field{display:grid;gap:4px;margin-bottom:12px} .field>span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.field input,.field textarea{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:#fbfaff;outline:0;width:100%;resize:vertical}
+.field input:focus,.field textarea:focus{border-color:var(--lav);background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 10px;background:var(--lav-l);color:var(--lav-d);font-size:12px;font-weight:600}
+.chip button{border:0;background:none;cursor:pointer;color:inherit;padding:0;font-size:14px;line-height:1}
+.chips input{border:1px dashed var(--line);border-radius:99px;padding:5px 10px;font-size:12px;outline:0;min-width:140px}
+.usp{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#fbfaff;border:1px solid var(--line);margin-bottom:6px;font-size:13px}
+.usp b{color:var(--lav-d)} .usp button{margin-left:auto;border:0;background:none;cursor:pointer;color:var(--mut)}
+.actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;align-items:center}
+/* ---- watch ---- */
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.wc{position:relative;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:16px;padding:14px;cursor:pointer;display:grid;gap:6px;box-shadow:var(--sh)}
+.wc.on{border-color:var(--lav-d);background:linear-gradient(180deg,#fff,#f7f5ff)}
+.wc .tick{position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:7px;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px;color:#fff}
+.wc.on .tick{background:var(--lav-d);border-color:var(--lav-d)}
+.wc .nm{font-weight:700;font-size:15px;padding-right:28px} .wc .dm{font-size:12px;color:var(--mut)} .wc .why{font-size:12px;color:var(--ink2)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 9px;font-size:11px;font-weight:700;width:max-content}
+.pill.good{background:var(--good-l);color:var(--good)} .pill.bad{background:var(--bad-l);color:var(--bad)} .pill.lav{background:var(--lav-l);color:var(--lav-d)} .pill.warn{background:var(--warn-l);color:var(--warn)} .pill.grey{background:#f1f0f6;color:var(--mut)}
+.self{border-style:dashed}
+.addrow{display:flex;gap:8px;margin-top:14px;max-width:520px} .addrow input{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:0}
+/* ---- ask ---- */
+.ask-top{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;align-items:start} @media(max-width:960px){.ask-top{grid-template-columns:1fr}}
+.signals{background:radial-gradient(120% 120% at 0% 0%,#2f2a78,#15142A 70%);border-radius:20px;padding:18px;color:#fff;min-height:220px;position:relative;overflow:hidden}
+.signals h3{margin:0 0 2px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#b9b4ff} .signals p{margin:0 0 14px;color:#cfcbef;font-size:13px}
+.wall{display:flex;flex-wrap:wrap;gap:8px}
+.sig{display:inline-flex;align-items:center;gap:8px;background:#fff;color:var(--ink);border-radius:10px;padding:7px 11px;font-size:13px;font-weight:500;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.sig:nth-child(3n){transform:rotate(-1.2deg)} .sig:nth-child(4n+1){transform:rotate(.8deg)}
+.sig i{width:8px;height:8px;border-radius:50%;background:var(--lav)} .sig.funnel i{background:#f59e0b} .sig.watch i{background:#22c55e} .sig.bad i{background:var(--bad)}
+.empty{color:#cfcbef;font-size:13px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:16px}
+.adc{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--sh);display:flex;flex-direction:column}
+.adc .im{height:120px;background:#eceaf6 center/cover no-repeat;position:relative}
+.adc .im .v{position:absolute;top:10px;left:10px} .adc .im .md{position:absolute;top:10px;right:10px;background:rgba(21,20,42,.75);color:#fff}
+.adc .bd{padding:12px 14px;display:grid;gap:8px}
+.adc .nm{font-weight:700} .adc .cp{font-size:12px;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rows{display:grid;gap:5px;border-top:1px solid var(--line);padding-top:8px}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:13px;gap:8px} .row span{color:var(--mut)} .row b{font-weight:700}
+.dl{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px} .dl.good{color:var(--good);background:var(--good-l)} .dl.bad{color:var(--bad);background:var(--bad-l)} .dl.neutral{color:var(--mut);background:#f1f0f6}
+.chat{margin-top:22px}
+.prompts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:14px}
+.pq{text-align:left;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;cursor:pointer;box-shadow:var(--sh);display:grid;gap:4px}
+.pq:hover{border-color:var(--lav)} .pq small{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d)}
+.thread{display:grid;gap:14px}
+.qa{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);overflow:hidden}
+.qa .hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.qa .hd .logo i{width:18px;height:18px;border-radius:6px} .qa .hd .logo{font-size:13px}
+.qa .q{margin-left:auto;background:linear-gradient(135deg,var(--lav),var(--lav-d));color:#fff;border-radius:14px 14px 4px 14px;padding:8px 12px;font-weight:600;max-width:70%}
+.qa .bd{padding:14px 16px;display:grid;gap:12px}
+.thinking{display:grid;gap:6px;color:var(--mut);font-size:13px} .thinking b{color:var(--lav-d);font-weight:600}
+.src{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--lav-l);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--lav-d)}
+.src span{background:#fff;border-radius:99px;padding:2px 9px;font-weight:600}
+.verdict{display:flex;gap:10px;align-items:flex-start;font-size:15px} .verdict b{font-weight:700}
+.tag{font-size:11px;font-weight:800;letter-spacing:.06em;border-radius:7px;padding:3px 8px;flex:none}
+.tag.SCALE,.tag.RISING,.tag.PROVEN{background:var(--good-l);color:var(--good)} .tag.KILL{background:var(--bad-l);color:var(--bad)}
+.tag.ITERATE,.tag.TEST,.tag.STRONG{background:var(--lav-l);color:var(--lav-d)} .tag.WATCH,.tag.STEADY,.tag.NEW{background:#f1f0f6;color:var(--mut)} .tag.NEED{background:var(--warn-l);color:var(--warn)}
+.mt{display:grid;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mt .row{padding:9px 12px;background:#fcfbff} .mt .row:nth-child(even){background:#fff}
+.tbl h4{margin:0 0 6px;font-size:13px} .tbl .row{padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px;background:#fcfbff}
+.minis{display:grid;gap:6px} .mini{display:flex;gap:10px;align-items:center;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.mini .rk{font-weight:800;color:var(--lav-d);min-width:34px}
+.read{display:flex;gap:10px;background:#fffdf5;border:1px solid #f4e6bf;border-radius:12px;padding:10px 12px;font-size:13px} .read b{color:var(--warn)}
+.next ol{margin:4px 0 0;padding-left:20px} .next li{margin-bottom:3px}
+.conf{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mut)} .conf div{flex:1;height:5px;border-radius:9px;background:#efedf6;overflow:hidden} .conf div i{display:block;height:100%;background:var(--good)}
+.fu{display:flex;flex-wrap:wrap;gap:6px} .fu button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer} .fu button:hover{border-color:var(--lav)}
+.composer{position:sticky;bottom:14px;margin-top:16px;display:flex;gap:8px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 10px 30px rgba(21,20,42,.12)}
+.composer textarea{flex:1;border:0;outline:0;resize:none;padding:8px 10px;min-height:42px;max-height:140px}
+.miss{font-size:12px;color:var(--warn);background:var(--warn-l);border-radius:10px;padding:8px 10px}
+.brandline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+</style></head><body>
+<header>
+  <div class="logo"><i></i>Ferum Strategy</div>
+  <nav class="stages" id="stages">
+    <button data-s="brand"><b>1</b>Brand</button>
+    <button data-s="watch"><b>2</b>Who to watch</button>
+    <button data-s="ask"><b>3</b>Ask Ferum</button>
+  </nav>
+  <a class="back" href="/admin">← Panel</a>
+</header>
+<main>
+  <!-- 1 brand -->
+  <section id="s-brand" class="hide">
+    <span class="eyebrow">Step 1 · Brand</span>
+    <h1>Start with your <em>website</em>.</h1>
+    <p class="sub">Ferum reads the page and drafts who you are — you check it and fix anything before it's saved. Every answer later is built on this.</p>
+    <form class="urlbox" id="urlForm"><input id="url" placeholder="smartratefind.com" autocomplete="off"><button class="btn lav" id="readBtn">Read my site →</button></form>
+    <div class="err" id="urlErr"></div>
+    <div class="reading hide" id="reading"><div>Opening the page</div><div>Finding name, industry and audience</div><div>Drafting story, product lines and USPs</div></div>
+    <div id="brandForm" class="hide">
+      <div class="two">
+        <div class="card"><h2>Identity</h2><p class="muted" style="margin:0 0 12px">Who you are, in a line.</p>
+          <label class="field"><span>Brand name</span><input data-k="name"></label>
+          <label class="field"><span>Industry</span><input data-k="industry"></label>
+          <label class="field"><span>Tagline</span><input data-k="tagline"></label>
+          <label class="field"><span>What you do</span><textarea rows="3" data-k="context"></textarea></label>
+          <label class="field"><span>Who buys</span><textarea rows="2" data-k="audience"></textarea></label>
+        </div>
+        <div class="card"><h2>Essence</h2><p class="muted" style="margin:0 0 12px">What the ads should be built from.</p>
+          <label class="field"><span>Brand story</span><textarea rows="4" data-k="story"></textarea></label>
+          <div class="field"><span>Product lines</span><div class="chips" id="cats"></div></div>
+          <div class="field"><span>Why people choose you</span><div id="usps"></div><input id="uspAdd" placeholder="Add a selling point and press Enter"></div>
+        </div>
+      </div>
+      <div class="actions"><span class="err" id="brandErr"></span><button class="btn lav" id="saveBrand">Save and pick who to watch →</button></div>
+    </div>
+  </section>
+
+  <!-- 2 watch -->
+  <section id="s-watch" class="hide">
+    <span class="eyebrow">Step 2 · Who to watch</span>
+    <h1>Pick who to <em>watch</em>.</h1>
+    <p class="sub">Your own brand plus the competitors whose ads Ferum should follow. The ones marked "in your scans" already show up in Trending ads, with real placements.</p>
+    <div class="wgrid" id="wgrid"></div>
+    <p class="muted" id="sugNote"></p>
+    <form class="addrow" id="addForm"><input id="addName" placeholder="Add a brand by name"><button class="btn ghost">Add</button></form>
+    <div class="actions"><span class="err" id="watchErr"></span><button class="btn lav" id="saveWatch">Save watchlist →</button></div>
+  </section>
+
+  <!-- 3 ask -->
+  <section id="s-ask" class="hide">
+    <div class="brandline"><span class="eyebrow" id="brandTag">Ferum AI</span><span class="muted" id="dataNote"></span></div>
+    <h1>Know what to test <em>next</em>.</h1>
+    <p class="sub">Answers come only from your scans, your watchlist and your own funnel — each one shows what it used.</p>
+    <div class="ask-top">
+      <div class="signals"><h3>Signals</h3><p>Everything Ferum is seeing right now.</p><div class="wall" id="wall"></div></div>
+      <div class="card"><h2>Watched ads</h2><p class="muted" style="margin:0 0 10px">Best-placed ads from brands you follow, from the latest scans.</p><div id="boardSmall"></div></div>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="chat">
+      <div class="prompts" id="prompts"></div>
+      <div class="thread" id="thread"></div>
+      <form class="composer" id="askForm"><textarea id="q" rows="1" placeholder="Ask about competitors, creatives, angles…"></textarea><button class="btn lav" id="askBtn">Ask</button></form>
+      <p class="muted" style="text-align:right"><a href="#" id="clear">Clear conversation</a></p>
+    </div>
+  </section>
+</main>
+<script>
+(function () {
+  var S = { brand: null, watch: [], seen: [], sugg: [], picked: {} };
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function api(path, body) {
+    return fetch("/api/admin/strategy" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})
+      .then(function (r) { if (r.status === 401) { location.href = "/admin/login"; throw new Error("login"); } return r.json(); });
+  }
+  function stage(s) {
+    ["brand", "watch", "ask"].forEach(function (k) { $("s-" + k).classList.toggle("hide", k !== s); });
+    Array.prototype.forEach.call(document.querySelectorAll("#stages button"), function (b) {
+      b.classList.toggle("on", b.dataset.s === s);
+      b.classList.toggle("done", (b.dataset.s === "brand" && !!S.brand) || (b.dataset.s === "watch" && S.watch.length > 1));
+    });
+    if (location.hash !== "#" + s) history.replaceState(null, "", "#" + s);
+    if (s === "watch") loadSuggestions();
+    window.scrollTo(0, 0);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#stages button"), function (b) { b.onclick = function () { stage(b.dataset.s); }; });
+
+  /* ---------- 1 brand ---------- */
+  var draft = { categories: [], usps: [] };
+  function fillBrand(b) {
+    draft = JSON.parse(JSON.stringify(b || {})); draft.categories = draft.categories || []; draft.usps = draft.usps || [];
+    Array.prototype.forEach.call(document.querySelectorAll("#brandForm [data-k]"), function (i) { i.value = draft[i.dataset.k] || ""; i.oninput = function () { draft[i.dataset.k] = i.value; }; });
+    if (draft.url) $("url").value = draft.url;
+    drawChips(); drawUsps(); $("brandForm").classList.remove("hide");
+  }
+  function drawChips() {
+    var box = $("cats"); box.textContent = "";
+    draft.categories.forEach(function (c, i) { var ch = el("span", "chip", c); var x = el("button", null, "×"); x.type = "button"; x.onclick = function () { draft.categories.splice(i, 1); drawChips(); }; ch.appendChild(x); box.appendChild(ch); });
+    var inp = el("input"); inp.placeholder = "+ add";
+    inp.onkeydown = function (e) { if (e.key === "Enter" && inp.value.trim()) { e.preventDefault(); draft.categories.push(inp.value.trim()); drawChips(); $("cats").lastChild.focus(); } };
+    box.appendChild(inp);
+  }
+  function drawUsps() {
+    var box = $("usps"); box.textContent = "";
+    draft.usps.forEach(function (u, i) { var r = el("div", "usp"); r.appendChild(el("b", null, "✦")); r.appendChild(el("span", null, u)); var x = el("button", null, "×"); x.type = "button"; x.onclick = function () { draft.usps.splice(i, 1); drawUsps(); }; r.appendChild(x); box.appendChild(r); });
+  }
+  $("uspAdd").onkeydown = function (e) { if (e.key === "Enter" && this.value.trim()) { e.preventDefault(); draft.usps.push(this.value.trim()); this.value = ""; drawUsps(); } };
+  $("urlForm").onsubmit = function (e) {
+    e.preventDefault(); $("urlErr").textContent = "";
+    var steps = $("reading").children, i = 0; $("reading").classList.remove("hide"); $("readBtn").disabled = true;
+    Array.prototype.forEach.call(steps, function (s) { s.className = ""; }); steps[0].className = "on";
+    var t = setInterval(function () { if (i < steps.length - 1) { steps[i].className = "ok"; i++; steps[i].className = "on"; } }, 2200);
+    api("/fetch", { url: $("url").value }).then(function (d) {
+      clearInterval(t); $("readBtn").disabled = false;
+      if (!d.ok) { $("reading").classList.add("hide"); $("urlErr").textContent = d.error || "Couldn't read that site."; return; }
+      Array.prototype.forEach.call(steps, function (s) { s.className = "ok"; });
+      if (d.note) $("urlErr").textContent = d.note;
+      fillBrand(d.brand);
+    }).catch(function (er) { clearInterval(t); $("readBtn").disabled = false; $("urlErr").textContent = er.message; });
+  };
+  $("saveBrand").onclick = function () {
+    $("brandErr").textContent = "";
+    api("/brand", { brand: draft }).then(function (d) {
+      if (!d.ok) { $("brandErr").textContent = d.error; return; }
+      S.brand = d.brand; return load().then(function () { stage("watch"); });
+    });
+  };
+
+  /* ---------- 2 watch ---------- */
+  var sugLoaded = false;
+  function loadSuggestions() {
+    drawWatch();
+    if (sugLoaded) return; sugLoaded = true;
+    $("sugNote").textContent = "Finding competitors…";
+    api("/suggest", {}).then(function (d) { S.sugg = d.suggestions || []; $("sugNote").textContent = S.sugg.length ? "" : "No suggestions yet — add brands by name, or run a Trending-ads scan first."; drawWatch(); });
+  }
+  function key(n) { return String(n).toLowerCase(); }
+  function drawWatch() {
+    var g = $("wgrid"); g.textContent = "";
+    var all = [], have = {};
+    S.watch.forEach(function (w) { have[key(w.name)] = 1; all.push({ name: w.name, domain: w.domain, self: w.self, why: w.self ? "Your brand" : "", ads: (S.seen.filter(function (s) { return key(s.name) === key(w.name); })[0] || {}).ads || 0 }); });
+    S.sugg.forEach(function (s) { if (!have[key(s.name)]) all.push(s); });
+    all.forEach(function (w) {
+      var on = w.self || !!S.picked[key(w.name)];
+      var c = el("button", "wc" + (on ? " on" : "") + (w.self ? " self" : "")); c.type = "button";
+      c.appendChild(el("span", "tick", on ? "✓" : ""));
+      c.appendChild(el("div", "nm", w.name));
+      if (w.domain) c.appendChild(el("div", "dm", w.domain));
+      if (w.why) c.appendChild(el("div", "why", w.why));
+      c.appendChild(w.ads ? el("span", "pill good", w.ads + " ads in your scans" + (w.bestRank ? " · best #" + w.bestRank : "")) : el("span", "pill grey", w.self ? "your brand" : "not in scans yet"));
+      if (!w.self) c.onclick = function () { var k = key(w.name); if (S.picked[k]) delete S.picked[k]; else S.picked[k] = { name: w.name, domain: w.domain || "" }; drawWatch(); };
+      g.appendChild(c);
+    });
+  }
+  $("addForm").onsubmit = function (e) { e.preventDefault(); var n = $("addName").value.trim(); if (!n) return; S.picked[key(n)] = { name: n, domain: "" }; if (!S.sugg.some(function (s) { return key(s.name) === key(n); })) S.sugg.unshift({ name: n, why: "Added by you" }); $("addName").value = ""; drawWatch(); };
+  $("saveWatch").onclick = function () {
+    var own = S.watch.filter(function (w) { return w.self; });
+    var list = own.concat(Object.keys(S.picked).map(function (k) { return S.picked[k]; }));
+    api("/watch", { watch: list }).then(function (d) { if (!d.ok) { $("watchErr").textContent = d.error; return; } load().then(function () { stage("ask"); }); });
+  };
+
+  /* ---------- 3 ask ---------- */
+  var PROMPTS = [
+    ["Scaling now", "Which competitor ads are scaling this week, and what do they have in common?"],
+    ["Diagnose", "Which of our ads is underperforming and why?"],
+    ["Kill / iterate / scale", "Should we kill, iterate or scale our current ads?"],
+    ["Untested angles", "Which angles are competitors running that we haven't tried?"],
+    ["Hooks", "Give me 5 hooks for this week based on what's winning."],
+    ["Formats", "Video, image or carousel — what should our next 3 creatives be?"]
+  ];
+  function drawPrompts(show) {
+    var p = $("prompts"); p.textContent = ""; if (!show) return;
+    PROMPTS.forEach(function (x) { var b = el("button", "pq"); b.type = "button"; b.appendChild(el("small", null, x[0])); b.appendChild(el("span", null, x[1])); b.onclick = function () { send(x[1]); }; p.appendChild(b); });
+  }
+  function drawSignals(sig) {
+    var w = $("wall"); w.textContent = "";
+    if (!sig || !sig.length) { w.appendChild(el("div", "empty", "No signals yet. Run a Trending-ads scan (Panel → Trending ads → Send to Ferum) and tag your ads with utm_content.")); return; }
+    sig.forEach(function (s) { var c = el("span", "sig " + s.kind + (s.tone === "bad" ? " bad" : "")); c.appendChild(el("i")); c.appendChild(document.createTextNode(s.text)); w.appendChild(c); });
+  }
+  function daysSince(s) { var t = Date.parse(s); return isNaN(t) ? null : Math.max(0, Math.round((Date.now() - t) / 864e5)); }
+  function adCard(a) {
+    var c = el("div", "adc"), im = el("div", "im");
+    if (a.img && /^https:/.test(a.img)) im.style.backgroundImage = "url(\"" + a.img.replace(/"/g, "%22") + "\")";
+    im.appendChild(el("span", "tag v " + a.verdict, a.verdict)); im.appendChild(el("span", "pill md", a.media));
+    c.appendChild(im);
+    var bd = el("div", "bd"); bd.appendChild(el("div", "nm", a.advertiser + (a.self ? " (you)" : "")));
+    var tags = el("div", "chips"); var d = daysSince(a.start);
+    if (d != null) tags.appendChild(el("span", "pill " + (d >= 30 ? "good" : "grey"), "Active " + d + " days"));
+    if (a.copies > 1) tags.appendChild(el("span", "pill lav", a.copies + " copies"));
+    tags.appendChild(el("span", "pill grey", a.category));
+    bd.appendChild(tags);
+    if (a.copy) bd.appendChild(el("div", "cp", a.copy));
+    var rows = el("div", "rows");
+    function row(l, v, dl, tone) { var r = el("div", "row"); r.appendChild(el("span", null, l)); var b = el("b", null, v); if (dl) b.appendChild(el("span", "dl " + tone, dl)); r.appendChild(b); rows.appendChild(r); }
+    row("Placement", "#" + a.rank + " of " + a.of, "top " + Math.max(1, 100 - a.impressions) + "%", a.impressions >= 60 ? "good" : "neutral");
+    row("Momentum", a.rising ? "+" + a.rising + " pts" : "flat", "", "neutral");
+    row("Held top 40%", a.held + "% of scans", "", "neutral");
+    if (a.cta) row("CTA", a.cta, "", "neutral");
+    bd.appendChild(rows); c.appendChild(bd); return c;
+  }
+  function drawBoard(b) {
+    var big = $("board"), small = $("boardSmall"); big.textContent = ""; small.textContent = "";
+    if (!b || !b.length) { small.appendChild(el("p", "muted", S.watch.length > 1 ? "None of the brands you watch are in the latest scans yet." : "Pick brands to watch to see their ads here.")); return; }
+    var mini = el("div", "minis");
+    b.slice(0, 5).forEach(function (a) { var m = el("div", "mini"); m.appendChild(el("span", "rk", "#" + a.rank)); m.appendChild(el("span", null, a.advertiser)); m.appendChild(el("span", "tag " + a.verdict, a.verdict)); m.lastChild.style.marginLeft = "auto"; mini.appendChild(m); });
+    small.appendChild(mini);
+    b.slice(0, 6).forEach(function (a) { big.appendChild(adCard(a)); });
+  }
+  function answerCard(q, m) {
+    var c = el("div", "qa"), hd = el("div", "hd"); var lg = el("div", "logo"); lg.appendChild(el("i")); lg.appendChild(document.createTextNode("Ferum AI")); hd.appendChild(lg);
+    hd.appendChild(el("div", "q", q)); c.appendChild(hd);
+    var bd = el("div", "bd"); c.appendChild(bd);
+    if (!m) { var th = el("div", "thinking"); th.appendChild(el("b", null, "● Reading your signals…")); th.appendChild(el("span", null, "○ Cross-checking scans, watchlist and your funnel")); bd.appendChild(th); return c; }
+    if (m.error) { bd.appendChild(el("div", "err", m.error)); return c; }
+    var k = m.card || {};
+    if (m.sources && m.sources.length) { var s = el("div", "src"); s.appendChild(el("b", null, "Grounded in")); m.sources.forEach(function (x) { s.appendChild(el("span", null, x.label)); }); bd.appendChild(s); }
+    if (k.verdict) { var v = el("div", "verdict"); var t = k.verdict.tag || "WATCH"; v.appendChild(el("span", "tag " + t.split(" ")[0], t)); v.appendChild(el("b", null, k.verdict.line || "")); bd.appendChild(v); }
+    if (k.metrics && k.metrics.length) { var mt = el("div", "mt"); k.metrics.forEach(function (x) { var r = el("div", "row"); r.appendChild(el("span", null, x.label)); var b = el("b", null, x.value); if (x.delta) b.appendChild(el("span", "dl " + x.tone, x.delta)); r.appendChild(b); mt.appendChild(r); }); bd.appendChild(mt); }
+    if (k.table) { var tb = el("div", "tbl"); tb.appendChild(el("h4", null, k.table.title || "")); k.table.rows.forEach(function (x) { var r = el("div", "row"); r.appendChild(el("span", null, x.label)); var b = el("b", null, x.value || ""); if (x.badge) b.appendChild(el("span", "pill lav", x.badge)); b.lastChild && (b.lastChild.style.marginLeft = "6px"); r.appendChild(b); tb.appendChild(r); }); bd.appendChild(tb); }
+    if (k.ads && k.ads.length) { var mi = el("div", "minis"); k.ads.forEach(function (a) { var r = el("div", "mini"); r.appendChild(el("span", "rk", a.rank ? "#" + a.rank : "—")); var tx = el("div"); tx.appendChild(el("b", null, a.advertiser)); if (a.category) tx.appendChild(el("span", "muted", " · " + a.category)); if (a.note) tx.appendChild(el("div", "muted", a.note)); r.appendChild(tx); var tg = el("span", "tag " + a.tag, a.tag); tg.style.marginLeft = "auto"; r.appendChild(tg); mi.appendChild(r); }); bd.appendChild(mi); }
+    if (k.read) { var rd = el("div", "read"); rd.appendChild(el("span", null, "💡")); var p = el("div"); p.appendChild(el("b", null, "Creative read: ")); p.appendChild(document.createTextNode(k.read)); rd.appendChild(p); bd.appendChild(rd); }
+    if (k.next && k.next.length) { var nx = el("div", "next"); nx.appendChild(el("b", null, "Test this week")); var ol = el("ol"); k.next.forEach(function (x) { ol.appendChild(el("li", null, x)); }); nx.appendChild(ol); bd.appendChild(nx); }
+    if (m.missing && m.missing.length) bd.appendChild(el("div", "miss", "No ads in scans yet for: " + m.missing.join(", ")));
+    if (k.confidence) { var cf = el("div", "conf"); cf.appendChild(el("span", null, "Confidence")); var bar = el("div"); var fill = el("i"); fill.style.width = k.confidence + "%"; if (k.confidence < 50) fill.style.background = "#f59e0b"; bar.appendChild(fill); cf.appendChild(bar); cf.appendChild(el("b", null, k.confidence + "%")); bd.appendChild(cf); }
+    if (k.follow_ups && k.follow_ups.length) { var fu = el("div", "fu"); k.follow_ups.forEach(function (x) { var b = el("button", null, x); b.type = "button"; b.onclick = function () { send(x); }; fu.appendChild(b); }); bd.appendChild(fu); }
+    return c;
+  }
+  function drawThread(chat) {
+    var t = $("thread"); t.textContent = "";
+    for (var i = 0; i < chat.length; i++) if (chat[i].role === "user") { var a = chat[i + 1] && chat[i + 1].role === "assistant" ? chat[i + 1] : null; t.appendChild(answerCard(chat[i].text, a || { error: "No answer saved." })); if (a) i++; }
+    drawPrompts(!chat.length);
+  }
+  var busy = false;
+  function send(q) {
+    q = String(q || "").trim(); if (!q || busy) return; busy = true; $("askBtn").disabled = true; $("q").value = "";
+    drawPrompts(false);
+    var card = answerCard(q, null); $("thread").appendChild(card); card.scrollIntoView({ behavior: "smooth", block: "start" });
+    api("/ask", { q: q }).then(function (d) {
+      var n = answerCard(q, d.ok ? d : { error: d.error || "Something went wrong." }); card.replaceWith(n);
+    }).catch(function (e) { card.replaceWith(answerCard(q, { error: e.message })); })
+      .then(function () { busy = false; $("askBtn").disabled = false; });
+  }
+  $("askForm").onsubmit = function (e) { e.preventDefault(); send($("q").value); };
+  $("q").onkeydown = function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(this.value); } };
+  $("clear").onclick = function (e) { e.preventDefault(); if (!confirm("Clear the whole conversation?")) return; api("/clear", {}).then(function () { drawThread([]); }); };
+
+  function load() {
+    return api("").then(function (d) {
+      S.brand = d.brand; S.watch = d.watch || []; S.seen = d.seen || [];
+      S.picked = {}; S.watch.forEach(function (w) { if (!w.self) S.picked[key(w.name)] = { name: w.name, domain: w.domain || "" }; });
+      if (d.brand) fillBrand(d.brand);
+      $("brandTag").textContent = d.brand ? d.brand.name + (d.brand.industry ? " · " + d.brand.industry : "") : "Ferum AI";
+      var live = (d.data || []).filter(function (x) { return !x.empty; }).length;
+      $("dataNote").textContent = (d.aiReady ? "" : "AI not connected (add the Gemini key in Settings) · ") + live + " data source" + (live === 1 ? "" : "s") + " live";
+      drawSignals(d.signals); drawBoard(d.board); drawThread(d.chat || []);
+      return d;
+    });
+  }
+  load().then(function (d) {
+    var h = location.hash.slice(1);
+    stage(["brand", "watch", "ask"].indexOf(h) >= 0 ? h : !d.brand ? "brand" : (d.watch || []).length < 2 ? "watch" : "ask");
+  });
+})();
+</script>
+</body></html>

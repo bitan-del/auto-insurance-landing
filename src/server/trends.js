@@ -259,7 +259,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
     }
     send(res, 404, { error: "not found" }); return true;
   }
-  return { handle, ingest, ranked, strategy };
+  return { handle, ingest, ranked, strategy, categories };
 }
 
 /* ---------------- admin page (vanilla; visitor-supplied text only ever goes in via textContent) ---------------- */
