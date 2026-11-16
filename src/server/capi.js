@@ -30,7 +30,9 @@ const h = (v) => (v ? sha256(v) : undefined);
 function buildUserData(u = {}) {
   const ud = {};
   if (u.email)     ud.em = [h(normEmail(u.email))];
-  const ph = normPhone(u.phone); if (ph) ud.ph = [h(ph)];
+  // US leads: a bare 10-digit number is +1 (normPhone's India default is for the old store's events)
+  const ph = String(u.country || "").toLowerCase() === "us" ? ((d) => (d.length === 10 ? "1" + d : d))(String(u.phone || "").replace(/\D/g, "")) : normPhone(u.phone);
+  if (ph) ud.ph = [h(ph)];
   if (u.firstName) ud.fn = [h(normName(u.firstName))];
   if (u.lastName)  ud.ln = [h(normName(u.lastName))];
   if (u.city)      ud.ct = [h(normCity(u.city))];

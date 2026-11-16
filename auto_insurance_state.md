@@ -113,6 +113,10 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   The four main pages carry their own snippet (`__META_PIXEL_ID__` filled by `withPixel`); `withMetaPixel` in server.js adds Meta's
   standard snippet to every other full page that doesn't load fbevents.js (contact, partners, privacy, terms, do-not-sell, /p/<slug>).
   Never admin/login/builder. CAPI token (`META_CAPI_TOKEN`) still not set, so no server-side events yet.
+- **Funnel events (team spec, 2026-11-16)** in quote.html, auto-insurance.html, offers.html: `QuoteStarted` (custom) when the ZIP is
+  accepted (once per page); **`Lead` only after `/api/leads` saved the lead**, once, eventID `lead_<lead id>` (response now returns
+  `lead_id`); leads.js sends the matching server-side Lead (same event id, hashed email/phone, US +1). Partner click-outs are
+  `OfferClick` (browser + clickout.js CAPI), no longer `Lead`. Nothing fires for opted-out visitors (trg_optout / GPC).
 
 ## Admin home (2026-11-14, deployed live 2026-11-14)
 - Admin Home = affiliate funnel (`server/affiliate-home.js`, `GET /api/admin/home?days=1|7|30`, renderHome in server.js, classes `ah-*`

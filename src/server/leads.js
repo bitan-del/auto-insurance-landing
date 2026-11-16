@@ -16,7 +16,7 @@
  */
 import { withHeader } from "./panel-header.js";
 import crypto from "node:crypto";
-import { readCookie } from "./capi.js";
+import { readCookie, sendCapiEvent } from "./capi.js";
 
 export const RETENTION_DAYS = 730;   // 24 months, as stated in the Privacy Policy
 
@@ -69,7 +69,7 @@ function usPhone(v) {
   return /^[2-9]\d{2}[2-9]\d{6}$/.test(d) ? d : "";
 }
 
-export function createLeads({ db, isAuthed, send }) {
+export function createLeads({ db, isAuthed, send, config }) {
   db.exec(`CREATE TABLE IF NOT EXISTS ins_leads (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, session_id TEXT, click_id TEXT,
     first_name TEXT, last_name TEXT, email TEXT, phone TEXT,
@@ -221,9 +221,10 @@ export function createLeads({ db, isAuthed, send }) {
       if (b.consent !== true || !CONSENT[version]) errs.consent = "required";
       if (Object.keys(errs).length) { send(res, 400, { ok: false, errors: errs }); return true; }
       const now = new Date().toISOString();
+      const leadId = "ld_" + crypto.randomBytes(9).toString("base64url");
       try {
         qLead.run({
-          id: "ld_" + crypto.randomBytes(9).toString("base64url"), created_at: now,
+          id: leadId, created_at: now,
           session_id: clip(b.sid, 80), click_id: clip(b.cid, 80),
           first_name: first, last_name: last, email, phone,
           address1: clip(b.address1, 120), address2: clip(b.address2, 60), city: clip(b.city, 80),
@@ -240,7 +241,19 @@ export function createLeads({ db, isAuthed, send }) {
       // remember (in this browser) which industries' forms are done, so their offer pages open
       const done = Array.from(new Set(completedVerticals(req).concat(vertical))).join(".");
       const secure = (req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "";
-      send(res, 200, { ok: true }, { "Cache-Control": "no-store",
+      /* Server-side Lead (Meta Conversions API), sent only now that the lead is SAVED. Same event id as the
+         browser's Lead ("lead_" + lead id, see fbLeadComplete in the quote pages), so Meta counts it once.
+         A no-op until META_CAPI_TOKEN is set; opted-out visitors never reach here (403 above). */
+      if (config) {
+        let fbc = readCookie(req, "_fbc");
+        const fbclid = (() => { try { return new URL(String(req.headers.referer || "")).searchParams.get("fbclid") || ""; } catch { return ""; } })();
+        if (!fbc && fbclid) fbc = "fb.1." + Date.now() + "." + fbclid;
+        sendCapiEvent({ config, eventName: "Lead", eventId: "lead_" + leadId, eventSourceUrl: clip(req.headers.referer, 300) || undefined,
+          user: { email, phone, firstName: first, lastName: last, city: clip(b.city, 80), state: clip(b.state, 2), zip, country: "us",
+            ip, userAgent: req.headers["user-agent"], fbp: readCookie(req, "_fbp"), fbc, sessionId: clip(b.sid, 80) },
+          custom: { content_name: vertical === "auto-insurance" ? "Auto Insurance Quote" : vertical + "_form", content_category: vertical } }).catch(() => {});
+      }
+      send(res, 200, { ok: true, lead_id: leadId }, { "Cache-Control": "no-store",
         "Set-Cookie": `srf_ok=${done}; Max-Age=2592000; Path=/; SameSite=Lax; HttpOnly${secure}` });
       return true;
     }

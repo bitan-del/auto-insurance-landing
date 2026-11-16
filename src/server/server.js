@@ -10325,7 +10325,7 @@ let _adPaperForceAt = 0;
 // Auto-insurance click-out funnel: ZIP check, /go redirect to the affiliate offer, /admin/clicks.
 const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, isAuthed, send, sendCompressed, readBody });
 // Leads (name/email/phone/address/start date with TCPA consent) and Data Privacy / Do Not Call requests.
-const leads = createLeads({ db, isAuthed, send });
+const leads = createLeads({ db, isAuthed, send, config });
 // Partner offer pages per industry + tracked /out/<offer> redirects.
 const offers = createOffers({ db, isAuthed, send });
 // Admin Home for the affiliate funnel: visitors -> form -> leads -> partner clicks (affiliate-home.js).
