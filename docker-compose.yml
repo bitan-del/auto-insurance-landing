@@ -15,11 +15,26 @@ services:
       NODE_OPTIONS: --max-old-space-size=2048
       # set by the deploy workflow so the panel can show which commit is live
       COMMIT_SHA: ${COMMIT_SHA:-}
+      SCANNER_URL: http://scanner:9090
     mem_limit: 4g
     volumes:
       - data:/data
     expose:
       - "8080"
+
+  # Trending ads: headless Chrome that reads the public Meta Ad Library daily (scanner/scan.mjs).
+  # Internal only (no ports published); shares SCANNER_KEY with the app from .env.
+  scanner:
+    build: ./scanner
+    restart: unless-stopped
+    environment:
+      APP_INTERNAL_URL: http://app:8080
+      SCANNER_KEY: ${SCANNER_KEY:-}
+      SCAN_HOUR_UTC: "6"
+    mem_limit: 1536m
+    shm_size: 512m
+    expose:
+      - "9090"
 
   caddy:
     image: caddy:2.8
