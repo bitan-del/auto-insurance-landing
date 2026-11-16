@@ -6,8 +6,28 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { detectCategory } from "../src/server/trends.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("scans sort themselves into categories", () => {
+  const k = (query, extra = {}) => (detectCategory({ query, ...extra }) || {}).key || null;
+  for (const q of ["car insurance", "\"car insurance\"", "Auto Insurance", "cheap car insurance quotes", "full coverage car insurance", "sr22 insurance", "vehicle insurance", "insurance for my car", "car insurance rates"])
+    assert.equal(k(q), "auto-insurance", q);
+  for (const q of ["credit card", "best cash back cards", "balance transfer", "0% apr credit card"]) assert.equal(k(q), "credit-cards", q);
+  for (const q of ["debt relief", "credit card debt relief", "debt consolidation", "consolidate my loans"]) assert.equal(k(q), "debt-relief", q);
+  for (const q of ["car warranty", "extended auto warranty", "vehicle protection plan", "warranty"]) assert.equal(k(q), "auto-warranty", q);
+  for (const q of ["roof replacement", "solar panels", "walk-in tub", "replacement windows", "bathroom remodel"]) assert.equal(k(q), "home-improvement", q);
+  // search says nothing: the ads decide, but only on a clear majority
+  const ads = (t, n) => Array.from({ length: n }, () => ({ copy: [t] }));
+  assert.equal(k("best deals", { ads: [...ads("Compare car insurance quotes", 8), ...ads("Hello", 2)] }), "auto-insurance");
+  assert.equal(k("best deals", { ads: [...ads("car insurance", 3), ...ads("credit card", 3), ...ads("hi", 4)] }), null, "no clear majority, no guess");
+  // last resort: the open tab
+  const t = detectCategory({ query: "pizza", ads: ads("Hot pizza", 5), current: "credit-cards" });
+  assert.equal(t.key, "credit-cards"); assert.equal(t.how, "tab");
+  // a hand pick always wins
+  assert.equal(k("car insurance", { picked: "debt-relief" }), "debt-relief");
+});
 
 test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () => {
   const scratch = path.resolve(root, "..", "attribution-tests");
@@ -36,6 +56,9 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
     assert.equal((await ingest("2026-11-01T06:00:00Z", [ad("A")], {}, {})).status, 401, "admin login required");
     assert.equal((await (await ingest("2026-11-01T06:00:00Z", [ad("A")], { country: "GB" })).json()).ok, false, "US only");
     assert.equal((await (await ingest("2026-11-01T06:00:00Z", [ad("A")], { query: "pizza" })).json()).ok, false, "unknown search needs a category");
+    // the user's case: a "car insurance" search goes to Auto insurance on its own, and says why
+    const auto = await (await ingest("2026-10-01T06:00:00Z", [ad("Z")], { query: "car insurance" })).json();
+    assert.equal(auto.ok, true); assert.equal(auto.cat, "auto-insurance"); assert.equal(auto.how, "search"); assert.ok(/car insurance/.test(auto.reason));
     // week 1: A leads, C is near the bottom
     const w1 = ["A", "B", "D", "E", "F", "G", "H", "I", "J", "C"].map((id, i) => ({ ...ad(id), rank: i + 1 }));
     assert.equal((await (await ingest("2026-11-01T06:00:00Z", w1)).json()).ok, true);

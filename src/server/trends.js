@@ -36,6 +36,52 @@ export const CATEGORIES = [
 const TOP = 0.4;          // "top 40%"
 const DAY = 86400000;
 
+/* AUTOMATIC CATEGORY — a pasted scan goes to its category without anyone choosing:
+     1. the category picked by hand, if any;
+     2. the search words ("car insurance", "cheap auto insurance quotes", "credit card debt help"…), checked
+        most-specific first, so "credit card debt relief" is Debt relief and "car warranty" is not insurance;
+     3. if the search says nothing, what the ads themselves say (a clear majority only);
+     4. last, the tab that was open when it was pasted.
+   The answer always comes back with the reason, and the page shows it. */
+const SEARCH_RULES = [
+  ["debt-relief", /\bdebts?\b|\bconsolidat|\bdebt[- ]?free\b|\bsettle(ment)? (my )?(bills|loans)\b|\bcredit counsel/],
+  ["auto-warranty", /\b(car|auto|vehicle|truck|extended|powertrain|bumper[- ]to[- ]bumper)\s*(warrant(y|ies)|protection( plan)?|service contracts?|repair (plan|coverage))\b|\bwarrant(y|ies)\b/],
+  ["auto-insurance", /\b(car|auto|automobile|vehicle|motor|truck|driver'?s?|sr-?22|full coverage|liability)\s*(insurance|insurer|coverage|cover|policy|policies|quotes?|rates?|premiums?)\b|\binsurance\b.*\b(car|auto|vehicle|driver)s?\b/],
+  ["credit-cards", /\bcredit\s*cards?\b|\b(cash ?back|balance transfer|0% (intro )?apr|rewards? cards?|secured cards?|travel cards?)\b/],
+  ["home-improvement", /\b(home improvement|roof(s|ing)?|replacement windows?|windows? replacement|siding|gutters?|solar( panels?)?|bath(room)? (remodel|renovation)|walk[- ]in (tubs?|showers?)|kitchen remodel|hvac|furnace|flooring|basement waterproofing|remodel(ing)?)\b/],
+];
+const AD_WORDS = {
+  "auto-insurance": /\b(car|auto) insurance\b|\binsurance (quotes?|rates?)\b|\bpremiums?\b|\bdrivers?\b.*\binsur/,
+  "credit-cards": /\bcredit cards?\b|\bapr\b|\bcash ?back\b|\bannual fee\b|\bbalance transfer\b/,
+  "debt-relief": /\bdebts?\b|\bconsolidat/,
+  "auto-warranty": /\bwarrant(y|ies)\b|\bvehicle protection\b|\brepair (bills|costs)\b/,
+  "home-improvement": /\broof(ing)?\b|\bwindows?\b|\bsiding\b|\bsolar\b|\bremodel\b|\bwalk[- ]in tub\b|\bgutters?\b/,
+};
+export function detectCategory({ picked = "", query = "", ads = [], current = "" } = {}, cats = CATEGORIES) {
+  const keys = new Set(cats.map((c) => c.key));
+  const label = (k) => (cats.find((c) => c.key === k) || {}).label || k;
+  if (picked && keys.has(picked)) return { key: picked, how: "picked", reason: "you picked " + label(picked) };
+  const q = String(query || "").toLowerCase().replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
+  if (q) {
+    const exact = cats.find((c) => c.query.toLowerCase() === q);
+    if (exact) return { key: exact.key, how: "search", reason: "the search \"" + q + "\" is " + exact.label };
+    for (const [k, re] of SEARCH_RULES) if (keys.has(k) && re.test(q)) return { key: k, how: "search", reason: "the search \"" + q + "\" is about " + label(k).toLowerCase() };
+  }
+  const list = Array.isArray(ads) ? ads : [];
+  if (list.length) {
+    const hits = Object.fromEntries([...keys].map((k) => [k, 0]));
+    for (const a of list) {
+      const t = (Array.isArray(a && a.copy) ? a.copy.join(" ") : "").toLowerCase();
+      for (const k of keys) if (AD_WORDS[k] && AD_WORDS[k].test(t)) hits[k]++;
+    }
+    const ranked = Object.entries(hits).sort((x, y) => y[1] - x[1]);
+    const [best, n] = ranked[0], second = ranked[1] ? ranked[1][1] : 0;
+    if (n >= Math.max(3, list.length * 0.3) && n >= second * 2) return { key: best, how: "ads", reason: n + " of " + list.length + " ads talk about " + label(best).toLowerCase() };
+  }
+  if (current && keys.has(current)) return { key: current, how: "tab", reason: "the search didn't say, so it went to the open tab, " + label(current) };
+  return null;
+}
+
 export function libraryUrl(query) {
   return "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&is_targeted_country=false&media_type=all&q=" +
     encodeURIComponent('"' + query + '"') + "&search_type=keyword_exact_phrase&sort_data[mode]=total_impressions&sort_data[direction]=desc";
@@ -265,12 +311,12 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
     if (method === "POST" && path === "/api/admin/trends/import") {
       const b = await readBody(req, 8 * 1024 * 1024);
       const cats = categories();
-      const q = String(b.query || "").toLowerCase().replace(/"/g, "").trim();
-      const cat = cats.find((c) => c.key === b.cat) || cats.find((c) => c.query.toLowerCase() === q);
-      if (!cat) { send(res, 200, { ok: false, error: "Pick the category this scan is for (its search was \"" + (b.query || "?") + "\")." }); return true; }
+      const found = detectCategory({ picked: b.cat, query: b.query, ads: b.ads, current: b.current }, cats);
+      const cat = found && cats.find((c) => c.key === found.key);
+      if (!cat) { send(res, 200, { ok: false, error: "Couldn't tell which category the search \"" + (b.query || "?") + "\" belongs to. Pick it in the box next to Import." }); return true; }
       if (!Array.isArray(b.ads) || !b.ads.length) { send(res, 200, { ok: false, error: "No ads in what was pasted. Run the bookmark on an Ad Library results page first." }); return true; }
       if (b.country && b.country !== "US") { send(res, 200, { ok: false, error: "That scan is for " + b.country + "; these rankings are US only." }); return true; }
-      try { send(res, 200, { ...ingest({ key: cat.key, query: b.query || cat.query, at: b.at, total: b.total, ads: b.ads }), cat: cat.key }); }
+      try { send(res, 200, { ...ingest({ key: cat.key, query: b.query || cat.query, at: b.at, total: b.total, ads: b.ads }), cat: cat.key, catLabel: cat.label, how: found.how, reason: found.reason }); }
       catch (e) { send(res, 200, { ok: false, error: e.message }); }
       return true;
     }
@@ -340,7 +386,7 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       <div><b>3 · On that page</b> click the <i>Send to Ferum</i> bookmark, wait ~1 minute while it scrolls, then <i>Copy for Ferum</i>.</div>
     </div>
     <div class="imp-row"><textarea id="paste" rows="2" placeholder="4 · Paste here and press Import"></textarea>
-      <div><select id="pcat"><option value="">Category: from the search</option></select><button class="btn" id="imp">Import</button></div></div>
+      <div><select id="pcat"><option value="">Category: automatic</option></select><button class="btn" id="imp">Import</button></div></div>
     <p class="muted" id="impmsg"></p>
   </section>
   <div class="how">
@@ -405,9 +451,10 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     var m=$("impmsg"),data;m.className="muted";
     try{data=JSON.parse($("paste").value);}catch(e){m.className="muted err";m.textContent="That isn't what the bookmark copies. Run Send to Ferum on an Ad Library page, press Copy for Ferum, and paste again.";return;}
     if($("pcat").value)data.cat=$("pcat").value;
+    data.current=S.cat;
     m.textContent="Importing…";
     post("/api/admin/trends/import",data).then(function(r){if(!r.ok){m.className="muted err";m.textContent=r.error;return;}
-      m.textContent=(r.duplicate?"Already saved — ":"Imported "+r.n+" ads. ")+(r.issues&&r.issues.length?"Notes: "+r.issues.join("; ")+".":"");$("paste").value="";S.cat=r.cat;load();}).catch(function(){m.className="muted err";m.textContent="Network error, try again.";});
+      m.textContent=(r.duplicate?"Already saved in ":"Imported "+r.n+" ads into ")+r.catLabel+" ("+r.reason+"). "+(r.issues&&r.issues.length?"Notes: "+r.issues.join("; ")+".":"");$("paste").value="";S.cat=r.cat;load();}).catch(function(){m.className="muted err";m.textContent="Network error, try again.";});
   };
   $("sort").onchange=function(){S.sort=this.value;load();};
   $("media").onchange=function(){S.media=this.value;load();};
