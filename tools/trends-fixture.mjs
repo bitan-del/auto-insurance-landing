@@ -71,6 +71,11 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
     assert.equal(d.latest.n, 10); assert.equal(d.history.days, 2);
     const L = (a) => String.fromCharCode(Number(a.id) - 1000000000);
     assert.deepEqual(d.ads.slice(0, 3).map(L), ["A", "C", "K"]);
+    // every card carries its verdict and its position in each scan, for the chart
+    const C = d.ads.find((x) => L(x) === "C");
+    assert.deepEqual(C.trail.map((t) => t.r), [10, 2], "position chart: #10 then #2");
+    assert.equal(C.verdict, "GAINING", "#10 -> #2 across two scans a week apart");
+    assert.ok(Array.isArray(C.evidence) && C.evidence.length > 0);
     d = await get("&sort=rising");
     assert.equal(L(d.ads[0]), "C", "#10 -> #2 is the biggest climb");
     assert.ok(d.ads.some((a) => L(a) === "K"), "a new entrant in the top 40% rises from zero");
