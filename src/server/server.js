@@ -7752,8 +7752,32 @@ function withPixel(text) {
   const s = String(text || "");
   return s.indexOf("__META_PIXEL_ID__") < 0 ? s : s.split("__META_PIXEL_ID__").join(String((config.capi && config.capi.pixelId) || ""));
 }
+/* META PIXEL ON EVERY PUBLIC PAGE (owner, 16 Nov 2026: "place the meta code throughout the website").
+   The four main pages carry their own copy (filled from __META_PIXEL_ID__); every other full page that
+   doesn't already load fbevents.js gets Meta's standard snippet in <head>: contact, partners, privacy,
+   terms, do-not-sell, builder pages at /p/<slug>, any new page. Never admin, login or the builder itself.
+   Blank until META_PIXEL_ID is set, so a copy of this code never fires into someone else's pixel. */
+const PIXEL_SKIP = /(admin|login|builder)/i;
+function withMetaPixel(h, where) {
+  const pid = String((config.capi && config.capi.pixelId) || "").trim();
+  if (!/^[0-9]{6,20}$/.test(pid) || PIXEL_SKIP.test(String(where || "")) || h.indexOf("fbevents.js") >= 0) return h;
+  const low = h.toLowerCase();
+  if (low.indexOf("<html") < 0 && low.indexOf("<body") < 0) return h;          // a fragment, not a page
+  const tag = "<!-- Meta Pixel Code (server.js withMetaPixel) -->\n<script>\n"
+    + "!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};"
+    + "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;"
+    + "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');\n"
+    + "fbq('init','" + pid + "');fbq('track','PageView');\n</script>\n"
+    + '<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=' + pid + '&ev=PageView&noscript=1"></noscript>\n'
+    + "<!-- End Meta Pixel Code -->\n";
+  const at = low.indexOf("</head>");
+  if (at >= 0) return h.slice(0, at) + tag + h.slice(at);
+  const b = low.indexOf("<body");
+  const bEnd = b >= 0 ? h.indexOf(">", b) : -1;
+  return bEnd >= 0 ? h.slice(0, bEnd + 1) + tag + h.slice(bEnd + 1) : tag + h;
+}
 function withLandingDefaults(html, where) {
-  const h = withPixel(html);
+  const h = withMetaPixel(withPixel(html), where);
   if (LANDING_SKIP.test(String(where || ""))) return h;
   const low = h.toLowerCase();
   if (low.indexOf("<html") < 0 && low.indexOf("<body") < 0) return h;          // a fragment, not a page
