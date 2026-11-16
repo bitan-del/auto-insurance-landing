@@ -149,3 +149,9 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   competitor claims.
 - Keep the established look: same palette, radius system, calm motion. The owner notices visual regressions.
 - Never commit secrets or `.env`; never point anything at Nutriherbs' pixel, domains, bucket or GCP.
+
+## Spunkstats tracker / fbt subdomain (2026-11-16)
+- `fbt.smartratefind.com` = CNAME → offers.spunkstats.net, now **Proxied** in Cloudflare (zone SSL mode "Full"), so it has a valid *.smartratefind.com cert.
+- `withSpunkTracker` (server.js) loads `https://fbt.smartratefind.com/trk.min.js` on the same pages as the pixel; skipped for opt-out (trg_optout / GPC).
+- `/out/<id>` (offers.js `withMetaIds`) appends `fbp`/`fbc` cookies to spunkstats links (goo.truerateguide.com etc.) for spunkstats' Meta CAPI. Verified the short links still redirect with them.
+- Spunkstats' CAPI needs a pixel added in its dashboard (Meta tab → Add new) with the pixel ID + a CAPI token.

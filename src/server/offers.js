@@ -4,17 +4,33 @@
  *   GET /out/<id>?cid=&sid=      records the click, then 302s to the partner's tracking link
  *   GET /api/admin/offer-clicks  clicks per offer, last 30 days (admin login)
  *
- * Nothing personal travels to partners here: only the partner's own tracking link is used, unchanged.
+ * Nothing personal travels to partners here: the partner's own tracking link, plus Meta's browser ids
+ * (fbp/fbc) on spunkstats links for visitors who haven't opted out.
  */
 import crypto from "node:crypto";
 import { VERTICALS, offerById } from "./offers-data.js";
 import { completedVerticals, isOptedOut } from "./leads.js";
+import { readCookie } from "./capi.js";
 
 // Offers are shown only after that industry's form is done (cookie srf_ok). Visitors who opted out of
 // selling/sharing (or send GPC) skip the form: CCPA forbids treating them worse for using that right.
 const formUrl = (v) => (v === "auto-insurance" ? "/auto-insurance" : "/get-quotes/" + v);
 const allowed = (req, v) => isOptedOut(req) || completedVerticals(req).includes(v);
 
+/* Spunkstats tracker links get the visitor's Meta browser ids (fbp, fbc) appended, as spunkstats' own
+   trk.min.js does for links it sees, so its Conversions API can match a sale to the ad click.
+   Only spunkstats hosts; never for visitors who opted out of sharing. */
+const TRACKER_HOSTS = new Set(["goo.truerateguide.com", "offers.spunkstats.net", "fbt.smartratefind.com"]);
+function withMetaIds(dest, req) {
+  try {
+    const u = new URL(dest);
+    if (!TRACKER_HOSTS.has(u.host) || isOptedOut(req)) return dest;
+    const fbp = readCookie(req, "_fbp"), fbc = readCookie(req, "_fbc");
+    if (/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp || "")) u.searchParams.set("fbp", fbp);
+    if (/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc || "")) u.searchParams.set("fbc", fbc);
+    return u.toString();
+  } catch { return dest; }
+}
 const clip = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const safeId = (v) => (/^[A-Za-z0-9_-]{1,80}$/.test(String(v || "")) ? String(v) : "");
 
@@ -68,7 +84,7 @@ export function createOffers({ db, isAuthed, send }) {
           utm_source: clip(q.get("utm_source")), utm_campaign: clip(q.get("utm_campaign"), 200), utm_content: clip(q.get("utm_content"), 200),
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
       } catch (e) { console.error("[offers] click record failed:", e.message); }
-      res.writeHead(302, { Location: o.url, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
+      res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
       return true;
     }

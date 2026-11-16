@@ -7776,8 +7776,26 @@ function withMetaPixel(h, where) {
   const bEnd = b >= 0 ? h.indexOf(">", b) : -1;
   return bEnd >= 0 ? h.slice(0, bEnd + 1) + tag + h.slice(bEnd + 1) : tag + h;
 }
+/* Spunkstats tracker (trk.min.js), served first-party through fbt.smartratefind.com (Cloudflare-proxied
+   CNAME to offers.spunkstats.net). It keeps the _fbc cookie and adds fbp/fbc to tracker links, so
+   spunkstats' Meta Conversions API can match the conversion to the ad click. Same pages as the pixel;
+   skipped for visitors who opted out of sharing (/do-not-sell cookie) or send Global Privacy Control. */
+const TRK_SRC = "https://fbt.smartratefind.com/trk.min.js";
+function withSpunkTracker(h, where) {
+  if (PIXEL_SKIP.test(String(where || "")) || h.indexOf("/trk.min.js") >= 0) return h;
+  const low = h.toLowerCase();
+  if (low.indexOf("<html") < 0 && low.indexOf("<body") < 0) return h;
+  const tag = "<!-- spunkstats tracker (server.js withSpunkTracker) -->\n<script>(function(){try{"
+    + "if(navigator.globalPrivacyControl===true||/(?:^|;\\s*)trg_optout=1/.test(document.cookie))return;"
+    + "var s=document.createElement('script');s.src='" + TRK_SRC + "';s.async=true;s.defer=true;"
+    + "(document.head||document.documentElement).appendChild(s);}catch(e){}})();</script>\n";
+  const at = low.indexOf("</head>");
+  if (at >= 0) return h.slice(0, at) + tag + h.slice(at);
+  const b = low.lastIndexOf("</body>");
+  return b >= 0 ? h.slice(0, b) + tag + h.slice(b) : h + tag;
+}
 function withLandingDefaults(html, where) {
-  const h = withMetaPixel(withPixel(html), where);
+  const h = withSpunkTracker(withMetaPixel(withPixel(html), where), where);
   if (LANDING_SKIP.test(String(where || ""))) return h;
   const low = h.toLowerCase();
   if (low.indexOf("<html") < 0 && low.indexOf("<body") < 0) return h;          // a fragment, not a page
