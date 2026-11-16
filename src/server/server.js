@@ -27393,6 +27393,9 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   header .tabs > .tab:hover,header .navgroup > .navtop:hover,header .navgroup.open > .navtop{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
   header .tabs > .tab.is-active,header .navgroup:has(.tab.is-active) > .navtop{background:var(--ink);color:#fff;box-shadow:0 2px 6px rgba(12,12,13,.2)}
   .chev{width:12px;height:12px;opacity:.6;flex:none}
+  /* no blue browser ring after a mouse click on the menu; a black ring for keyboard users (same as the shared page header) */
+  header .tabs a:focus,header .tabs button:focus,header .hdr-out:focus{outline:none}
+  header .tabs a:focus-visible,header .tabs button:focus-visible,header .hdr-out:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   header .navgroup.open > .navtop .chev{transform:rotate(180deg)}
   .navgroup .navtop span[id$="Badge"]{margin-left:3px!important}
   .hdr-meta{display:flex;align-items:center;gap:16px;font-size:.74rem;color:var(--faint)}

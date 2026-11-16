@@ -23,6 +23,7 @@
    ========================================================================== */
 
 import { cleanScan, parseStart } from "./ad-verdicts.js";
+import { withHeader } from "./panel-header.js";
 import crypto from "node:crypto";
 
 export const CATEGORIES = [
@@ -244,7 +245,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
     }
     if (method === "GET" && path === "/admin/trends") {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      res.end(PAGE);
+      res.end(PAGE_H);
       return true;
     }
     if (method === "GET" && path === "/api/admin/trends") {
@@ -282,9 +283,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
 const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trending ads — Ferum AI</title>
 <style>
-  *{box-sizing:border-box} body{margin:0;background:#f4f4f2;color:#111;font:14px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-  header{display:flex;align-items:center;gap:16px;padding:14px 20px;background:#fff;border-bottom:1px solid #e3e3df;position:sticky;top:0;z-index:5}
-  header h1{margin:0;font-size:14px;letter-spacing:.14em;text-transform:uppercase} header a{margin-left:auto;color:#111;font-size:13px}
+  *{box-sizing:border-box} body{margin:0;background:#f6f6f7;color:#111;font:14px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
   main{max-width:1280px;margin:0 auto;padding:18px 16px 60px}
   .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
   .tabs button{border:1px solid #ddd;background:#fff;border-radius:99px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
@@ -324,7 +323,7 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   .ad .foot a{margin-left:auto;font-size:12px;color:#111}
   .sc{display:flex;gap:10px;padding:0 12px 8px;font-size:11px;color:#666}
 </style></head><body>
-<header><h1>Ferum AI · Trending ads</h1><a href="/admin">← Back to panel</a></header>
+<!--FERUM_HEADER-->
 <main>
   <div class="tabs" id="tabs"></div>
   <div class="bar">
@@ -415,3 +414,4 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   load();
 })();
 </script></body></html>`;
+const PAGE_H = withHeader(PAGE, "trends");

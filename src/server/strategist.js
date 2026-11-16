@@ -30,9 +30,10 @@ import fs from "node:fs";
 import dns from "node:dns/promises";
 import net from "node:net";
 import { uploadVideo } from "./gemini-video.js";
+import { withHeader } from "./panel-header.js";
 import { competitorVerdict, ownVerdicts, parseAdIds, parseStart } from "./ad-verdicts.js";
 
-const PAGE = fs.readFileSync(new URL("./strategist-page.html", import.meta.url), "utf8");
+const PAGE = withHeader(fs.readFileSync(new URL("./strategist-page.html", import.meta.url), "utf8"), "strategy");
 const DAY = 86400000;
 
 const clip = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);

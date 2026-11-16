@@ -14,6 +14,7 @@
  *  - Leads are deleted automatically after RETENTION_DAYS; Do Not Call / opt-out / delete requests act on
  *    every lead matching the email or phone.
  */
+import { withHeader } from "./panel-header.js";
 import crypto from "node:crypto";
 import { readCookie } from "./capi.js";
 
@@ -279,7 +280,7 @@ export function createLeads({ db, isAuthed, send }) {
     if (method === "GET" && path === "/admin/leads") {
       if (!isAuthed(req)) { res.writeHead(302, { Location: "/admin/login" }); res.end(); return true; }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
-      res.end(ADMIN_LEADS_HTML);
+      res.end(ADMIN_LEADS_PAGE);
       return true;
     }
     if (method === "GET" && path === "/api/admin/leads") {
@@ -333,11 +334,7 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
 <title>Leads — Ferum AI</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;background:#f4f4f2;color:#111;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}
-  header{display:flex;align-items:center;gap:16px;padding:14px 20px;background:#fff;border-bottom:1px solid #e3e3df;position:sticky;top:0;z-index:2}
-  header h1{margin:0;font-size:14px;letter-spacing:.14em;text-transform:uppercase}
-  header nav{margin-left:auto;display:flex;gap:16px;align-items:center}header a{color:#111;font-size:13px}
-  #live{font-size:12px;color:#1d7a3a}
+  body{margin:0;background:#f6f6f7;color:#111;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}
   main{max-width:1320px;margin:0 auto;padding:20px 16px 48px}
   .card{background:#fff;border:1px solid #e3e3df;padding:18px;margin-bottom:16px}
   h2{margin:0 0 12px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#555;display:flex;align-items:center;gap:12px}
@@ -354,7 +351,7 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
   .tag.ok{background:#e3f4e8;color:#1d7a3a}.tag.no{background:#fff4e5;color:#7a4a00}.tag.bad{background:#fbe9e5;color:#b4452b}
   .muted{color:#888}.hint{font-size:12px;color:#666;margin:-4px 0 12px}
 </style></head><body>
-<header><h1>Ferum AI · Leads &amp; activity</h1><nav><span id="live"></span><a href="/admin/clicks">Click-outs</a><a href="/admin">← Back to panel</a></nav></header>
+<!--FERUM_HEADER-->
 <main>
   <div class="kpis" id="kpis"></div>
   <section class="card"><h2>Form funnel by industry · 30 days</h2><div class="tbl"><table id="funnel"></table></div></section>
@@ -411,9 +408,10 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
     table($("reqs"),["Time","Requests","Last name","Email","Phone","Matched leads"],d.requests,function(tr,r){
       cell(tr,t(r.created_at));cell(tr,r.types.replace("access","send my data").replace("optout","do not sell").replace("dnc","do not call"));
       cell(tr,r.last_name);cell(tr,r.email);cell(tr,r.phone);cell(tr,r.matched,"n");});
-    $("live").textContent="● Live · updated "+new Date().toLocaleTimeString();
+    if(window.ferumStamp)window.ferumStamp();
   }
   function load(){fetch("/api/admin/leads",{credentials:"same-origin"}).then(function(r){if(r.status===401){location.href="/admin/login";return null;}return r.json();}).then(function(d){if(d)render(d);}).catch(function(){});}
   load();setInterval(load,30000);
 })();
 </script></body></html>`;
+const ADMIN_LEADS_PAGE = withHeader(ADMIN_LEADS_HTML, "leads");

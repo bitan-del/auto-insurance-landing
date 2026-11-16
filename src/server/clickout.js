@@ -15,6 +15,7 @@
 
    Admin: /admin/clicks (settings + numbers), /api/admin/clicks (JSON), POST /api/admin/clicks/settings.
    ========================================================================== */
+import { withHeader } from "./panel-header.js";
 import crypto from "node:crypto";
 import { sendCapiEvent, readCookie } from "./capi.js";
 
@@ -225,7 +226,7 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
 
     if (method === "GET" && path === "/admin/clicks") {
       if (!isAuthed(req)) { redirect(res, "/admin/login"); return true; }
-      sendHtml(req, res, 200, ADMIN_CLICKS_HTML);
+      sendHtml(req, res, 200, ADMIN_CLICKS_PAGE);
       return true;
     }
     if (method === "GET" && path === "/api/admin/clicks") {
@@ -259,10 +260,7 @@ const ADMIN_CLICKS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="u
 <title>Click-outs — Ferum AI</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;background:#f4f4f2;color:#111;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}
-  header{display:flex;align-items:center;gap:16px;padding:14px 20px;background:#fff;border-bottom:1px solid #e3e3df}
-  header h1{margin:0;font-size:14px;letter-spacing:.14em;text-transform:uppercase}
-  header a{margin-left:auto;color:#111;font-size:13px}
+  body{margin:0;background:#f6f6f7;color:#111;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}
   main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
   .card{background:#fff;border:1px solid #e3e3df;padding:18px 18px 16px;margin-bottom:16px}
   h2{margin:0 0 12px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#555}
@@ -292,7 +290,7 @@ const ADMIN_CLICKS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="u
   .tag.offers{background:#ecebfe;color:#4f40e0}
   .muted{color:#888}
 </style></head><body>
-<header><h1>Ferum AI · Click-outs</h1><a href="/admin/leads">Leads</a><a href="/admin" style="margin-left:16px">← Back to panel</a></header>
+<!--FERUM_HEADER-->
 <main>
   <div id="warn" class="warn" style="background:#ecebfe;border-color:#c9c4fb;color:#2b2470" hidden>No single offer link is set, so visitors who pass the ZIP check see the auto-insurance offers page (smartratefind.com/offers/auto-insurance). Paste a link below only if you want to send everyone straight to one offer instead.</div>
 
@@ -360,3 +358,4 @@ const ADMIN_CLICKS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="u
 })();
 </script>
 </body></html>`;
+const ADMIN_CLICKS_PAGE = withHeader(ADMIN_CLICKS_HTML, "clicks");

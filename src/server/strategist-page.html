@@ -11,29 +11,6 @@
   -webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01";letter-spacing:-.006em;font-variant-numeric:tabular-nums}
 button,input,textarea,select{font:inherit;color:inherit}
 a{color:var(--ink)}
-/* ---- the panel header, same markup and rules as /admin ---- */
-header{position:sticky;top:0;z-index:80;display:flex;align-items:center;justify-content:space-between;gap:16px;height:74px;
-  padding:0 max(24px,calc((100vw - 1480px) / 2 + 24px));background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px);
-  border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(16,24,40,.02)}
-header h1{font-size:.86rem;font-weight:800;letter-spacing:.2em;margin:0;white-space:nowrap}
-header h1 a{text-decoration:none;color:inherit}
-header .tabs{display:flex;flex-wrap:nowrap;background:#f1f1f3;border:1px solid var(--line);border-radius:13px;padding:5px;gap:4px;margin:0;border-bottom:1px solid var(--line)}
-header .tabs>a,header .navgroup>.navtop{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9px;font-weight:600;font-size:.83rem;color:#52525b;text-decoration:none;
-  border:0;background:transparent;cursor:pointer;white-space:nowrap;margin:0}
-header .tabs>a:hover,header .navgroup>.navtop:hover,header .navgroup.open>.navtop{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
-header .tabs>a.is-active{background:var(--ink);color:#fff;box-shadow:0 2px 6px rgba(12,12,13,.2)}
-.navgroup{position:relative} .chev{width:12px;height:12px;opacity:.6;flex:none} .navgroup.open .chev{transform:rotate(180deg)}
-.navmenu{display:none;position:absolute;top:calc(100% + 9px);left:0;z-index:90;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh-lift);padding:8px;min-width:230px}
-.navgroup.open .navmenu{display:grid;gap:2px}
-.navmenu a{display:block;padding:9px 14px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600;font-size:.83rem;white-space:nowrap} .navmenu a:hover{background:#f1f1f3}
-.hdr-meta{display:flex;align-items:center;gap:16px;font-size:.74rem;color:var(--faint);white-space:nowrap}
-.hdr-live{display:inline-flex;align-items:center;gap:6px} .hdr-live i{width:7px;height:7px;border-radius:50%;background:#1d7a44;box-shadow:0 0 0 3px rgba(29,122,68,.14)}
-.hdr-out{display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line-2);border-radius:9px;background:#fff;color:var(--ink);font-weight:600;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.05)}
-.hdr-out:hover{border-color:var(--ink)}
-@media (min-width:761px) and (max-width:1180px){header{gap:10px} header h1{font-size:.74rem;letter-spacing:.14em} header .tabs{gap:1px;padding:4px}
-  header .tabs>a,header .navgroup>.navtop{padding:7px 9px;font-size:.76rem;gap:3px} .hdr-live span{display:none} .hdr-meta{gap:8px}}
-@media (max-width:760px){header{height:auto;flex-wrap:wrap;padding:10px 12px;gap:8px} header .tabs{order:3;width:100%;overflow-x:auto;scrollbar-width:none} header .tabs::-webkit-scrollbar{display:none}
-  header .tabs>a,header .navgroup>.navtop{padding:7px 10px;font-size:.78rem} .hdr-live{display:none} .navgroup{position:static} .navmenu{left:12px;right:12px;min-width:0}}
 /* ---- page shell ---- */
 main{max-width:1480px;margin:0 auto;padding:32px 24px 80px}
 @media (max-width:760px){main{padding:18px 12px 70px} .stages{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} .stages::-webkit-scrollbar{display:none} .stages button{white-space:nowrap;padding:7px 10px}}
@@ -257,21 +234,7 @@ table.data tr:nth-child(even) td{background:#fbfbfc}
 .usp{background:#f7f7f8} .usp b{color:var(--lav-d)}
 a:hover{opacity:.85}
 </style></head><body>
-<header>
-  <h1><a href="/admin">FERUM AI</a></h1>
-  <nav class="tabs">
-    <a href="/admin">Home</a>
-    <a href="/admin/leads">Leads</a>
-    <a href="/admin/clicks">Click-outs</a>
-    <a href="/admin/trends">Trending ads</a>
-    <a href="/admin/strategy" class="is-active">Strategy</a>
-    <div class="navgroup"><button class="navtop" type="button">Insights<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <div class="navmenu"><a href="/admin#tab=analytics">Analytics</a><a href="/admin#tab=adalerts">Ad alerts</a></div></div>
-    <div class="navgroup"><button class="navtop" type="button">Manage<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <div class="navmenu"><a href="/admin#tab=team">Team</a><a href="/admin#tab=pages">Landing pages</a><a href="/admin#tab=sites">Connected sites</a><a href="/admin#tab=settings">Settings</a></div></div>
-  </nav>
-  <span class="hdr-meta"><span class="hdr-live" title="Data as of the last load"><i></i><span>Live · <span id="updated"></span></span></span><a class="hdr-out" href="/admin/logout">Sign out</a></span>
-</header>
+<!--FERUM_HEADER-->
 <main>
   <nav class="stages" id="stages">
     <button data-s="brand"><b>1</b>Brand</button>
@@ -915,14 +878,7 @@ a:hover{opacity:.85}
   $("q").onkeydown = function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(this.value); } };
   $("clear").onclick = function (e) { e.preventDefault(); if (!confirm("Clear the whole conversation?")) return; api("/clear", {}).then(function () { drawThread([]); }); };
 
-  /* header: Insights / Manage menus open on click like the panel's, close on outside click; clock like the panel's Live stamp */
-  Array.prototype.forEach.call(document.querySelectorAll("header .navgroup"), function (g) {
-    g.querySelector(".navtop").onclick = function (e) { e.stopPropagation(); var o = g.classList.contains("open");
-      Array.prototype.forEach.call(document.querySelectorAll("header .navgroup.open"), function (x) { x.classList.remove("open"); }); if (!o) g.classList.add("open"); };
-  });
-  document.addEventListener("click", function () { Array.prototype.forEach.call(document.querySelectorAll("header .navgroup.open"), function (x) { x.classList.remove("open"); }); });
-  (function () { var t = document.querySelector("header .tabs"), a = t && t.querySelector("a.is-active"); if (t && a && t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - 60; })();
-  function stamp() { try { $("updated").textContent = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }) + " IST"; } catch (e) {} }
+  function stamp() { if (window.ferumStamp) window.ferumStamp(); }
   function load() {
     return api("").then(function (d) {
       S.brand = d.brand; S.watch = d.watch || []; S.seen = d.seen || [];
