@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { detectCategory } from "../src/server/trends.js";
+import { detectCategory, filterAds, facets } from "../src/server/trends.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -27,6 +27,34 @@ test("scans sort themselves into categories", () => {
   assert.equal(t.key, "credit-cards"); assert.equal(t.how, "tab");
   // a hand pick always wins
   assert.equal(k("car insurance", { picked: "debt-relief" }), "debt-relief");
+});
+
+test("sorts and filters on the ad grid", () => {
+  const A = (id, o) => ({ id, rank: Number(id), advertiser: "Adv" + id, copy: ["text"], cta: "Get Quote", host: "a.com", media: "image", dup: 1, liveDays: 10, tags: [], verdict: "STEADY",
+    scores: { best: 0.5, impressions: 0.5, rising: 0, sustained: 0.5 }, ...o });
+  const ads = [A("1", { liveDays: 400, advertiser: "Zeta" }), A("2", { liveDays: 3, dup: 4, tags: ["Scaled"], media: "video", copy: ["Save $900 a year"] }),
+    A("3", { liveDays: null, verdict: "WORKING", cta: "Learn More", copy: ["Are you overpaying?"] }), A("4", { liveDays: 95, host: "b.com", scores: { best: 0.9, impressions: 0.9, rising: 0.3, sustained: 1 } })];
+  const ids = (p) => filterAds(ads, p).list.map((a) => a.id);
+  assert.deepEqual(ids({ sort: "longest" }), ["1", "4", "2", "3"], "longest first, unknown start last");
+  assert.deepEqual(ids({ sort: "newest" }), ["2", "4", "1", "3"]);
+  assert.deepEqual(ids({ sort: "copies" })[0], "2");
+  assert.deepEqual(ids({ sort: "rising" }), ["4"], "rising shows only climbers");
+  assert.deepEqual(ids({ age: "90" }), ["4", "1"]);
+  assert.deepEqual(ids({ age: "new" }), ["2"]);
+  assert.deepEqual(ids({ media: "video" }), ["2"]);
+  assert.deepEqual(ids({ verdict: "working" }), ["3"], "verdict is case-insensitive");
+  assert.deepEqual(ids({ copies: "3" }), ["2"]);
+  assert.deepEqual(ids({ tag: "Scaled" }), ["2"]);
+  assert.deepEqual(ids({ cta: "Learn More" }), ["3"]);
+  assert.deepEqual(ids({ host: "b.com" }), ["4"]);
+  assert.deepEqual(ids({ advertiser: "Zeta" }), ["1"]);
+  assert.deepEqual(ids({ money: "1" }), ["2"]);
+  assert.deepEqual(ids({ question: "1" }), ["3"]);
+  assert.deepEqual(ids({ q: "save $900" }), ["2"], "search needs every word");
+  assert.deepEqual(ids({ sort: "nonsense", media: "gif" }).length, 4, "unknown values are ignored");
+  assert.deepEqual(ids({ sort: "longest", media: "image", age: "30" }), ["1", "4"], "filters combine");
+  const f = facets(ads);
+  assert.equal(f.longest, 400); assert.deepEqual(f.ctas[0], ["Get Quote", 3]); assert.ok(f.ages.find((x) => x[0] === "90")[1] === 2);
 });
 
 test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () => {
@@ -76,6 +104,9 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
     assert.deepEqual(C.trail.map((t) => t.r), [10, 2], "position chart: #10 then #2");
     assert.equal(C.verdict, "GAINING", "#10 -> #2 across two scans a week apart");
     assert.ok(Array.isArray(C.evidence) && C.evidence.length > 0);
+    // the API applies the same filters and returns the dropdown counts
+    const lf = await get("&sort=longest&media=video&limit=12");
+    assert.ok(lf.ads.every((x) => x.media === "video") && lf.facets && lf.total === 10 && lf.matching === lf.ads.length);
     d = await get("&sort=rising");
     assert.equal(L(d.ads[0]), "C", "#10 -> #2 is the biggest climb");
     assert.ok(d.ads.some((a) => L(a) === "K"), "a new entrant in the top 40% rises from zero");

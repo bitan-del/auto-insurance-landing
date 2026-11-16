@@ -82,6 +82,47 @@ export function detectCategory({ picked = "", query = "", ads = [], current = ""
   return null;
 }
 
+/* SORT + FILTER for the ad grid — one pure function so the rules are tested, and the facet counts that fill
+   the dropdowns come from the same list. Unknown values are ignored, never an error. */
+const VERDICT_ORDER = ["WORKING", "GAINING", "LIKELY WORKING", "STEADY", "FADING", "TOO EARLY", "NOT CHECKED", "GONE"];
+const AGES = { new: [0, 6], week: [7, 29], "30": [30, 1e9], "60": [60, 1e9], "90": [90, 1e9], "180": [180, 1e9] };
+export function filterAds(ads, p = {}) {
+  const get = (k) => String((typeof p.get === "function" ? p.get(k) : p[k]) || "").trim();
+  const text = (a) => (a.advertiser + " " + (a.copy || []).join(" ") + " " + (a.cta || "") + " " + (a.host || "")).toLowerCase();
+  const prim = (a) => String((a.copy || [])[0] || "");
+  let list = ads.slice();
+  const media = get("media"); if (["video", "image", "carousel"].includes(media)) list = list.filter((a) => a.media === media);
+  const verdict = get("verdict").toUpperCase(); if (VERDICT_ORDER.includes(verdict)) list = list.filter((a) => a.verdict === verdict);
+  const tag = get("tag"); if (["Scaled", "Long-running", "Rising", "Sustained"].includes(tag)) list = list.filter((a) => (a.tags || []).includes(tag));
+  const age = AGES[get("age")]; if (age) list = list.filter((a) => a.liveDays != null && a.liveDays >= age[0] && a.liveDays <= age[1]);
+  const copies = Number(get("copies")); if (copies >= 2) list = list.filter((a) => (a.dup || 1) >= copies || (copies === 2 && a.multi));
+  const adv = get("advertiser"); if (adv) list = list.filter((a) => a.advertiser === adv);
+  const cta = get("cta"); if (cta) list = list.filter((a) => (a.cta || "") === cta);
+  const host = get("host"); if (host) list = list.filter((a) => (a.host || "") === host);
+  if (get("money") === "1") list = list.filter((a) => /\$\s?\d|\d+\s?%/.test((a.copy || []).join(" ")));
+  if (get("question") === "1") list = list.filter((a) => /\?/.test(prim(a)));
+  const q = get("q").toLowerCase(); if (q) list = list.filter((a) => q.split(/\s+/).every((w) => text(a).includes(w)));
+  const by = {
+    best: (a, b) => b.scores.best - a.scores.best, impressions: (a, b) => b.scores.impressions - a.scores.impressions,
+    rising: (a, b) => b.scores.rising - a.scores.rising, sustained: (a, b) => b.scores.sustained - a.scores.sustained,
+    longest: (a, b) => (b.liveDays ?? -1) - (a.liveDays ?? -1), newest: (a, b) => (a.liveDays ?? 1e9) - (b.liveDays ?? 1e9),
+    copies: (a, b) => (b.dup || 1) - (a.dup || 1), verdict: (a, b) => VERDICT_ORDER.indexOf(a.verdict) - VERDICT_ORDER.indexOf(b.verdict),
+    advertiser: (a, b) => a.advertiser.localeCompare(b.advertiser),
+  };
+  const sort = by[get("sort")] ? get("sort") : "best";
+  if (sort === "rising") list = list.filter((a) => a.scores.rising > 0);
+  if (sort === "sustained") list = list.filter((a) => a.scores.sustained > 0);
+  list.sort((a, b) => by[sort](a, b) || a.rank - b.rank);
+  return { sort, list };
+}
+export function facets(ads) {
+  const count = (f) => { const m = new Map(); for (const a of ads) { const v = f(a); if (v) m.set(v, (m.get(v) || 0) + 1); } return [...m.entries()].sort((x, y) => y[1] - x[1] || String(x[0]).localeCompare(y[0])); };
+  return { advertisers: count((a) => a.advertiser), ctas: count((a) => a.cta), hosts: count((a) => a.host), verdicts: count((a) => a.verdict),
+    media: count((a) => a.media), tags: count(() => null).concat(["Scaled", "Long-running", "Rising", "Sustained"].map((t) => [t, ads.filter((a) => (a.tags || []).includes(t)).length]).filter((x) => x[1])),
+    ages: Object.keys(AGES).map((k) => [k, ads.filter((a) => a.liveDays != null && a.liveDays >= AGES[k][0] && a.liveDays <= AGES[k][1]).length]),
+    longest: ads.reduce((m, a) => Math.max(m, a.liveDays || 0), 0) };
+}
+
 export function libraryUrl(query) {
   return "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&is_targeted_country=false&media_type=all&q=" +
     encodeURIComponent('"' + query + '"') + "&search_type=keyword_exact_phrase&sort_data[mode]=total_impressions&sort_data[direction]=desc";
@@ -307,14 +348,11 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       const p = new URL(url, "http://x").searchParams;
       const cat = categories().find((c) => c.key === p.get("cat")) || categories()[0];
       const r = ranked(cat.key);
-      const sortKey = { best: "best", impressions: "impressions", rising: "rising", sustained: "sustained" }[p.get("sort")] || "best";
-      const media = ["video", "image", "carousel"].includes(p.get("media")) ? p.get("media") : "";
-      let list = r.ads.slice().sort((a, b) => b.scores[sortKey] - a.scores[sortKey] || a.rank - b.rank);
-      if (sortKey === "rising") list = list.filter((a) => a.scores.rising > 0);
-      if (sortKey === "sustained") list = list.filter((a) => a.scores.sustained > 0);
-      if (media) list = list.filter((a) => a.media === media);
-      send(res, 200, { ok: true, bookmarklet: BOOKMARKLET, categories: categories().map((c) => ({ ...c, url: libraryUrl(c.query) })), cat, sort: sortKey, media, latest: r.latest, history: r.history,
-        strategy: strategy(r.ads, cat.query), ads: list.slice(0, 60), shown: Math.min(60, list.length), matching: list.length }, { "Cache-Control": "no-store" });
+      const { sort: sortKey, list } = filterAds(r.ads, p);
+      const media = p.get("media") || "";
+      const limit = Math.min(200, Math.max(12, Number(p.get("limit")) || 60));
+      send(res, 200, { ok: true, bookmarklet: BOOKMARKLET, categories: categories().map((c) => ({ ...c, url: libraryUrl(c.query) })), cat, sort: sortKey, media, latest: r.latest, history: r.history, facets: facets(r.ads), total: r.ads.length,
+        strategy: strategy(r.ads, cat.query), ads: list.slice(0, limit), shown: Math.min(limit, list.length), matching: list.length }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "POST" && path === "/api/admin/trends/import") {
@@ -344,6 +382,20 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   .tabs button{border:1px solid #ddd;background:#fff;border-radius:99px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
   .tabs button.on{background:#111;color:#fff;border-color:#111}
   .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .filt{background:#fff;border:1px solid #ebebee;border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);padding:14px 16px;margin:0 0 12px;display:grid;gap:12px}
+  .quick{display:flex;gap:6px;flex-wrap:wrap}
+  .quick button{border:1px solid #dfdfe4;background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#3f3f46}
+  .quick button:hover{border-color:#0c0c0d;color:#0c0c0d} .quick button.on{background:#0c0c0d;border-color:#0c0c0d;color:#fff}
+  .frow{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;align-items:end}
+  .frow label{display:grid;gap:4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#5a5a63;min-width:0}
+  .frow select,.frow input[type=search]{width:100%;min-width:0;border:1px solid #dfdfe4;border-radius:10px;padding:8px 10px;background:#fff;font:inherit;font-size:14px;color:#0c0c0d;text-transform:none;letter-spacing:0;font-weight:400}
+  .frow .grow{grid-column:span 2} @media(max-width:560px){.frow{grid-template-columns:1fr 1fr;gap:8px}.frow .grow{grid-column:1/-1}.frow label{font-size:10px}.frow select,.frow input[type=search]{font-size:16px;padding:7px 8px}}
+  .frow.small{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+  .frow .chk{display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;color:#3f3f46}
+  .frow .reset{margin-left:auto;border:1px solid #dfdfe4;background:#fff;border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .frow .reset:hover{border-color:#0c0c0d}
+  .frow select.on,.frow input.on{border-color:#5b4cf0;box-shadow:0 0 0 3px rgba(139,128,255,.18)}
+  .more{text-align:center;margin:16px 0} .more button{border:1px solid #0c0c0d;background:#0c0c0d;color:#fff;border-radius:10px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
   select,.btn{border:1px solid #ccc;background:#fff;border-radius:8px;padding:8px 10px;font:inherit}
   .btn{background:#111;color:#fff;border-color:#111;font-weight:600;cursor:pointer} .btn.ghost{background:#fff;color:#111}
   .muted{color:#777;font-size:12px} .err{color:#b4452b}
@@ -398,10 +450,6 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
 <main>
   <div class="tabs" id="tabs"></div>
   <div class="bar">
-    <label class="muted">Sort by <select id="sort">
-      <option value="best">Best performing</option><option value="impressions">Top impressions</option>
-      <option value="rising">Rising momentum</option><option value="sustained">Sustained performance</option></select></label>
-    <label class="muted">Media <select id="media"><option value="">All</option><option value="video">Video</option><option value="image">Image</option><option value="carousel">Carousel</option></select></label>
     <span class="muted" id="info"></span>
   </div>
   <section class="imp">
@@ -421,12 +469,38 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     <div><b>Sustained performance</b>Share of the last 30 days' scans in which the ad stayed in the top 40%.</div>
   </div>
   <section class="strat" id="strat"></section>
+  <section class="filt" id="filt">
+    <div class="quick" id="quick"></div>
+    <div class="frow">
+      <label>Sort<select id="sort">
+        <option value="best">Best performing</option><option value="longest">Running longest</option><option value="impressions">Top impressions</option>
+        <option value="rising">Rising momentum</option><option value="sustained">Sustained performance</option><option value="copies">Most copies</option>
+        <option value="newest">Newest first</option><option value="verdict">Verdict</option><option value="advertiser">Advertiser A–Z</option></select></label>
+      <label>Format<select id="media"><option value="">All formats</option><option value="video">Video</option><option value="image">Image</option><option value="carousel">Carousel</option></select></label>
+      <label>Verdict<select id="fverdict"><option value="">Any verdict</option></select></label>
+      <label>Running for<select id="fage"><option value="">Any length</option></select></label>
+      <label>Copies<select id="fcopies"><option value="">Any</option><option value="2">2 or more</option><option value="3">3 or more</option><option value="5">5 or more</option></select></label>
+      <label>Tag<select id="ftag"><option value="">Any tag</option></select></label>
+    </div>
+    <div class="frow">
+      <label>Advertiser<select id="fadv"><option value="">All advertisers</option></select></label>
+      <label>Button<select id="fcta"><option value="">Any button</option></select></label>
+      <label>Landing site<select id="fhost"><option value="">Any site</option></select></label>
+      <label class="grow">Search the ad text<input type="search" id="fq" placeholder="e.g. switch, \$900, bundle"></label>
+    </div>
+    <div class="frow small">
+      <label class="chk"><input type="checkbox" id="fmoney"> Mentions a \$ amount or %</label>
+      <label class="chk"><input type="checkbox" id="fquestion"> Opens with a question</label>
+      <button type="button" class="reset" id="freset">Reset filters</button>
+    </div>
+  </section>
   <p class="muted" id="count"></p>
   <div class="grid" id="grid"></div>
+  <div class="more"><button type="button" id="more" hidden>Show more ads</button></div>
 </main>
 <script>
 (function(){
-  var S={cat:"",sort:"best",media:""},$=function(i){return document.getElementById(i);};
+  var S={cat:"",sort:"best",media:"",verdict:"",age:"",copies:"",tag:"",advertiser:"",cta:"",host:"",q:"",money:"",question:"",limit:60},$=function(i){return document.getElementById(i);};
   function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=String(txt);return e;}
   function get(p){return fetch(p,{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===401){location.href="/admin/login";throw 0;}return r.json();});}
   function post(p,b){return fetch(p,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json();});}
@@ -506,7 +580,9 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       L.appendChild(list("Phrases that keep coming back",st.phrases,function(r){return "“"+r[0]+"” · "+r[1]+" ads";}));
       s.appendChild(L);
       s.appendChild(el("p","muted","Based on the top "+st.based_on+" ads by Best performing."+(d.history.days<7?" Momentum and Sustained need about a week of daily scans to mean much.":"")));}
-    $("count").textContent="Showing "+d.shown+" of "+d.matching+" ads.";
+    drawFilters(d);
+    $("count").textContent="Showing "+d.shown+" of "+d.matching+" matching ads"+(d.matching!==d.total?" ("+d.total+" in this scan)":"")+".";
+    $("more").hidden=!(d.matching>d.shown&&d.shown<200);
     var g=$("grid");g.textContent="";
     d.ads.forEach(function(a,i){
       var c=el("article","ad"),t=el("div","top");t.appendChild(el("span","rk","#"+a.rank));t.appendChild(el("span","adv",a.advertiser));c.appendChild(t);
@@ -518,7 +594,28 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       var l=el("a",null,"View on Meta ↗");l.href=a.link;l.target="_blank";l.rel="noopener noreferrer";f.appendChild(l);c.appendChild(f);g.appendChild(c);
     });
   }
-  function load(){var q="?cat="+encodeURIComponent(S.cat)+"&sort="+S.sort+"&media="+S.media;get("/api/admin/trends"+q).then(render).catch(function(){});}
+  var FKEYS=["sort","media","verdict","age","copies","tag","advertiser","cta","host","q","money","question","limit"];
+  function load(){var q="?cat="+encodeURIComponent(S.cat);FKEYS.forEach(function(k){if(S[k]!==""&&S[k]!=null)q+="&"+k+"="+encodeURIComponent(S[k]);});get("/api/admin/trends"+q).then(render).catch(function(){});}
+  var AGEL={"new":"Under 7 days","week":"7–29 days","30":"30+ days","60":"60+ days","90":"90+ days","180":"180+ days"};
+  var VL={"WORKING":"Working","GAINING":"Gaining","LIKELY WORKING":"Likely working","STEADY":"Steady","FADING":"Fading","TOO EARLY":"Too early","NOT CHECKED":"Not checked","GONE":"Gone"};
+  var QUICK=[["Running longest",{sort:"longest"}],["Running 90+ days",{age:"90"}],["Climbing now",{sort:"rising"}],["Working",{verdict:"WORKING"}],["Most copies",{sort:"copies"}],
+    ["Newest",{sort:"newest"}],["Videos only",{media:"video"}],["Mentions \$ or %",{money:"1"}]];
+  function isOn(o){for(var k in o)if(String(S[k])!==String(o[k]))return false;return true;}
+  function fill(id,first,rows,lab){var sel=$(id),cur=S[sel.dataset.k];sel.textContent="";var o=el("option",null,first);o.value="";sel.appendChild(o);
+    rows.forEach(function(r){if(!r[1]&&String(r[0])!==String(cur))return;var op=el("option",null,(lab?lab(r[0]):r[0])+" ("+r[1]+")");op.value=r[0];sel.appendChild(op);});sel.value=cur||"";}
+  function drawFilters(d){
+    var f=d.facets||{};
+    fill("fverdict","Any verdict",(f.verdicts||[]).slice().sort(function(a,b){return Object.keys(VL).indexOf(a[0])-Object.keys(VL).indexOf(b[0]);}),function(v){return VL[v]||v;});
+    fill("fage","Any length",f.ages||[],function(v){return AGEL[v]||v;});
+    fill("ftag","Any tag",f.tags||[]);
+    fill("fadv","All advertisers",f.advertisers||[]);
+    fill("fcta","Any button",f.ctas||[]);
+    fill("fhost","Any site",f.hosts||[]);
+    $("sort").value=S.sort;$("media").value=S.media;$("fcopies").value=S.copies;$("fq").value=S.q;$("fmoney").checked=S.money==="1";$("fquestion").checked=S.question==="1";
+    [["sort","best"],["media",""],["fverdict",""],["fage",""],["fcopies",""],["ftag",""],["fadv",""],["fcta",""],["fhost",""],["fq",""]].forEach(function(x){var e=$(x[0]);e.classList.toggle("on",e.value!==x[1]);});
+    var qk=$("quick");qk.textContent="";QUICK.forEach(function(x){var b=el("button",isOn(x[1])?"on":"",x[0]);b.type="button";
+      b.onclick=function(){var on=isOn(x[1]);for(var k in x[1])S[k]=on?(k==="sort"?"best":""):x[1][k];S.limit=60;load();};qk.appendChild(b);});
+  }
   $("bm").onclick=function(e){e.preventDefault();alert("Drag this button onto your bookmarks bar, then click it on a Meta Ad Library page.");};
   $("imp").onclick=function(){
     var m=$("impmsg"),data;m.className="muted";
@@ -529,8 +626,14 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     post("/api/admin/trends/import",data).then(function(r){if(!r.ok){m.className="muted err";m.textContent=r.error;return;}
       m.textContent=(r.duplicate?"Already saved in ":"Imported "+r.n+" ads into ")+r.catLabel+" ("+r.reason+"). "+(r.issues&&r.issues.length?"Notes: "+r.issues.join("; ")+".":"");$("paste").value="";S.cat=r.cat;load();}).catch(function(){m.className="muted err";m.textContent="Network error, try again.";});
   };
-  $("sort").onchange=function(){S.sort=this.value;load();};
-  $("media").onchange=function(){S.media=this.value;load();};
+  $("sort").dataset.k="sort";$("media").dataset.k="media";
+  [["fverdict","verdict"],["fage","age"],["fcopies","copies"],["ftag","tag"],["fadv","advertiser"],["fcta","cta"],["fhost","host"]].forEach(function(x){$(x[0]).dataset.k=x[1];});
+  ["sort","media","fverdict","fage","fcopies","ftag","fadv","fcta","fhost"].forEach(function(id){$(id).onchange=function(){S[this.dataset.k]=this.value;S.limit=60;load();};});
+  var qt;$("fq").oninput=function(){var v=this.value;clearTimeout(qt);qt=setTimeout(function(){S.q=v.trim();S.limit=60;load();},300);};
+  $("fmoney").onchange=function(){S.money=this.checked?"1":"";S.limit=60;load();};
+  $("fquestion").onchange=function(){S.question=this.checked?"1":"";S.limit=60;load();};
+  $("freset").onclick=function(){FKEYS.forEach(function(k){S[k]=k==="sort"?"best":k==="limit"?60:"";});load();};
+  $("more").onclick=function(){S.limit=Math.min(200,(S.limit||60)+60);load();};
   load();
 })();
 </script></body></html>`;
