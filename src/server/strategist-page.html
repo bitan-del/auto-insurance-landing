@@ -2,30 +2,60 @@
 <title>Strategy — Ferum AI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#15142A;--ink2:#2b2850;--mut:#6b6788;--line:#e7e3f3;--bg:#f6f5fb;--card:#fff;--lav:#8B80FF;--lav-d:#5B4CF0;--lav-l:#efedff;
-  --good:#0f9d6b;--good-l:#e3f7ef;--bad:#d9434b;--bad-l:#fdecee;--warn:#c27a0e;--warn-l:#fdf3e1;--sh:0 1px 2px rgba(21,20,42,.04),0 8px 24px rgba(21,20,42,.06)}
-*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,-apple-system,"Segoe UI",Roboto,sans-serif}
-button,input,textarea{font:inherit;color:inherit}
-a{color:var(--lav-d)}
-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 20px;background:rgba(246,245,251,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.logo{font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}.logo i{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,var(--lav),var(--lav-d));display:inline-block}
-.stages{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px;margin:0 auto}
-.stages button{border:0;background:none;padding:7px 14px;border-radius:99px;font-weight:600;color:var(--mut);cursor:pointer;display:flex;gap:8px;align-items:center}
-.stages button b{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:var(--lav-l);color:var(--lav-d)}
-.stages button.on{background:var(--ink);color:#fff}.stages button.on b{background:var(--lav);color:#fff}
+/* Matches the main Ferum panel (/admin): Inter, black ink on a soft grey page, white rounded cards with a whisper of
+   shadow, the grey segmented menu with the current section as a black pill; purple #8b80ff is the panel's accent. */
+:root{--bg:#f6f6f7;--surface:#fff;--card:#fff;--line:#ebebee;--line-2:#dfdfe4;--ink:#0c0c0d;--ink2:#3f3f46;--mut:#5a5a63;--faint:#767680;
+  --lav:#8b80ff;--lav-d:#5b4cf0;--lav-l:#f0eeff;--good:#0f7a37;--good-l:#e8f5ed;--bad:#cf2a26;--bad-l:#fdeceb;--warn:#9a5b00;--warn-l:#fdf3e1;
+  --r:14px;--r-sm:10px;--sh:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);--sh-lift:0 6px 18px rgba(16,24,40,.09),0 2px 4px rgba(16,24,40,.05)}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01";letter-spacing:-.006em;font-variant-numeric:tabular-nums}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--ink)}
+/* ---- the panel header, same markup and rules as /admin ---- */
+header{position:sticky;top:0;z-index:80;display:flex;align-items:center;justify-content:space-between;gap:16px;height:74px;
+  padding:0 max(24px,calc((100vw - 1480px) / 2 + 24px));background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px);
+  border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(16,24,40,.02)}
+header h1{font-size:.86rem;font-weight:800;letter-spacing:.2em;margin:0;white-space:nowrap}
+header h1 a{text-decoration:none;color:inherit}
+header .tabs{display:flex;flex-wrap:nowrap;background:#f1f1f3;border:1px solid var(--line);border-radius:13px;padding:5px;gap:4px;margin:0;border-bottom:1px solid var(--line)}
+header .tabs>a,header .navgroup>.navtop{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:9px;font-weight:600;font-size:.83rem;color:#52525b;text-decoration:none;
+  border:0;background:transparent;cursor:pointer;white-space:nowrap;margin:0}
+header .tabs>a:hover,header .navgroup>.navtop:hover,header .navgroup.open>.navtop{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+header .tabs>a.is-active{background:var(--ink);color:#fff;box-shadow:0 2px 6px rgba(12,12,13,.2)}
+.navgroup{position:relative} .chev{width:12px;height:12px;opacity:.6;flex:none} .navgroup.open .chev{transform:rotate(180deg)}
+.navmenu{display:none;position:absolute;top:calc(100% + 9px);left:0;z-index:90;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh-lift);padding:8px;min-width:230px}
+.navgroup.open .navmenu{display:grid;gap:2px}
+.navmenu a{display:block;padding:9px 14px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600;font-size:.83rem;white-space:nowrap} .navmenu a:hover{background:#f1f1f3}
+.hdr-meta{display:flex;align-items:center;gap:16px;font-size:.74rem;color:var(--faint);white-space:nowrap}
+.hdr-live{display:inline-flex;align-items:center;gap:6px} .hdr-live i{width:7px;height:7px;border-radius:50%;background:#1d7a44;box-shadow:0 0 0 3px rgba(29,122,68,.14)}
+.hdr-out{display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line-2);border-radius:9px;background:#fff;color:var(--ink);font-weight:600;text-decoration:none;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.hdr-out:hover{border-color:var(--ink)}
+@media (min-width:761px) and (max-width:1180px){header{gap:10px} header h1{font-size:.74rem;letter-spacing:.14em} header .tabs{gap:1px;padding:4px}
+  header .tabs>a,header .navgroup>.navtop{padding:7px 9px;font-size:.76rem;gap:3px} .hdr-live span{display:none} .hdr-meta{gap:8px}}
+@media (max-width:760px){header{height:auto;flex-wrap:wrap;padding:10px 12px;gap:8px} header .tabs{order:3;width:100%;overflow-x:auto;scrollbar-width:none} header .tabs::-webkit-scrollbar{display:none}
+  header .tabs>a,header .navgroup>.navtop{padding:7px 10px;font-size:.78rem} .hdr-live{display:none} .navgroup{position:static} .navmenu{left:12px;right:12px;min-width:0}}
+/* ---- page shell ---- */
+main{max-width:1480px;margin:0 auto;padding:32px 24px 80px}
+@media (max-width:760px){main{padding:18px 12px 70px} .stages{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none} .stages::-webkit-scrollbar{display:none} .stages button{white-space:nowrap;padding:7px 10px}}
+.stages{display:inline-flex;gap:4px;background:#f1f1f3;border:1px solid var(--line);border-radius:13px;padding:5px;margin:0 0 22px;flex-wrap:wrap}
+.stages button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font-weight:600;font-size:.83rem;color:#52525b;cursor:pointer;display:flex;gap:8px;align-items:center}
+.stages button:hover{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.stages button b{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10px;background:#e4e4e8;color:#52525b}
+.stages button.on{background:var(--ink);color:#fff;box-shadow:0 2px 6px rgba(12,12,13,.2)} .stages button.on b{background:var(--lav);color:#fff}
 .stages button.done b{background:var(--good);color:#fff}
-header .back{font-size:13px;color:var(--mut);text-decoration:none}
-@media(max-width:640px){header{flex-wrap:wrap;padding:10px 12px}.stages{order:3;width:100%;justify-content:space-between}.stages button{padding:6px 8px;font-size:12px;gap:5px}header .back{margin-left:auto}h1{font-size:28px}.adc .im{height:80px}}
-main{max-width:1180px;margin:0 auto;padding:26px 16px 80px}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--lav-d);background:var(--lav-l);border-radius:99px;padding:5px 12px}
-.eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--lav-d)}
-h1{font-size:34px;line-height:1.1;letter-spacing:-.03em;margin:12px 0 6px} h1 em{font-style:normal;color:var(--lav-d)}
-h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);margin:0 0 18px;max-width:640px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:18px}
-.btn{border:0;border-radius:12px;padding:11px 18px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff;display:inline-flex;gap:8px;align-items:center}
-.btn.lav{background:var(--lav-d)} .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)} .btn:disabled{opacity:.5;cursor:default}
+.eyebrow{display:block;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:0 0 6px}
+h1{font-size:1.45rem;line-height:1.2;letter-spacing:-.02em;margin:0 0 6px;font-weight:700} h1 em{font-style:normal;color:var(--lav-d)}
+h2{font-size:1rem;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);margin:0 0 20px;max-width:720px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);padding:18px}
+.btn{border:1px solid var(--ink);border-radius:var(--r-sm);padding:10px 16px;font-weight:600;cursor:pointer;background:var(--ink);color:#fff;display:inline-flex;gap:8px;align-items:center;
+  box-shadow:0 1px 2px rgba(16,24,40,.05);transition:background .12s ease,box-shadow .12s ease,transform .12s ease}
+.btn:hover{background:#27272a;border-color:#27272a} .btn:active{transform:translateY(1px)}
+.btn.lav{background:var(--ink);border-color:var(--ink)} .btn.lav:hover{background:#27272a}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line-2)} .btn.ghost:hover{border-color:var(--ink);background:#fff}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
 .err{color:var(--bad);font-size:13px;margin-top:8px} .muted{color:var(--mut);font-size:12px}
 .hide{display:none!important}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)!important;box-shadow:0 0 0 3px rgba(12,12,13,.08)}
 /* ---- brand ---- */
 .urlbox{display:flex;gap:10px;padding:8px;border-radius:16px;background:#fff;border:1px solid var(--line);box-shadow:var(--sh);max-width:680px}
 .urlbox input{flex:1;border:0;outline:0;padding:10px 12px;font-size:16px;min-width:0}
@@ -171,21 +201,87 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
 .composer textarea{flex:1;border:0;outline:0;resize:none;padding:8px 10px;min-height:42px;max-height:140px;font-size:15px}
 .miss{font-size:13px;color:var(--warn);background:var(--warn-l);border-radius:10px;padding:8px 10px}
 .brandline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+/* ===== panel match: every surface, label and control in the panel's black / white / purple ===== */
+.tabs#tabs{display:inline-flex;flex-wrap:wrap;gap:4px;background:#f1f1f3;border:1px solid var(--line);border-radius:13px;padding:5px;margin:18px 0 22px}
+.tabs#tabs button{border:0;margin:0;padding:8px 14px;border-radius:9px;font-weight:600;font-size:.83rem;color:#52525b;background:transparent}
+.tabs#tabs button:hover{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.tabs#tabs button.on{background:var(--ink);color:#fff;box-shadow:0 2px 6px rgba(12,12,13,.2)}
+.tabs#tabs button span{background:var(--lav-l);color:var(--lav-d);font-size:.68rem}
+.tabs#tabs button.on span{background:var(--lav);color:#fff}
+@media (max-width:760px){.tabs#tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs#tabs::-webkit-scrollbar{display:none}.tabs#tabs button{white-space:nowrap}}
+.pane{font-size:14px}
+.box,.kpi,.vrow,.ver,.qa,.pq,.wc,.bcard,.tablewrap,details.legend,.urlbox,.blank{border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);background:#fff}
+.blank{box-shadow:none;border-style:dashed}
+.box h3,.lists h3,.note h4,.tbl h4,.next>b{font-size:.68rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+.cathead h2{font-size:1.1rem}
+.kpis{gap:12px}
+.kpi{padding:16px 18px}
+.kpi b{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;line-height:1.05}
+.kpi strong{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:700;margin:7px 0 4px}
+.kpi p{color:var(--faint);font-size:.74rem}
+.kpis .kpi:first-child{background:var(--ink);border-color:var(--ink);color:#fff;box-shadow:0 8px 24px rgba(12,12,13,.18)}
+.kpis .kpi:first-child strong{color:#c9c9d1} .kpis .kpi:first-child p{color:#a1a1aa}
+.mixbar .video{background:var(--lav)} .mixbar .image{background:var(--ink)} .mixbar .carousel{background:#a1a1aa}
+.part .bar,.conf div{background:#eeeef0} .part .bar i{background:var(--lav)}
+.vrank b{color:var(--ink)} .vrank small{color:var(--faint)}
+.vinfo .hook,.bcard q{border-left-color:var(--lav);background:#f7f7f8}
+.facts div{background:#f7f7f8} .vmedia{background:#eeeef0}
+.g60{color:var(--lav-d)}
+table.data th{background:#f7f7f8;color:var(--mut);font-size:.68rem;letter-spacing:.08em}
+table.data tr:nth-child(even) td{background:#fbfbfc}
+.siglist li{background:#fbfbfc} .siglist li i{background:var(--lav)}
+.ctrl select,.ctrl input[type=search],.addrow input,#chkText,#savText,#savNote{border:1px solid var(--line-2);border-radius:var(--r-sm);background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.field input,.field textarea{border:1px solid var(--line-2);background:#fff;border-radius:var(--r-sm)}
+.chip{background:var(--lav-l);color:var(--lav-d)}
+.pill.grey{background:#f1f1f3;color:var(--mut)} .pill.lav{background:var(--lav-l);color:var(--lav-d)}
+.wc.on{border-color:var(--ink);background:#fff;box-shadow:0 0 0 1px var(--ink),var(--sh)} .wc.on .tick{background:var(--ink);border-color:var(--ink)}
+.wc:hover,.pq:hover{box-shadow:var(--sh-lift)}
+.pq small{color:var(--lav-d)}
+.qa .q{background:var(--ink);border-radius:12px 12px 4px 12px}
+.qa .hd .logo{font-size:.72rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.qa .hd .logo i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lav)}
+.src{background:#f7f7f8;color:var(--mut)} .src b{color:var(--ink)} .src span{border:1px solid var(--line);color:var(--ink)}
+.thinking b{color:var(--lav-d)}
+.composer{border-color:var(--line-2);border-radius:14px}
+.vcounts button{border-radius:12px;box-shadow:var(--sh)} .vcounts button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.spark{background:#fbfbfc}
+.savebtn{border-color:var(--line-2);border-radius:var(--r-sm);box-shadow:0 1px 2px rgba(16,24,40,.05)} .savebtn:hover{border-color:var(--ink)}
+.savebtn.on{background:var(--lav-l);border-color:var(--lav);color:var(--lav-d)}
+.V.WORKING,.V.SCALE{background:var(--good);color:#fff} .V.GAINING{background:var(--good-l);color:var(--good)} .V.LIKELY{background:#f3faf6;color:var(--good);border:1px dashed #9ccfb0}
+.V.STEADY,.V.KEEP{background:var(--lav-l);color:var(--lav-d)} .V.FADING,.V.ITERATE{background:var(--warn-l);color:var(--warn)} .V.GONE,.V.KILL{background:var(--bad-l);color:var(--bad)}
+.V.TOO,.V.NOT,.V.NO{background:#f1f1f3;color:var(--mut)}
+.tag.SCALE,.tag.RISING,.tag.PROVEN{background:var(--good-l);color:var(--good)} .tag.KILL{background:var(--bad-l);color:var(--bad)}
+.tag.ITERATE,.tag.TEST,.tag.STRONG{background:var(--lav-l);color:var(--lav-d)} .tag.WATCH,.tag.STEADY,.tag.NEW{background:#f1f1f3;color:var(--mut)}
+.miss{background:var(--warn-l);color:var(--warn)} .read{background:#f7f7f8;border-color:var(--line)} .read b{color:var(--ink)}
+.reading div.on:before{border-color:var(--lav-d);border-top-color:transparent}
+.usp{background:#f7f7f8} .usp b{color:var(--lav-d)}
+a:hover{opacity:.85}
 </style></head><body>
 <header>
-  <div class="logo"><i></i>Ferum Strategy</div>
+  <h1><a href="/admin">FERUM AI</a></h1>
+  <nav class="tabs">
+    <a href="/admin">Home</a>
+    <a href="/admin/leads">Leads</a>
+    <a href="/admin/clicks">Click-outs</a>
+    <a href="/admin/trends">Trending ads</a>
+    <a href="/admin/strategy" class="is-active">Strategy</a>
+    <div class="navgroup"><button class="navtop" type="button">Insights<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navmenu"><a href="/admin#tab=analytics">Analytics</a><a href="/admin#tab=adalerts">Ad alerts</a></div></div>
+    <div class="navgroup"><button class="navtop" type="button">Manage<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="navmenu"><a href="/admin#tab=team">Team</a><a href="/admin#tab=pages">Landing pages</a><a href="/admin#tab=sites">Connected sites</a><a href="/admin#tab=settings">Settings</a></div></div>
+  </nav>
+  <span class="hdr-meta"><span class="hdr-live" title="Data as of the last load"><i></i><span>Live · <span id="updated"></span></span></span><a class="hdr-out" href="/admin/logout">Sign out</a></span>
+</header>
+<main>
   <nav class="stages" id="stages">
     <button data-s="brand"><b>1</b>Brand</button>
     <button data-s="watch"><b>2</b>Who to watch</button>
-    <button data-s="ask"><b>3</b>Ask Ferum</button>
+    <button data-s="ask"><b>3</b>Insights &amp; verdicts</button>
   </nav>
-  <a class="back" href="/admin">← Panel</a>
-</header>
-<main>
   <!-- 1 brand -->
   <section id="s-brand" class="hide">
-    <span class="eyebrow">Step 1 · Brand</span>
-    <h1>Start with your <em>website</em>.</h1>
+    <span class="eyebrow">Strategy · Step 1 of 3 · Brand</span>
+    <h1>Start with your website</h1>
     <p class="sub">Ferum reads the page and drafts who you are — you check it and fix anything before it's saved. Every answer later is built on this.</p>
     <form class="urlbox" id="urlForm"><input id="url" placeholder="smartratefind.com" autocomplete="off"><button class="btn lav" id="readBtn">Read my site →</button></form>
     <div class="err" id="urlErr"></div>
@@ -211,8 +307,8 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
 
   <!-- 2 watch -->
   <section id="s-watch" class="hide">
-    <span class="eyebrow">Step 2 · Who to watch</span>
-    <h1>Pick who to <em>watch</em>.</h1>
+    <span class="eyebrow">Strategy · Step 2 of 3 · Who to watch</span>
+    <h1>Pick who to watch</h1>
     <p class="sub">Your own brand plus the competitors whose ads Ferum should follow. The ones marked "in your scans" already show up in Trending ads, with real placements.</p>
     <div class="wgrid" id="wgrid"></div>
     <p class="muted" id="sugNote"></p>
@@ -223,7 +319,7 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
   <!-- 3 ask -->
   <section id="s-ask" class="hide">
     <div class="brandline"><span class="eyebrow" id="brandTag">Ferum AI</span><span class="muted" id="dataNote"></span></div>
-    <h1>Know what to test <em>next</em>.</h1>
+    <h1>Know what to test next</h1>
     <p class="sub">Everything here comes from your Meta Ad Library scans, your watchlist and your own funnel. Every number says where it came from.</p>
     <nav class="tabs" id="tabs">
       <button data-t="overview">Overview</button>
@@ -819,6 +915,14 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
   $("q").onkeydown = function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(this.value); } };
   $("clear").onclick = function (e) { e.preventDefault(); if (!confirm("Clear the whole conversation?")) return; api("/clear", {}).then(function () { drawThread([]); }); };
 
+  /* header: Insights / Manage menus open on click like the panel's, close on outside click; clock like the panel's Live stamp */
+  Array.prototype.forEach.call(document.querySelectorAll("header .navgroup"), function (g) {
+    g.querySelector(".navtop").onclick = function (e) { e.stopPropagation(); var o = g.classList.contains("open");
+      Array.prototype.forEach.call(document.querySelectorAll("header .navgroup.open"), function (x) { x.classList.remove("open"); }); if (!o) g.classList.add("open"); };
+  });
+  document.addEventListener("click", function () { Array.prototype.forEach.call(document.querySelectorAll("header .navgroup.open"), function (x) { x.classList.remove("open"); }); });
+  (function () { var t = document.querySelector("header .tabs"), a = t && t.querySelector("a.is-active"); if (t && a && t.scrollWidth > t.clientWidth) t.scrollLeft = a.offsetLeft - 60; })();
+  function stamp() { try { $("updated").textContent = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: true }) + " IST"; } catch (e) {} }
   function load() {
     return api("").then(function (d) {
       S.brand = d.brand; S.watch = d.watch || []; S.seen = d.seen || [];
@@ -827,7 +931,7 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
       $("brandTag").textContent = d.brand ? d.brand.name + (d.brand.industry ? " · " + d.brand.industry : "") : "Ferum AI";
       var live = (d.data || []).filter(function (x) { return !x.empty; }).length;
       $("dataNote").textContent = (d.aiReady ? "" : "AI not connected (add the Gemini key in Settings) · ") + live + " data source" + (live === 1 ? "" : "s") + " live";
-      D = d; drawAll(); drawThread(d.chat || []);
+      D = d; drawAll(); drawThread(d.chat || []); stamp();
       return d;
     });
   }

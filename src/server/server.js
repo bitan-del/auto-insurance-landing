@@ -40623,6 +40623,11 @@ function jvcDeepLink(){
   },300);
 }
 jvcDeepLink(); window.addEventListener("hashchange", jvcDeepLink);
+// /admin#tab=analytics (or team, pages, sites, settings, adalerts…) opens that section — the Strategy and
+// Trending-ads pages link into the panel's Insights / Manage menus this way.
+function tabDeepLink(){ var m=/[#&]tab=([a-z]+)/i.exec(location.hash||""); if(!m) return; var n=m[1].toLowerCase();
+  setTimeout(function(){ try{ showTab(n); }catch(e){} },300); }
+tabDeepLink(); window.addEventListener("hashchange", tabDeepLink);
 /* Poll only while the dashboard is actually on screen. A tab left open in the background
    (or a minimised window overnight) was polling every 15s for nobody to look at, which is
    pure egress on a metered load balancer. Becoming visible again refreshes immediately, so
