@@ -29,7 +29,8 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
       try { if ((await fetch(base + "/admin/login")).status === 200) break; } catch {}
       await sleep(100);
     }
-    const ad = (id, extra = {}) => ({ id, advertiser: "Brand " + id, start: "1 Sep 2026", dup: 1, media: "image", cta: "Get Quote", copy: ["Compare rates in minutes"], ...extra });
+    const N = (id) => String(1000000000 + id.charCodeAt(0));          // Ad Library IDs are numbers
+    const ad = (id, extra = {}) => ({ id: N(id), advertiser: "Brand " + id, start: "1 Sep 2026", dup: 1, media: "image", cta: "Get Quote", copy: ["Compare rates in minutes"], ...extra });
     const ingest = (at, ads, extra = {}, h = { "X-Admin-Key": key }) => fetch(base + "/api/admin/trends/import", { method: "POST",
       headers: { "Content-Type": "application/json", ...h }, body: JSON.stringify({ v: 1, query: "auto insurance", country: "US", at, ads, ...extra }) });
     assert.equal((await ingest("2026-11-01T06:00:00Z", [ad("A")], {}, {})).status, 401, "admin login required");
@@ -45,16 +46,17 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
     const get = async (q) => (await fetch(base + "/api/admin/trends?cat=auto-insurance" + q, { headers: admin })).json();
     let d = await get("&sort=impressions");
     assert.equal(d.latest.n, 10); assert.equal(d.history.days, 2);
-    assert.deepEqual(d.ads.slice(0, 3).map((a) => a.id), ["A", "C", "K"]);
+    const L = (a) => String.fromCharCode(Number(a.id) - 1000000000);
+    assert.deepEqual(d.ads.slice(0, 3).map(L), ["A", "C", "K"]);
     d = await get("&sort=rising");
-    assert.equal(d.ads[0].id, "C", "#10 -> #2 is the biggest climb");
-    assert.ok(d.ads.some((a) => a.id === "K"), "a new entrant in the top 40% rises from zero");
-    assert.ok(d.ads.some((a) => a.id === "C" && a.tags.includes("Rising") && a.tags.includes("Scaled")));
-    assert.ok(!d.ads.some((a) => a.id === "B"), "ads outside the top 40% never count as rising");
+    assert.equal(L(d.ads[0]), "C", "#10 -> #2 is the biggest climb");
+    assert.ok(d.ads.some((a) => L(a) === "K"), "a new entrant in the top 40% rises from zero");
+    assert.ok(d.ads.some((a) => L(a) === "C" && a.tags.includes("Rising") && a.tags.includes("Scaled")));
+    assert.ok(!d.ads.some((a) => L(a) === "B"), "ads outside the top 40% never count as rising");
     d = await get("&media=video");
-    assert.deepEqual(d.ads.map((a) => a.id), ["C"]);
+    assert.deepEqual(d.ads.map(L), ["C"]);
     d = await get("");
-    assert.ok(d.ads.find((a) => a.id === "A").tags.includes("Long-running"), "live since 1 Sep");
+    assert.ok(d.ads.find((a) => L(a) === "A").tags.includes("Long-running"), "live since 1 Sep");
     assert.ok(d.strategy && d.strategy.ctas[0][0] === "Get Quote");
     assert.ok(/^javascript:/.test(d.bookmarklet) && d.categories[0].url.includes("ads/library"), "bookmark + Ad Library links");
     assert.equal((await fetch(base + "/api/admin/trends")).status, 401);

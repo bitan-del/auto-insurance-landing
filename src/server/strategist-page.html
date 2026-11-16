@@ -56,6 +56,27 @@ h2{font-size:18px;letter-spacing:-.01em;margin:0 0 4px} .sub{color:var(--mut);ma
 .pill.good{background:var(--good-l);color:var(--good)} .pill.bad{background:var(--bad-l);color:var(--bad)} .pill.lav{background:var(--lav-l);color:var(--lav-d)} .pill.warn{background:var(--warn-l);color:var(--warn)} .pill.grey{background:#f1f0f6;color:var(--mut)}
 .self{border-style:dashed}
 .addrow{display:flex;gap:8px;margin-top:14px;max-width:520px} .addrow input{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:0}
+/* ---- verdicts ---- */
+.V{font-size:11px;font-weight:800;letter-spacing:.05em;border-radius:7px;padding:4px 9px;white-space:nowrap;display:inline-block}
+.V.WORKING,.V.SCALE{background:#0f9d6b;color:#fff} .V.GAINING{background:var(--good-l);color:var(--good)} .V.LIKELY{background:#e7f6ef;color:#2f7d5f;border:1px dashed #8fd3b5}
+.V.STEADY,.V.KEEP{background:var(--lav-l);color:var(--lav-d)} .V.FADING,.V.ITERATE{background:var(--warn-l);color:var(--warn)} .V.GONE,.V.KILL{background:var(--bad-l);color:var(--bad)}
+.V.TOO,.V.NOT,.V.NO{background:#f1f0f6;color:var(--mut)}
+.vcounts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.vcounts button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;cursor:pointer;display:flex;gap:8px;align-items:center;font-size:14px}
+.vcounts button.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)} .vcounts b{font-size:18px}
+.ver{display:grid;grid-template-columns:150px 1fr 230px;gap:16px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+@media(max-width:900px){.ver{grid-template-columns:1fr}}
+.ver .vh{display:grid;gap:6px;align-content:start;justify-items:start} .ver .vh small{color:var(--mut);font-size:12px}
+.ver h3{margin:0 0 4px;font-size:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center} .ver .cp{font-size:14px;color:var(--ink2);margin-bottom:6px}
+.ver ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.6;color:var(--ink2)}
+.ver .side{display:grid;gap:8px;align-content:start} .ver .side .btn{justify-content:center;padding:8px 12px;font-size:13px;text-decoration:none}
+.spark{width:100%;height:56px;background:#fbfaff;border:1px solid var(--line);border-radius:10px}
+.spark text{font-size:9px;fill:#6b6788}
+.hist{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px} .hist th{text-align:left;color:var(--mut);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line)}
+.hist td{padding:6px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.big-spark{height:120px}
+.savebtn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:13px}
+.savebtn.on{background:#fff7da;border-color:#f0d27a;color:#8a6500}
 /* ---- ask ---- */
 .tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:18px 0 20px}
 .tabs button{border:0;background:none;padding:10px 14px;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:2.5px solid transparent;margin-bottom:-1px;font-size:15px}
@@ -206,12 +227,39 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
     <p class="sub">Everything here comes from your Meta Ad Library scans, your watchlist and your own funnel. Every number says where it came from.</p>
     <nav class="tabs" id="tabs">
       <button data-t="overview">Overview</button>
+      <button data-t="verdicts">Which ads work<span id="nVer">0</span></button>
+      <button data-t="saved">Saved ads<span id="nSav">0</span></button>
+      <button data-t="own">Your ads</button>
       <button data-t="videos">Video ranking<span id="nVid">0</span></button>
       <button data-t="brands">Competitors<span id="nBr">0</span></button>
       <button data-t="ads">All ads<span id="nAds">0</span></button>
       <button data-t="chat">Ask Ferum</button>
     </nav>
     <div class="pane" id="t-overview"></div>
+    <div class="pane hide" id="t-verdicts">
+      <div class="box" style="margin-bottom:14px"><h3>Check a list of ads</h3>
+        <p class="muted" style="margin:0 0 8px">Paste Ad Library links or ID numbers (any amount, any format). Ferum shows the verdict for each and can save them all for tracking.</p>
+        <textarea id="chkText" rows="3" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit" placeholder="https://www.facebook.com/ads/library/?id=1234567890123456&#10;9876543210987654"></textarea>
+        <div class="chips" style="margin-top:8px"><button class="btn" type="button" id="chkBtn">Check these ads</button><button class="btn ghost" type="button" id="chkSave">Check and save all</button><span class="muted" id="chkMsg"></span></div>
+        <div id="chkOut"></div>
+      </div>
+      <div class="vcounts" id="vCounts"></div>
+      <div class="ctrl"><select id="verCat"><option value="">All categories</option></select><input type="search" id="verFind" placeholder="Filter by advertiser or words in the ad" style="flex:1;min-width:200px"><span class="muted" id="verCount"></span></div>
+      <div id="verList"></div>
+      <details class="legend"><summary>How each verdict is decided</summary><dl id="verRules"></dl></details>
+    </div>
+    <div class="pane hide" id="t-saved">
+      <div class="box" style="margin-bottom:14px"><h3>Save ads to track</h3>
+        <p class="muted" style="margin:0 0 8px">Paste one or many Ad Library links or IDs, or press ☆ Save on any ad in the other tabs. Every new scan updates their history.</p>
+        <textarea id="savText" rows="2" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit" placeholder="Ad Library links or IDs"></textarea>
+        <div class="chips" style="margin-top:8px"><input id="savNote" placeholder="Note (optional), e.g. 'test this hook'" style="flex:1;min-width:200px;border:1px solid var(--line);border-radius:10px;padding:9px 12px"><button class="btn lav" type="button" id="savBtn">Save</button><span class="muted" id="savMsg"></span></div>
+      </div>
+      <div id="savList"></div>
+    </div>
+    <div class="pane hide" id="t-own">
+      <div class="ctrl"><select id="ownDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select><span class="muted" id="ownMeta"></span></div>
+      <div id="ownOut"></div>
+    </div>
     <div class="pane hide" id="t-videos">
       <div class="ctrl">
         <select id="vCat"><option value="">All categories</option></select>
@@ -333,11 +381,12 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
 
   /* ---------- 3 ask: tabs ---------- */
   var D = {};
-  var TABS = ["overview", "videos", "brands", "ads", "chat"];
+  var TABS = ["overview", "verdicts", "saved", "own", "videos", "brands", "ads", "chat"];
   function tab(t) {
     TABS.forEach(function (k) { $("t-" + k).classList.toggle("hide", k !== t); });
     Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.dataset.t === t); });
     try { localStorage.setItem("ferum_strategy_tab", t); } catch (e) {}
+    if (t === "own" && !$("ownOut").dataset.loaded) { $("ownOut").dataset.loaded = "1"; drawOwn(); }
   }
   Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.onclick = function () { tab(b.dataset.t); }; });
   function fmtDate(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
@@ -444,7 +493,7 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
     var act = el("div", "chips");
     var go = el("button", "btn lav", (D.analysed || []).indexOf(v.id) >= 0 ? "Show AI breakdown" : "Break down this video with AI"); go.type = "button";
     var lk = el("a", "btn ghost", "Open in Ad Library ↗"); lk.href = v.link; lk.target = "_blank"; lk.rel = "noopener"; lk.style.textDecoration = "none";
-    act.appendChild(go); act.appendChild(lk); inf.appendChild(act); r.appendChild(inf);
+    act.appendChild(go); act.appendChild(lk); act.appendChild(saveBtn(v.id)); inf.appendChild(act); r.appendChild(inf);
     var sc = el("div", "vscore"), g = grade(v.score), big = el("div", "big");
     big.appendChild(el("b", g[0], String(v.score))); big.appendChild(el("small", null, "/100")); big.appendChild(el("span", g[0], g[1])); sc.appendChild(big);
     v.parts.forEach(function (p) {
@@ -556,7 +605,7 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
       tr.appendChild(el("td", null, a.category)); tr.appendChild(el("td", null, a.media));
       tr.appendChild(el("td", "num", "#" + a.rank + " / " + a.of)); tr.appendChild(el("td", "num", a.momentum ? "+" + a.momentum : "—")); tr.appendChild(el("td", "num", a.held + "%"));
       tr.appendChild(el("td", "num", a.liveDays == null ? "—" : String(a.liveDays))); tr.appendChild(el("td", "num", String(a.copies))); tr.appendChild(el("td", null, a.cta || "—"));
-      var lk = el("td"), l = el("a", null, "Ad ↗"); l.href = a.link; l.target = "_blank"; l.rel = "noopener"; lk.appendChild(l); tr.appendChild(lk);
+      var lk = el("td"), l = el("a", null, "Ad ↗"); l.href = a.link; l.target = "_blank"; l.rel = "noopener"; lk.appendChild(l); lk.appendChild(document.createTextNode(" ")); lk.appendChild(saveBtn(a.id)); tr.appendChild(lk);
       t.appendChild(tr);
     });
   }
@@ -566,8 +615,158 @@ table.data td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-ali
     $("nVid").textContent = (D.videos || []).length; $("nBr").textContent = (D.brands || []).filter(function (b) { return b.ads; }).length; $("nAds").textContent = (D.ads || []).length;
     var cs = $("vCat"), cur = cs.value; while (cs.options.length > 1) cs.remove(1);
     (D.overview || []).forEach(function (o) { var op = el("option", null, o.category); op.value = o.key; cs.appendChild(op); }); cs.value = cur;
-    drawOverview(); drawVideos(); drawBrands(); drawAds();
+    $("nVer").textContent = (D.verdicts || []).length; $("nSav").textContent = (D.saved || []).length;
+    var vc = $("verCat"), vcur = vc.value; while (vc.options.length > 1) vc.remove(1);
+    (D.overview || []).forEach(function (o) { var op = el("option", null, o.category); op.value = o.key; vc.appendChild(op); }); vc.value = vcur;
+    drawOverview(); drawVerdicts(); drawSaved(); drawVideos(); drawBrands(); drawAds();
   }
+
+  /* ---------- verdicts, saved ads, your ads ---------- */
+  var VCLS = function (v) { return "V " + String(v).split(" ")[0]; };
+  var VTEXT = { "WORKING": "Working", "GAINING": "Gaining", "LIKELY WORKING": "Likely working", "STEADY": "Steady", "FADING": "Fading", "TOO EARLY": "Too early", "NOT CHECKED": "Not checked", "GONE": "Gone", "NOT SEEN": "Not seen yet",
+    "SCALE": "Scale", "KEEP": "Keep", "ITERATE": "Iterate", "KILL": "Kill", "KEEP TESTING": "Keep testing", "NO DATA": "No data" };
+  var RULES = [["Working", "In the top 40% of Meta's impressions order in at least 70% of scans across 7+ days, and still there in the latest scan."],
+    ["Gaining", "Moved up 15+ percentile points compared with the scan about a week earlier."],
+    ["Likely working", "Only 1–2 scans so far, but running 30+ days and in the top 40% now. Confirmed or dropped after more scans."],
+    ["Steady", "Still ranked, without a clear move up or down."],
+    ["Fading", "Moved down 15+ points in a week, or fell out of the top 40% after being in it."],
+    ["Gone", "Was ranked, then missing from the last 2 scans that read far enough down to have seen it. Usually paused or out of budget."],
+    ["Not checked", "Missing from the latest scan, but that scan stopped before the ad's last position, or it has only been missing once."],
+    ["Too early", "Fewer than 3 scans across less than 7 days. Ferum doesn't guess."],
+    ["Confidence", "High = 7+ scans over 14+ days. Medium = 3+ scans over 7+ days. Low = less."]];
+  RULES.forEach(function (r) { $("verRules").appendChild(el("dt", null, r[0])); $("verRules").appendChild(el("dd", null, r[1])); });
+  function isSaved(id) { return (D.saved || []).some(function (s) { return s.id === id; }); }
+  function saveBtn(id) {
+    var b = el("button", "savebtn" + (isSaved(id) ? " on" : ""), isSaved(id) ? "★ Saved" : "☆ Save"); b.type = "button";
+    b.onclick = function () {
+      b.disabled = true;
+      (isSaved(id) ? api("/unsave", { id: id }) : api("/save", { ids: [id] })).then(function (d) { b.disabled = false; if (!d.ok) return; D.saved = d.saved; D.verdicts = d.verdicts; D.verdictCounts = d.verdictCounts;
+        b.className = "savebtn" + (isSaved(id) ? " on" : ""); b.textContent = isSaved(id) ? "★ Saved" : "☆ Save"; $("nSav").textContent = D.saved.length; drawSaved(); });
+    };
+    return b;
+  }
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function spark(hist, big) {
+    var W = 300, H = big ? 120 : 56, pad = 6, svg = document.createElementNS(SVGNS, "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("class", "spark" + (big ? " big-spark" : ""));
+    var h = (hist || []).slice(-30); if (!h.length) return svg;
+    var top = document.createElementNS(SVGNS, "rect"); top.setAttribute("x", 0); top.setAttribute("y", pad); top.setAttribute("width", W); top.setAttribute("height", (H - 2 * pad) * 0.4); top.setAttribute("fill", "#e9f8f1"); svg.appendChild(top);
+    var x = function (i) { return h.length === 1 ? W / 2 : pad + i * (W - 2 * pad) / (h.length - 1); };
+    var y = function (r, n) { var p = n > 1 ? 1 - (r - 1) / (n - 1) : 1; return pad + (1 - p) * (H - 2 * pad); };
+    var d = "", pen = false;
+    h.forEach(function (p, i) { if (p.rank == null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + " " + y(p.rank, p.n).toFixed(1) + " "; pen = true; });
+    var path = document.createElementNS(SVGNS, "path"); path.setAttribute("d", d); path.setAttribute("fill", "none"); path.setAttribute("stroke", "#5B4CF0"); path.setAttribute("stroke-width", "2"); path.setAttribute("vector-effect", "non-scaling-stroke"); svg.appendChild(path);
+    h.forEach(function (p, i) { var c = document.createElementNS(SVGNS, "circle"); c.setAttribute("cx", x(i)); c.setAttribute("cy", p.rank == null ? H - pad : y(p.rank, p.n)); c.setAttribute("r", big ? 3.5 : 2.5);
+      c.setAttribute("fill", p.rank == null ? "#d9434b" : "#5B4CF0"); var t = document.createElementNS(SVGNS, "title"); t.textContent = p.at.slice(0, 10) + ": " + (p.rank == null ? "not in scan" : "#" + p.rank + " of " + p.n); c.appendChild(t); svg.appendChild(c); });
+    return svg;
+  }
+  function verRow(v, opts) {
+    opts = opts || {};
+    var r = el("div", "ver"), h = el("div", "vh");
+    h.appendChild(el("span", VCLS(v.verdict), VTEXT[v.verdict] || v.verdict));
+    h.appendChild(el("small", null, "Confidence: " + (v.confidence || "—")));
+    if (v.stats && v.stats.latestRank) h.appendChild(el("small", null, "Now #" + v.stats.latestRank + " of " + v.stats.latestOf));
+    if (v.savedAt) h.appendChild(el("small", null, "Saved " + fmtDate(v.savedAt)));
+    r.appendChild(h);
+    var m = el("div"), t = el("h3", null, v.advertiser || ("Ad " + v.id));
+    if (v.category) t.appendChild(el("span", "pill grey", v.category)); if (v.media) t.appendChild(el("span", "pill grey", v.media));
+    if (v.alsoIn && v.alsoIn.length) t.appendChild(el("span", "pill grey", "also in " + v.alsoIn.join(", ")));
+    m.appendChild(t);
+    if (v.note) m.appendChild(el("div", "miss", "Note: " + v.note));
+    if (v.copy && v.copy[0]) m.appendChild(el("div", "cp", v.copy[0]));
+    var ul = el("ul"); (v.evidence || []).forEach(function (e) { ul.appendChild(el("li", null, e)); }); m.appendChild(ul);
+    if (opts.full && v.history && v.history.length) {
+      var tb = el("table", "hist"), hr = el("tr"); ["Scan date", "Position", "Of", "Top 40%", "Copies"].forEach(function (c) { hr.appendChild(el("th", null, c)); }); tb.appendChild(hr);
+      v.history.slice().reverse().slice(0, 30).forEach(function (p) { var tr = el("tr"); tr.appendChild(el("td", null, fmtDate(p.at))); tr.appendChild(el("td", null, p.rank == null ? "not in scan" : "#" + p.rank));
+        tr.appendChild(el("td", null, String(p.n))); tr.appendChild(el("td", null, p.rank == null ? "—" : p.rank <= Math.ceil(p.n * 0.4) ? "yes" : "no")); tr.appendChild(el("td", null, p.dup == null ? "—" : String(p.dup))); tb.appendChild(tr); });
+      m.appendChild(tb);
+    }
+    r.appendChild(m);
+    var side = el("div", "side");
+    if (v.history && v.history.length) { side.appendChild(spark(v.history, opts.full)); side.appendChild(el("small", "muted", "Position in each scan (green band = top 40%, red dot = missing)")); }
+    side.appendChild(saveBtn(v.id));
+    var lk = el("a", "btn ghost", "Open in Ad Library ↗"); lk.href = v.link; lk.target = "_blank"; lk.rel = "noopener"; side.appendChild(lk);
+    r.appendChild(side);
+    return r;
+  }
+  var verFilter = "";
+  function drawVerdicts() {
+    var c = $("vCounts"); c.textContent = "";
+    var counts = D.verdictCounts || {};
+    ["WORKING", "GAINING", "LIKELY WORKING", "STEADY", "FADING", "TOO EARLY", "NOT CHECKED", "GONE"].forEach(function (k) {
+      if (!counts[k]) return; var b = el("button", verFilter === k ? "on" : ""); b.type = "button"; b.appendChild(el("span", VCLS(k), VTEXT[k])); b.appendChild(el("b", null, String(counts[k])));
+      b.onclick = function () { verFilter = verFilter === k ? "" : k; drawVerdicts(); }; c.appendChild(b); });
+    var box = $("verList"); box.textContent = "";
+    var cat = $("verCat").value, q = $("verFind").value.toLowerCase();
+    var L = (D.verdicts || []).filter(function (v) { return (!verFilter || v.verdict === verFilter) && (!cat || v.cat === cat) && (!q || (v.advertiser + " " + (v.copy || []).join(" ")).toLowerCase().indexOf(q) >= 0); });
+    $("verCount").textContent = L.length + " ads";
+    if (!(D.verdicts || []).length) { box.appendChild(blank(NO_SCANS)); return; }
+    L.slice(0, 120).forEach(function (v) { box.appendChild(verRow(v)); });
+    if (L.length > 120) box.appendChild(el("p", "muted", "Showing the first 120 — filter to narrow it down."));
+  }
+  $("verCat").onchange = drawVerdicts; $("verFind").oninput = drawVerdicts;
+  function checkList(save) {
+    var txt = $("chkText").value; $("chkMsg").textContent = ""; var out = $("chkOut"); out.textContent = "";
+    var ids = [], seen = {}; (txt.match(/[?&]id=(\d{6,25})/g) || []).forEach(function (m) { var i = m.replace(/\D/g, ""); if (!seen[i]) { seen[i] = 1; ids.push(i); } });
+    (txt.replace(/[?&]id=\d+/g, " ").match(/\d{8,25}/g) || []).forEach(function (i) { if (!seen[i]) { seen[i] = 1; ids.push(i); } });
+    if (!ids.length) { $("chkMsg").textContent = "No Ad Library IDs found in that text."; return; }
+    var show = function () {
+      out.textContent = ""; var found = 0;
+      ids.forEach(function (id) { var hits = (D.verdicts || []).filter(function (v) { return v.id === id; }); var sv = (D.saved || []).filter(function (s) { return s.id === id; })[0];
+        var v = hits[0] || sv; if (hits.length) found++;
+        out.appendChild(verRow(v || { id: id, verdict: "NOT SEEN", confidence: "—", link: "https://www.facebook.com/ads/library/?id=" + id, evidence: ["Not in any scan from the last 90 days. Scan the category it runs in — if you save it, Ferum starts tracking it the moment it appears."] })); });
+      $("chkMsg").textContent = ids.length + " ad" + (ids.length > 1 ? "s" : "") + " · " + found + " found in your scans" + (save ? " · all saved" : "");
+    };
+    if (save) api("/save", { ids: ids }).then(function (d) { if (d.ok) { D.saved = d.saved; $("nSav").textContent = D.saved.length; drawSaved(); } show(); }); else show();
+  }
+  $("chkBtn").onclick = function () { checkList(false); }; $("chkSave").onclick = function () { checkList(true); };
+  function drawSaved() {
+    var box = $("savList"); box.textContent = "";
+    if (!(D.saved || []).length) { box.appendChild(blank("No saved ads yet. Press ☆ Save on any ad, or paste Ad Library links above.")); return; }
+    D.saved.forEach(function (v) { box.appendChild(verRow(v, { full: true })); });
+  }
+  $("savBtn").onclick = function () {
+    $("savMsg").textContent = "";
+    api("/save", { text: $("savText").value, note: $("savNote").value }).then(function (d) {
+      if (!d.ok) { $("savMsg").textContent = d.error; return; }
+      D.saved = d.saved; $("nSav").textContent = D.saved.length; $("savText").value = ""; $("savNote").value = ""; $("savMsg").textContent = "Saved " + d.added + " ad" + (d.added === 1 ? "" : "s") + " · tracking " + d.saved.length + " in total."; drawSaved();
+    });
+  };
+  function money(x, cur) { return x == null ? "—" : (cur || "$") + (x >= 100 ? Math.round(x).toLocaleString("en-US") : x.toFixed(2)); }
+  function drawOwn() {
+    var out = $("ownOut"); out.textContent = ""; out.appendChild(el("div", "thinking", "Loading your ads…"));
+    api("/own", { days: Number($("ownDays").value) }).then(function (o) {
+      out.textContent = "";
+      var cur = o.meta.currency && o.meta.currency !== "USD" ? o.meta.currency + " " : "$";
+      $("ownMeta").textContent = o.meta.connected ? "Meta Ads connected — spend joined by ad name" : "Meta Ads not connected — showing your own funnel only (Settings → Meta Ads to add spend)";
+      var k = el("div", "kpis");
+      k.appendChild(kpi(num(o.account.visits), "Tagged visits", "Visits that arrived with an ad tag (utm_content) in the last " + o.days + " days."));
+      k.appendChild(kpi(num(o.account.conversions), "Conversions", "Visitors who clicked out to a partner or left a lead (each person counted once)."));
+      k.appendChild(kpi(o.account.visits ? (o.account.conversions / o.account.visits * 100).toFixed(1) + "%" : "—", "Average rate", "The bar each ad is compared against."));
+      if (o.meta.connected) k.appendChild(kpi(money(o.account.spend, cur), "Spend matched", "Meta spend on ads whose name matches a tag here."));
+      out.appendChild(k);
+      if (o.untagged) out.appendChild(el("div", "miss", o.untagged + " visits came from Facebook (fbclid) without an ad tag, so they can't be credited to an ad. In Meta, set URL parameters to utm_content={{ad.name}} on every ad."));
+      if (!o.ads.length) { out.appendChild(blank("No tagged visits yet. Add utm_content={{ad.name}} to your Meta ads' URL parameters; each ad then shows up here with its own visits, conversions and verdict.")); return; }
+      var wrap = el("div", "tablewrap"), t = el("table", "data"), hd = el("tr");
+      [["Verdict"], ["Ad (utm_content)"], ["Visits", 1], ["Click-outs", 1], ["Leads", 1], ["Conversions", 1], ["Rate", 1], ["90% range", 1], ["Spend", 1], ["Cost / conv.", 1], ["CTR", 1]].forEach(function (c) { hd.appendChild(el("th", c[1] ? "num" : "", c[0])); });
+      t.appendChild(hd);
+      o.ads.forEach(function (a) {
+        var tr = el("tr"), vt = el("td"); vt.appendChild(el("span", VCLS(a.verdict), VTEXT[a.verdict] || a.verdict)); tr.appendChild(vt);
+        var n = el("td"); n.appendChild(el("b", null, a.key)); if (a.campaign) n.appendChild(el("div", "cp", a.campaign)); var ul = el("ul"); ul.style.cssText = "margin:4px 0 0;padding-left:16px;font-size:12px;color:#6b6788;white-space:normal;max-width:420px";
+        a.evidence.forEach(function (e) { ul.appendChild(el("li", null, e)); }); n.appendChild(ul); tr.appendChild(n);
+        [num(a.visits), num(a.clickouts), num(a.leads), num(a.conversions), a.rate == null ? "—" : (a.rate * 100).toFixed(1) + "%", a.visits ? (a.low * 100).toFixed(1) + "–" + (a.high * 100).toFixed(1) + "%" : "—",
+          a.matched ? money(a.spend, cur) : "—", money(a.costPerConversion, cur), a.ctr == null ? "—" : (a.ctr * 100).toFixed(2) + "%"].forEach(function (x) { tr.appendChild(el("td", "num", x)); });
+        t.appendChild(tr);
+      });
+      wrap.appendChild(t); out.appendChild(wrap);
+      var lg = el("details", "legend"); lg.appendChild(el("summary", null, "How these verdicts are decided")); var dl = el("dl");
+      [["Scale", "Even the low end of the ad's 90% range beats your average by 20%+."], ["Kill", "Even the high end of its 90% range is 30%+ below your average."], ["Iterate", "Below average, but not clearly enough to kill."],
+       ["Keep", "At or above average, but not yet clearly better."], ["Keep testing", "Fewer than " + o.minVisits + " visits — too few for any call."], ["90% range", "Where the ad's true rate lies with 90% certainty, given how many visits it has had. More visits = narrower range."]]
+        .forEach(function (x) { dl.appendChild(el("dt", null, x[0])); dl.appendChild(el("dd", null, x[1])); });
+      lg.appendChild(dl); out.appendChild(lg);
+    }).catch(function (e) { out.textContent = ""; out.appendChild(el("div", "err", e.message)); });
+  }
+  $("ownDays").onchange = drawOwn;
 
   /* ---------- Ask Ferum ---------- */
   var PROMPTS = [

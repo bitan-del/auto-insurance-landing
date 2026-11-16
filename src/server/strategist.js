@@ -30,6 +30,7 @@ import fs from "node:fs";
 import dns from "node:dns/promises";
 import net from "node:net";
 import { uploadVideo } from "./gemini-video.js";
+import { competitorVerdict, ownVerdicts, parseAdIds, parseStart } from "./ad-verdicts.js";
 
 const PAGE = fs.readFileSync(new URL("./strategist-page.html", import.meta.url), "utf8");
 const DAY = 86400000;
@@ -119,7 +120,7 @@ async function gemini({ key, model, system, contents, json = true, maxTokens = 2
   throw last;
 }
 
-export function createStrategist({ db, isAuthed, send, readBody, getSetting, setSetting, trends, categories }) {
+export function createStrategist({ db, isAuthed, send, readBody, getSetting, setSetting, trends, categories, metaAds = null }) {
   db.exec(`CREATE TABLE IF NOT EXISTS strat_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, role TEXT, text TEXT, sources TEXT)`);
   const ai = () => ({ key: getSetting("gemini_api_key") || process.env.GEMINI_API_KEY || "", model: getSetting("strategist_model") || "gemini-3.5-flash" });
   const readJson = (k, d) => { try { return JSON.parse(getSetting(k) || "") ?? d; } catch { return d; } };
@@ -264,6 +265,95 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
     return { ok: true, cached: false, source, at: new Date().toISOString(), note: out };
   }
 
+  /* ---------- verdicts for every ad, from its whole scan history (rules in ad-verdicts.js) ---------- */
+  db.exec("CREATE TABLE IF NOT EXISTS strat_saved (ad_id TEXT PRIMARY KEY, saved_at TEXT, note TEXT)");
+  function catScans(cat, days = 90) {
+    const rows = db.prepare("SELECT id, at, n FROM trend_scans WHERE cat = ? AND at >= ? ORDER BY at").all(cat, new Date(Date.now() - days * DAY).toISOString());
+    const byDay = new Map(); for (const r of rows) byDay.set(r.at.slice(0, 10), r);     // one scan per day: the latest that day
+    return [...byDay.values()];
+  }
+  function verdictsAll() {
+    const out = [];
+    for (const c of cats()) {
+      const scans = catScans(c.key);
+      if (!scans.length) continue;
+      const byId = new Map(scans.map((x) => [x.id, x]));
+      const rows = db.prepare("SELECT * FROM trend_ads WHERE scan_id IN (" + scans.map(() => "?").join(",") + ")").all(...scans.map((x) => x.id));
+      const ads = new Map();
+      for (const r of rows) {
+        const sc = byId.get(r.scan_id);
+        let e = ads.get(r.ad_id); if (!e) { e = { points: new Map(), last: null, lastAt: "" }; ads.set(r.ad_id, e); }
+        e.points.set(sc.at, { rank: r.rank, dup: r.dup });
+        if (sc.at > e.lastAt) { e.lastAt = sc.at; e.last = r; }
+      }
+      const latest = scans[scans.length - 1];
+      for (const [id, e] of ads) {
+        const startMs = parseStart(e.last.start);
+        const liveDays = startMs != null ? Math.max(0, Math.round((Date.parse(e.lastAt) - startMs) / DAY)) : null;
+        const v = competitorVerdict({ scans: scans.map((x) => ({ at: x.at, n: x.n })), points: e.points, liveDays });
+        let copy = []; try { copy = JSON.parse(e.last.copy || "[]"); } catch {}
+        out.push({ id, cat: c.key, category: c.label, advertiser: e.last.advertiser, media: e.last.media, cta: e.last.cta, host: e.last.host, img: e.last.img, video: e.last.video || "",
+          copy, start: e.last.start, liveDays, link: "https://www.facebook.com/ads/library/?id=" + encodeURIComponent(id),
+          verdict: v.verdict, confidence: v.confidence, evidence: v.evidence, stats: v.stats, latestScan: latest.at,
+          history: v.history.map((h) => ({ at: h.at, n: h.n, rank: h.rank, dup: h.dup })) });
+      }
+    }
+    return out;
+  }
+  const ORDER = { "WORKING": 0, "GAINING": 1, "LIKELY WORKING": 2, "STEADY": 3, "FADING": 4, "TOO EARLY": 5, "NOT CHECKED": 6, "GONE": 7, "NOT SEEN": 8 };
+  function verdictBoard() {
+    const all = verdictsAll();
+    const counts = {}; for (const v of all) counts[v.verdict] = (counts[v.verdict] || 0) + 1;
+    const lite = (v) => ({ ...v, history: v.history.slice(-30) });
+    const list = all.filter((v) => v.verdict !== "GONE" || v.stats.latestRank == null)
+      .sort((a, b) => ORDER[a.verdict] - ORDER[b.verdict] || (a.stats.latestRank || 1e9) - (b.stats.latestRank || 1e9)).slice(0, 300).map(lite);
+    const saved = db.prepare("SELECT * FROM strat_saved ORDER BY saved_at DESC").all().map((s) => {
+      const hits = all.filter((v) => v.id === s.ad_id);
+      if (!hits.length) return { id: s.ad_id, savedAt: s.saved_at, note: s.note || "", verdict: "NOT SEEN", confidence: "—", link: "https://www.facebook.com/ads/library/?id=" + s.ad_id,
+        evidence: ["Not in any scan from the last 90 days. Scan the category or advertiser it runs under — Ferum starts tracking it the moment it appears."], history: [], stats: {} };
+      const best = hits.sort((a, b) => ORDER[a.verdict] - ORDER[b.verdict])[0];
+      return { ...best, savedAt: s.saved_at, note: s.note || "", alsoIn: hits.filter((h) => h !== best).map((h) => h.category) };
+    });
+    return { verdicts: list, verdictCounts: counts, saved };
+  }
+
+  /* ---------- our own ads: visits → conversions per ad tag (utm_content), plus Meta spend when connected ---------- */
+  async function ownAds(days = 30) {
+    const since = new Date(Date.now() - days * DAY).toISOString();
+    const rows = new Map();
+    const get = (k) => { const key = String(k || "").trim(); if (!key) return null; let r = rows.get(key.toLowerCase()); if (!r) { r = { key, visits: 0, clickouts: 0, leads: 0, conversions: 0, spend: 0, impressions: 0, metaClicks: 0, matched: false }; rows.set(key.toLowerCase(), r); } return r; };
+    const q = (sql) => { try { return db.prepare(sql).all(since); } catch { return []; } };
+    for (const x of q("SELECT utm_content k, COUNT(*) n FROM visits WHERE first_seen >= ? AND COALESCE(utm_content,'') <> '' GROUP BY utm_content")) { const r = get(x.k); if (r) r.visits += x.n; }
+    for (const x of q("SELECT utm_content k, COUNT(*) n FROM clickouts WHERE created_at >= ? AND outcome = 'sent' AND COALESCE(utm_content,'') <> '' GROUP BY utm_content")) { const r = get(x.k); if (r) r.clickouts += x.n; }
+    for (const x of q("SELECT utm_content k, COUNT(*) n FROM ins_leads WHERE created_at >= ? AND COALESCE(utm_content,'') <> '' GROUP BY utm_content")) { const r = get(x.k); if (r) r.leads += x.n; }
+    // a visitor who both clicked out and left a lead is one conversion, not two
+    for (const x of q(`SELECT k, COUNT(DISTINCT sid) n FROM (
+        SELECT utm_content k, COALESCE(NULLIF(session_id,''), 'c' || id) sid FROM clickouts WHERE created_at >= ? AND outcome = 'sent' AND COALESCE(utm_content,'') <> ''
+        UNION ALL SELECT utm_content k, COALESCE(NULLIF(session_id,''), 'l' || id) sid FROM ins_leads WHERE created_at >= '` + since + `' AND COALESCE(utm_content,'') <> '') GROUP BY k`)) { const r = get(x.k); if (r) r.conversions += x.n; }
+    let meta = { connected: false, error: "", currency: "" };
+    if (metaAds) {
+      try {
+        const m = await metaAds(days);
+        if (m && m.ok) {
+          meta = { connected: true, error: "", currency: m.currency || "" };
+          for (const a of m.ads || []) {
+            const r = rows.get(String(a.ad || "").trim().toLowerCase()) || rows.get(String(a.adId || "")) || get(a.ad || a.adId);
+            if (!r) continue;
+            r.spend += a.spend || 0; r.impressions += a.impressions || 0; r.metaClicks += a.clicks || 0; r.matched = true; r.adId = a.adId; r.campaign = a.campaign;
+          }
+        } else meta.error = (m && m.error) || "";
+      } catch (e) { meta.error = e.message; }
+    }
+    const minVisits = Math.max(20, Number(getSetting("strategist_min_visits")) || 100);
+    const cur = meta.currency === "USD" || !meta.currency ? "$" : meta.currency + " ";
+    const v = ownVerdicts([...rows.values()].map((r) => ({ ...r, formLeads: r.leads, clicks: r.visits, leads: r.conversions })), { minClicks: minVisits, currency: cur });
+    const untagged = (() => { try { return db.prepare("SELECT COUNT(*) n FROM visits WHERE first_seen >= ? AND COALESCE(utm_content,'') = '' AND COALESCE(fbclid,'') <> ''").get(since).n; } catch { return 0; } })();
+    return { days, minVisits, meta, untagged, account: { visits: v.account.clicks, conversions: v.account.leads, rate: v.account.rate, spend: v.account.spend },
+      ads: v.ads.map((a) => ({ key: a.key, visits: a.visits, clickouts: a.clickouts, leads: a.formLeads, conversions: a.conversions, spend: a.spend, impressions: a.impressions,
+        metaClicks: a.metaClicks, matched: a.matched, ctr: a.impressions ? a.metaClicks / a.impressions : null, rate: a.rate, low: a.low, high: a.high,
+        costPerConversion: a.spend && a.conversions ? a.spend / a.conversions : null, verdict: a.verdict, evidence: a.evidence, campaign: a.campaign || "" })) };
+  }
+
   /* ---------- the board: signal chips + watched brands' ads as cards, computed straight from the data ---------- */
   function board() {
     const signals = [], ads = [];
@@ -379,6 +469,20 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
   async function ask(q) {
     const { key, model } = ai();
     const blocks = grounding();
+    try {
+      const vb = verdictBoard();
+      const pick = (v) => ({ advertiser: v.advertiser, category: v.category, verdict: v.verdict, confidence: v.confidence, rank: v.stats.latestRank, of: v.stats.latestOf,
+        media: v.media, copy: (v.copy || [])[0] ? String(v.copy[0]).slice(0, 160) : "", evidence: v.evidence });
+      if (vb.verdicts.length) blocks.push({ id: "verdicts", label: "Ad verdicts from scan history", text: JSON.stringify({ rules: "WORKING = top 40% in 70%+ of scans over 7+ days; GAINING/FADING = ±15 percentile pts in ~7 days; GONE = missing from 2 deep-enough scans; TOO EARLY = <3 scans and <7 days",
+        counts: vb.verdictCounts, working_or_gaining: vb.verdicts.filter((v) => ["WORKING", "GAINING", "LIKELY WORKING"].includes(v.verdict)).slice(0, 15).map(pick),
+        fading: vb.verdicts.filter((v) => v.verdict === "FADING").slice(0, 8).map(pick) }) });
+      if (vb.saved.length) blocks.push({ id: "saved", label: "Saved ads (" + vb.saved.length + ")", text: JSON.stringify(vb.saved.slice(0, 25).map((v) => ({ id: v.id, note: v.note, ...pick({ ...v, stats: v.stats || {}, copy: v.copy || [] }) }))) });
+    } catch (e) { console.error("[strategy] verdict grounding:", e.message); }
+    try {
+      const o = await ownAds(30);
+      if (o.ads.length) blocks.push({ id: "own", label: "Your ads' real results (30 days" + (o.meta.connected ? ", with Meta spend" : "") + ")",
+        text: JSON.stringify({ rule: "verdict uses a 90% Wilson interval on conversions per visit vs your average; min " + o.minVisits + " visits", account: o.account, ads: o.ads.slice(0, 25).map((a) => ({ ad: a.key, visits: a.visits, conversions: a.conversions, rate: a.rate, spend: a.spend, cost_per_conversion: a.costPerConversion, verdict: a.verdict, evidence: a.evidence })) }) });
+    } catch (e) { console.error("[strategy] own grounding:", e.message); }
     const usable = blocks.filter((b) => !b.empty);
     const hist = db.prepare("SELECT role, text FROM strat_chat ORDER BY id DESC LIMIT 6").all().reverse();
     const data = blocks.map((b) => "### DATA [" + b.id + "] " + b.label + "\n" + b.text).join("\n\n") || "(no data in Ferum yet)";
@@ -449,7 +553,7 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
             return { id: m.id, at: m.at, role: m.role, text: m.role === "user" ? m.text : "", card, sources: m.sources ? JSON.parse(m.sources) : [] }; });
         const blocks = grounding();
         send(res, 200, { ok: true, brand: brand(), watch: watch(), seen: seenAdvertisers(), chat, aiReady: !!ai().key, ...board(), ...detail(),
-          analysed: db.prepare("SELECT ad_id FROM strat_video_notes").all().map((r) => r.ad_id),
+          analysed: db.prepare("SELECT ad_id FROM strat_video_notes").all().map((r) => r.ad_id), ...verdictBoard(),
           data: blocks.map((b) => ({ id: b.id, label: b.label, empty: !!b.empty })) }, nc);
         return true;
       }
@@ -475,6 +579,16 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
         send(res, 200, await ask(q), nc); return true;
       }
       if (path === "/api/admin/strategy/video") { send(res, 200, await analyseVideo(clip(body.id, 40)), nc); return true; }
+      if (path === "/api/admin/strategy/save") {
+        const ids = [...new Set([...(Array.isArray(body.ids) ? body.ids.map((x) => String(x).replace(/\D/g, "")) : []), ...parseAdIds(body.text)])].filter((x) => /^\d{6,25}$/.test(x)).slice(0, 200);
+        if (!ids.length) { send(res, 200, { ok: false, error: "No Ad Library IDs found. Paste Ad Library links (…?id=123…) or the ID numbers." }); return true; }
+        const at = new Date().toISOString();
+        const ins = db.prepare("INSERT INTO strat_saved (ad_id, saved_at, note) VALUES (?, ?, ?) ON CONFLICT(ad_id) DO UPDATE SET note = COALESCE(NULLIF(excluded.note,''), strat_saved.note)");
+        for (const id of ids) ins.run(id, at, clip(body.note, 200));
+        send(res, 200, { ok: true, ...verdictBoard(), added: ids.length }, nc); return true;
+      }
+      if (path === "/api/admin/strategy/unsave") { db.prepare("DELETE FROM strat_saved WHERE ad_id = ?").run(String(body.id || "")); send(res, 200, { ok: true, ...verdictBoard() }, nc); return true; }
+      if (path === "/api/admin/strategy/own") { send(res, 200, { ok: true, ...(await ownAds(Math.min(90, Math.max(1, Number(body.days) || 30)))) }, nc); return true; }
       if (path === "/api/admin/strategy/clear") { db.exec("DELETE FROM strat_chat"); send(res, 200, { ok: true }); return true; }
       send(res, 404, { error: "not found" }); return true;
     } catch (e) {
@@ -482,5 +596,5 @@ export function createStrategist({ db, isAuthed, send, readBody, getSetting, set
       send(res, 200, { ok: false, error: e.message }); return true;
     }
   }
-  return { handle, grounding, seenAdvertisers };
+  return { handle, grounding, seenAdvertisers, verdictsAll, ownAds };
 }

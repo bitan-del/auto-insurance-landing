@@ -49,6 +49,8 @@ jobs:
           node --test tools/trends-fixture.mjs
           # strategy: brand from a website, watchlist, answers grounded in scans with sources (stub Gemini)
           node --test tools/strategist-fixture.mjs
+          # ad verdict rules: every rule and edge case pinned (shallow scans, repeats, dates, small samples)
+          node --test tools/verdicts-fixture.mjs
 
       - name: Skip deploy (no VPS configured yet)
         if: env.VPS_HOST == ''

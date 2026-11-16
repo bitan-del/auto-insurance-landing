@@ -9,6 +9,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -58,7 +59,7 @@ test("strategy: brand, watchlist, grounded answers", { timeout: 90000 }, async (
     assert.equal((await fetch(base + "/admin/strategy", { redirect: "manual" })).status, 302);
 
     // a scan with a watched competitor in it
-    const ads = ["NerdWallet", "Brand B", "Brand C", "Brand D"].map((a, i) => ({ id: "X" + i, rank: i + 1, advertiser: a, start: "1 Sep 2026", dup: i === 3 ? 4 : 1,
+    const ads = ["NerdWallet", "Brand B", "Brand C", "Brand D"].map((a, i) => ({ id: String(900000000 + i), rank: i + 1, advertiser: a, start: "1 Sep 2026", dup: i === 3 ? 4 : 1,
       media: i === 1 || i === 2 ? "image" : "video", cta: "Get Quote", copy: ["Compare rates"], video: i === 0 ? "https://127.0.0.1:1/v.mp4" : "" }));
     assert.equal((await (await fetch(base + "/api/admin/trends/import", { method: "POST", headers: H, body: JSON.stringify({ v: 1, query: "auto insurance", country: "US", ads }) })).json()).ok, true);
 
@@ -97,13 +98,61 @@ test("strategy: brand, watchlist, grounded answers", { timeout: 90000 }, async (
     assert.ok(st.brands.find((b) => b.name === "NerdWallet" && b.ads === 1 && b.formats.video === 100), "brand breakdown");
     assert.ok(st.overview[0].video === 2 && st.overview[0].ads === 4);
     // AI breakdown of one video: the video link is dead here, so it falls back to the ad text, and is saved
-    const vb = await post("/video", { id: "X0" });
+    const vb = await post("/video", { id: "900000000" });
     assert.equal(vb.ok, true, JSON.stringify(vb)); assert.equal(vb.source, "text only"); assert.equal(vb.note.hook.text, "I was paying $214");
-    assert.equal((await post("/video", { id: "X0" })).cached, true, "second time comes from the saved breakdown");
+    assert.equal((await post("/video", { id: "900000000" })).cached, true, "second time comes from the saved breakdown");
     assert.equal((await post("/video", { id: "nope" })).ok, false);
     const a2 = await post("/ask", { q: "rank videos" });
     assert.ok(prompts.at(-1).user.includes("DATA [videos]") && prompts.at(-1).user.includes("I was paying $214"), "Ask sees the video ranking and saved breakdowns");
     assert.equal(a2.ok, true);
+    // ---- import guards: the same paste twice is stored once; rows without a Library ID are dropped
+    const imp = (body) => fetch(base + "/api/admin/trends/import", { method: "POST", headers: H, body: JSON.stringify({ v: 1, query: "auto insurance", country: "US", ...body }) }).then((r) => r.json());
+    const again = await imp({ ads, at: new Date().toISOString() });
+    assert.equal(again.duplicate, true, "double paste is not stored twice");
+    const junk = await imp({ ads: [{ id: "", advertiser: "x" }, { advertiser: "y" }] });
+    assert.equal(junk.ok, false, "a scan with no Library IDs is refused");
+
+    // ---- saved ads, tracked across scans: three scans 4 days apart; NerdWallet's ad falls out
+    const day = (n) => new Date(Date.now() - n * 86400000).toISOString();
+    const row = (id, rank, adv) => ({ id, rank, advertiser: adv, start: "1 Sep 2026", dup: 1, media: "video", cta: "Get Quote", copy: ["x"] });
+    const deep = (extra) => Array.from({ length: 30 }, (_, i) => row(String(800000000 + i), i + 1, "Filler " + i)).concat(extra);
+    assert.equal((await imp({ at: day(12), ads: deep([row("700000001", 31, "Rising Co"), row("700000002", 32, "Fader")]).map((a, i) => ({ ...a, rank: a.id === "700000002" ? 0.5 : i + 2 })) })).ok, true);
+    assert.equal((await imp({ at: day(8), ads: deep([row("700000001", 31, "Rising Co")]) })).ok, true);
+    // newest scan (today, later than the 4-ad scan above, so it is the one that counts for today)
+    assert.equal((await imp({ ads: [row("700000001", 1, "Rising Co")].concat(deep([]).map((a) => ({ ...a, rank: a.rank + 1 }))) })).ok, true);
+    let sv = await post("/save", { text: "https://www.facebook.com/ads/library/?id=700000001 and 700000002 plus 123456789012", note: "watch these" });
+    assert.equal(sv.ok, true); assert.equal(sv.added, 3); assert.equal(sv.saved.length, 3);
+    const S = Object.fromEntries(sv.saved.map((x) => [x.id, x]));
+    assert.equal(S["700000001"].verdict, "GAINING", JSON.stringify(S["700000001"].evidence));
+    assert.equal(S["700000002"].verdict, "GONE", JSON.stringify(S["700000002"].evidence));
+    assert.equal(S["123456789012"].verdict, "NOT SEEN");
+    assert.equal(S["700000001"].note, "watch these");
+    assert.ok(S["700000001"].history.length >= 3 && S["700000001"].history.some((h) => h.rank == null) === false);
+    assert.equal((await post("/save", { text: "no ids here" })).ok, false);
+    sv = await post("/unsave", { id: "123456789012" }); assert.equal(sv.saved.length, 2);
+    st = await (await fetch(base + "/api/admin/strategy", { headers: H })).json();
+    assert.ok(st.verdicts.length > 10 && st.verdictCounts.GAINING >= 1, "every ad gets a verdict");
+
+    // ---- our own ads: real visits and conversions per utm_content, nothing invented
+    const db = new DatabaseSync(path.join(data, "nutriherbs.db"));
+    const now = new Date().toISOString();
+    const visit = db.prepare("INSERT INTO visits (session_id, first_seen, last_seen, utm_content) VALUES (?, ?, ?, ?)");
+    for (let i = 0; i < 400; i++) visit.run("w" + i, now, now, "Winner Ad");
+    for (let i = 0; i < 400; i++) visit.run("l" + i, now, now, "Loser Ad");
+    for (let i = 0; i < 10; i++) visit.run("t" + i, now, now, "Tiny Ad");
+    const co = db.prepare("INSERT INTO clickouts (click_id, created_at, outcome, session_id, utm_content) VALUES (?, ?, 'sent', ?, ?)");
+    for (let i = 0; i < 120; i++) co.run("cw" + i, now, "w" + i, "Winner Ad");
+    for (let i = 0; i < 12; i++) co.run("cl" + i, now, "l" + i, "Loser Ad");
+    co.run("ct0", now, "t0", "Tiny Ad");
+    db.close();
+    const own = await post("/own", { days: 30 });
+    assert.equal(own.ok, true); assert.equal(own.meta.connected, false);
+    const O = Object.fromEntries(own.ads.map((a) => [a.key, a]));
+    assert.equal(O["Winner Ad"].visits, 400); assert.equal(O["Winner Ad"].conversions, 120);
+    assert.equal(O["Winner Ad"].clickouts, 120); assert.equal(O["Winner Ad"].leads, 0, "leads column is form leads only, never conversions");
+    assert.equal(O["Winner Ad"].verdict, "SCALE"); assert.equal(O["Loser Ad"].verdict, "KILL"); assert.equal(O["Tiny Ad"].verdict, "KEEP TESTING");
+    const a3 = await post("/ask", { q: "which ads work" });
+    assert.ok(a3.ok && prompts.at(-1).user.includes("DATA [verdicts]") && prompts.at(-1).user.includes("DATA [saved]") && prompts.at(-1).user.includes("DATA [own]"), "Ask reads verdicts, saved ads and own results");
     assert.equal((await post("/clear", {})).ok, true);
   } finally { server.kill(); gem.close(); site.close(); }
 });

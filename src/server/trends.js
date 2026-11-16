@@ -22,6 +22,9 @@
    Routes (admin login): /admin/trends, GET /api/admin/trends?cat=&sort=&media=, POST /api/admin/trends/import.
    ========================================================================== */
 
+import { cleanScan, parseStart } from "./ad-verdicts.js";
+import crypto from "node:crypto";
+
 export const CATEGORIES = [
   { key: "auto-insurance", label: "Auto insurance", query: "auto insurance" },
   { key: "credit-cards", label: "Credit cards", query: "credit card" },
@@ -110,7 +113,8 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
   db.exec(`CREATE TABLE IF NOT EXISTS trend_scans (id INTEGER PRIMARY KEY AUTOINCREMENT, cat TEXT, query TEXT, at TEXT, n INTEGER, total INTEGER)`);
   db.exec(`CREATE TABLE IF NOT EXISTS trend_ads (scan_id INTEGER, rank INTEGER, ad_id TEXT, advertiser TEXT, start TEXT, dup INTEGER,
     multi INTEGER, media TEXT, cta TEXT, copy TEXT, host TEXT, img TEXT)`);
-  try { db.exec("ALTER TABLE trend_ads ADD COLUMN video TEXT"); } catch {}   // the ad's video file (Meta's link, expires after some days)
+  try { db.exec("ALTER TABLE trend_ads ADD COLUMN video TEXT"); } catch {}
+  try { db.exec("ALTER TABLE trend_scans ADD COLUMN fp TEXT"); } catch {}   // fingerprint of the ad list, to refuse double pastes   // the ad's video file (Meta's link, expires after some days)
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_scan ON trend_ads(scan_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_ad ON trend_ads(ad_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_scans_cat ON trend_scans(cat, at)");
@@ -123,12 +127,21 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
   function ingest(b) {
     const cat = categories().find((c) => c.key === b.key);
     if (!cat || !Array.isArray(b.ads)) return { ok: false, error: "bad payload" };
-    const ads = b.ads.slice(0, 500);
-    const at = /^\d{4}-\d\d-\d\dT/.test(b.at || "") ? b.at : new Date().toISOString();
+    const { ads: cleaned, issues } = cleanScan(b.ads.slice(0, 500));
+    const ads = cleaned;
+    if (!ads.length) return { ok: false, error: "None of the pasted ads had a Library ID, so nothing could be stored.", issues };
+    // a timestamp from the browser that is missing, unreadable or in the future is replaced with now
+    let at = /^\d{4}-\d\d-\d\dT/.test(b.at || "") && Number.isFinite(Date.parse(b.at)) ? new Date(Date.parse(b.at)).toISOString() : new Date().toISOString();
+    if (Date.parse(at) > Date.now() + 3600000) { at = new Date().toISOString(); issues.push("Scan time was in the future; used now instead"); }
+    // pasting the same scan twice must not count twice: same category + same ads in the same order within 6 hours
+    const fp = crypto.createHash("sha1").update(ads.map((a) => a.id).join(",")).digest("hex");
+    const twin = db.prepare("SELECT id, at FROM trend_scans WHERE cat = ? AND fp = ? ORDER BY at DESC LIMIT 1").get(cat.key, fp);
+    if (twin && Math.abs(Date.parse(twin.at) - Date.parse(at)) < 6 * 3600000) return { ok: true, duplicate: true, scan: Number(twin.id), n: ads.length, issues: [...issues, "Same scan was already saved at " + twin.at.slice(0, 16).replace("T", " ") + " UTC — not stored again"] };
+    if (ads.length < 30) issues.push("Only " + ads.length + " ads read — a deeper scan (scroll further) makes rankings and 'gone' checks more reliable");
     db.exec("BEGIN");
     try {
-      const sid = db.prepare("INSERT INTO trend_scans (cat, query, at, n, total) VALUES (?, ?, ?, ?, ?)")
-        .run(cat.key, String(b.query || cat.query).slice(0, 80), at, ads.length, Number(b.total) || null).lastInsertRowid;
+      const sid = db.prepare("INSERT INTO trend_scans (cat, query, at, n, total, fp) VALUES (?, ?, ?, ?, ?, ?)")
+        .run(cat.key, String(b.query || cat.query).slice(0, 80), at, ads.length, Number(b.total) || null, fp).lastInsertRowid;
       const ins = db.prepare("INSERT INTO trend_ads (scan_id, rank, ad_id, advertiser, start, dup, multi, media, cta, copy, host, img, video) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
       ads.forEach((a, i) => ins.run(sid, Number(a.rank) || i + 1, String(a.id || "").slice(0, 40), String(a.advertiser || "").slice(0, 120),
         String(a.start || "").slice(0, 20), Math.max(1, Number(a.dup) || 1), a.multi ? 1 : 0, ["video", "carousel", "image"].includes(a.media) ? a.media : "image",
@@ -136,7 +149,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
         String(a.host || "").slice(0, 100), /^https:\/\//.test(a.img || "") ? String(a.img).slice(0, 900) : "",
         /^https:\/\//.test(a.video || "") ? String(a.video).slice(0, 1500) : ""));
       db.exec("COMMIT");
-      return { ok: true, scan: Number(sid), n: ads.length };
+      return { ok: true, scan: Number(sid), n: ads.length, issues };
     } catch (e) { db.exec("ROLLBACK"); throw e; }
   }
 
@@ -172,7 +185,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       const hist = seen.get(a.ad_id) || [];
       const rise = older && older.id !== latest.id && top ? pct - (thenRank.get(a.ad_id) ?? 0) : 0;
       const held = days.length ? hist.filter((h) => h.top).length / days.length : 0;
-      const startMs = Date.parse(a.start);
+      const startMs = parseStart(a.start) ?? NaN;
       const liveDays = Number.isFinite(startMs) ? Math.max(0, Math.round((now - startMs) / DAY)) : null;
       const sustained = days.length >= 7 && held === 1;
       const tags = [];
@@ -395,7 +408,7 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     if($("pcat").value)data.cat=$("pcat").value;
     m.textContent="Importing…";
     post("/api/admin/trends/import",data).then(function(r){if(!r.ok){m.className="muted err";m.textContent=r.error;return;}
-      m.textContent="Imported "+r.n+" ads.";$("paste").value="";S.cat=r.cat;load();}).catch(function(){m.className="muted err";m.textContent="Network error, try again.";});
+      m.textContent=(r.duplicate?"Already saved — ":"Imported "+r.n+" ads. ")+(r.issues&&r.issues.length?"Notes: "+r.issues.join("; ")+".":"");$("paste").value="";S.cat=r.cat;load();}).catch(function(){m.className="muted err";m.textContent="Network error, try again.";});
   };
   $("sort").onchange=function(){S.sort=this.value;load();};
   $("media").onchange=function(){S.media=this.value;load();};
