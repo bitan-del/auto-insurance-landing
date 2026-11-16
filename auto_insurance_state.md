@@ -157,3 +157,4 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - `/out/<id>` (offers.js `withMetaIds`) appends `fbp`/`fbc` cookies to spunkstats links (goo.truerateguide.com etc.) for spunkstats' Meta CAPI. Verified the short links still redirect with them.
 - Spunkstats' CAPI needs a pixel added in its dashboard (Meta tab → Add new) with the pixel ID + a CAPI token.
 - Credit cards removed from the site (2026-11-16): offers, form, home tab, menu, partners list. /offers/credit-cards and /get-quotes/credit-cards 301 to /. Old credit-card leads still show in the admin (label kept in leads.js).
+- Admin home shows "N of M sent to Meta (Conversions API)" on Completed leads: ins_leads.capi_status (sent/failed/skipped) + capi_error, written when Meta answers the server-side Lead (2026-11-17). Leads before that have no status.

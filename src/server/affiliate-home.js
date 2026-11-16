@@ -43,7 +43,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     const visits = all("SELECT first_seen at, ua, utm_campaign FROM visits WHERE first_seen >= ? AND first_seen < ?", since, until)
       .filter((r) => !BOT.test(r.ua || ""));
     const drafts = all("SELECT created_at at, vertical, completed, utm_campaign, utm_content FROM ins_lead_drafts WHERE created_at >= ? AND created_at < ?", since, until);
-    const leads = all("SELECT created_at at, vertical, state, utm_source, utm_campaign, utm_content, session_id FROM ins_leads WHERE created_at >= ? AND created_at < ?", since, until);
+    const leads = all("SELECT created_at at, vertical, state, utm_source, utm_campaign, utm_content, session_id, capi_status FROM ins_leads WHERE created_at >= ? AND created_at < ?", since, until);
     const oclicks = has("ins_offer_clicks")
       ? all("SELECT created_at at, offer_id, vertical, session_id, utm_campaign, utm_content FROM ins_offer_clicks WHERE created_at >= ? AND created_at < ?", since, until) : [];
     const direct = has("clickouts")
@@ -62,6 +62,9 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     const kpi = (p) => ({
       visitors: p.visits.length, started: p.drafts.length, leads: p.leads.length,
       clicks: p.clicks.length, clickers: p.clickers,
+      // completed forms Meta's Conversions API accepted (server-side Lead), and ones it refused
+      metaSent: p.leads.filter((r) => r.capi_status === "sent").length,
+      metaFailed: p.leads.filter((r) => r.capi_status === "failed").length,
     });
     const k = kpi(cur), kp = kpi(prev);
     const rates = {
@@ -131,13 +134,17 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     // setup + compliance checklist
     const pixelId = String((config.capi && config.capi.pixelId) || "").trim();
     const capiToken = String((config.capi && config.capi.token) || "").trim();
+    const lastCapiError = one("SELECT capi_error e FROM ins_leads WHERE capi_status = 'failed' AND created_at >= ? ORDER BY created_at DESC LIMIT 1", since).e || "";
     const openRequests = one("SELECT COUNT(*) n FROM ins_privacy_requests WHERE status IS NULL OR status = 'received'").n || 0;
     const followUps = one(`SELECT COUNT(*) n FROM ins_lead_drafts WHERE completed = 0 AND email <> '' AND updated_at >= ?`, new Date(now - 7 * 86400000).toISOString()).n || 0;
     const nowVisiting = all("SELECT ua FROM visits WHERE last_seen >= ?", new Date(now - 5 * 60000).toISOString()).filter((r) => !BOT.test(r.ua || "")).length;
     const setup = [
       { key: "offers", ok: activeOffers > 0, label: "Partner offers live", detail: activeOffers + " active across " + Object.keys(VERTICALS).length + " industries" + (pausedOffers ? " · " + pausedOffers + " paused" : "") },
       { key: "pixel", ok: !!pixelId, label: "Meta pixel", detail: pixelId ? "set" : "not set: Meta can't see visits or leads" },
-      { key: "capi", ok: !!capiToken, label: "Meta Conversions API", detail: capiToken ? "set: server sends the Lead event" : "not set: leads aren't sent server-side" },
+      { key: "capi", ok: !!capiToken && !k.metaFailed, label: "Meta Conversions API",
+        detail: !capiToken ? "not set: leads aren't sent server-side"
+          : k.metaFailed ? k.metaFailed + " lead" + (k.metaFailed === 1 ? "" : "s") + " refused by Meta: " + (lastCapiError || "see server log")
+          : "set: " + k.metaSent + " of " + k.leads + " leads sent to Meta in this period" },
       { key: "gemini", ok: !!getSetting("gemini_api_key"), label: "Gemini key (creative predictor)", detail: getSetting("gemini_api_key") ? "saved" : "not saved", link: "/admin#gemini" },
       { key: "jev", ok: !!getSetting("jev_api_key"), label: "Jev key (creative predictor)", detail: getSetting("jev_api_key") ? "saved" : "not saved", link: "/admin#jev" },
       { key: "privacy", ok: openRequests === 0, label: "Privacy / Do Not Call requests", detail: openRequests ? openRequests + " waiting for action" : "none waiting", link: "/admin/leads" },

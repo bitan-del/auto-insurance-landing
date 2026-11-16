@@ -77,7 +77,7 @@ export function createLeads({ db, isAuthed, send, config }) {
     consent_version TEXT, consent_text TEXT, consent_at TEXT, ip TEXT, ua TEXT, page TEXT,
     utm_source TEXT, utm_campaign TEXT, utm_content TEXT,
     dnc INTEGER DEFAULT 0, optout INTEGER DEFAULT 0)`);
-  for (const col of ["vertical TEXT", "answers TEXT"]) { try { db.exec("ALTER TABLE ins_leads ADD COLUMN " + col); } catch {} }
+  for (const col of ["vertical TEXT", "answers TEXT", "capi_status TEXT", "capi_error TEXT"]) { try { db.exec("ALTER TABLE ins_leads ADD COLUMN " + col); } catch {} }
   db.exec("CREATE INDEX IF NOT EXISTS idx_insleads_at ON ins_leads(created_at)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_insleads_email ON ins_leads(email)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_insleads_phone ON ins_leads(phone)");
@@ -250,7 +250,13 @@ export function createLeads({ db, isAuthed, send, config }) {
         sendCapiEvent({ config, eventName: "Lead", eventId: "lead_" + leadId, eventSourceUrl: clip(req.headers.referer, 300) || undefined,
           user: { email, phone, firstName: first, lastName: last, city: clip(b.city, 80), state: clip(b.state, 2), zip, country: "us",
             ip, userAgent: req.headers["user-agent"], fbp: readCookie(req, "_fbp"), fbc, sessionId: clip(b.sid, 80) },
-          custom: { content_name: vertical === "auto-insurance" ? "Auto Insurance Quote" : vertical + "_form", content_category: vertical } }).catch(() => {});
+          custom: { content_name: vertical === "auto-insurance" ? "Auto Insurance Quote" : vertical + "_form", content_category: vertical } })
+          // remember what Meta said, so the admin home can show how many forms reached Meta server-side
+          .then((r) => {
+            const st = r && r.ok ? "sent" : r && r.skipped ? "skipped" : "failed";
+            const err = st === "failed" ? String((r && r.error) || "unknown").slice(0, 300) : null;
+            try { db.prepare("UPDATE ins_leads SET capi_status = ?, capi_error = ? WHERE id = ?").run(st, err, leadId); } catch {}
+          }).catch(() => {});
       }
       send(res, 200, { ok: true, lead_id: leadId }, { "Cache-Control": "no-store",
         "Set-Cookie": `srf_ok=${done}; Max-Age=2592000; Path=/; SameSite=Lax; HttpOnly${secure}` });

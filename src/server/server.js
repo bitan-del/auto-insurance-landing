@@ -32923,11 +32923,12 @@ function homeHtml(j){
     '<span class="ah-h">'+hNum(k.leads)+' lead'+(k.leads===1?"":"s")+' and '+hNum(k.clicks)+' partner click'+(k.clicks===1?"":"s")+' in the '+span+'</span>'+
     '<span class="b-sub"><i class="ah-live"></i>'+hNum(j.nowVisiting)+' on the site now · '+hNum((j.totals||{}).leads)+' leads all time · days counted in US Eastern time</span></div>'+
     '<div class="ah-seg">'+[1,7,30].map(function(d){ return '<button class="'+(j.days===d?"on":"")+'" onclick="homeDays('+d+')">'+(d===1?"24 hours":d+" days")+'</button>'; }).join("")+'</div></div>';
-  var step=function(cls,lbl,n,pv,sub){ return '<div class="b '+cls+'"><span class="b-lbl">'+lbl+'</span><span class="b-kpi">'+hNum(n)+'</span><span class="b-sub">'+hDelta(n,pv)+' '+prevTxt+'</span><span class="b-sub ah-rate">'+sub+'</span></div>'; };
+  var step=function(cls,lbl,n,pv,sub,extra){ return '<div class="b '+cls+'"><span class="b-lbl">'+lbl+'</span><span class="b-kpi">'+hNum(n)+'</span><span class="b-sub">'+hDelta(n,pv)+' '+prevTxt+'</span><span class="b-sub ah-rate">'+sub+'</span>'+(extra||'')+'</div>'; };
   var tiles=
     step("","Visitors",k.visitors,p.visitors,"people who opened a page")+
     step("","Started a form",k.started,p.started,hPct(ra.startRate)+" of visitors")+
-    step("dark","Completed leads",k.leads,p.leads,hPct(ra.finishRate)+" of form starts · "+hPct(ra.leadRate)+" of visitors")+
+    step("dark","Completed leads",k.leads,p.leads,hPct(ra.finishRate)+" of form starts · "+hPct(ra.leadRate)+" of visitors",
+      '<span class="b-sub ah-rate" title="Completed forms Meta accepted through the Conversions API (server-side Lead event)">'+hNum(k.metaSent)+' of '+hNum(k.leads)+' sent to Meta (Conversions API)'+(k.metaFailed?' · <b>'+hNum(k.metaFailed)+' failed</b>':'')+'</span>')+
     step("","Partner offer clicks",k.clicks,p.clicks,(ra.clicksPerLead==null?"—":ra.clicksPerLead)+" clicks per lead");
   return head+tiles+homeTrendHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+homeSetupHtml(j)+homeShortcutsHtml(j);
 }
