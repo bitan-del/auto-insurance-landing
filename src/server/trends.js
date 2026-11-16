@@ -1,9 +1,12 @@
 /* ==========================================================================
    TRENDING ADS — what is winning on Meta in our own categories (Ferum → Trending ads, /admin/trends).
 
-   The scanner container (../../scanner/scan.mjs) reads the public Meta Ad Library once a day per category
-   (US, active, exact phrase, Meta's "total impressions" order) and posts the ads here. Each scan is kept,
-   so the rankings come from our own daily history, the same four readings deepsolv.ai publishes:
+   Scans come from the owner's own browser: the "Send to Ferum" bookmark, run on a Meta Ad Library results
+   page (US, active, exact phrase, "total impressions" order — the links on /admin/trends open exactly that),
+   scrolls the page like a person would, reads the ad cards and copies them; the import box here stores them.
+   (An automated server-side browser was tried and dropped: Meta serves it an empty page, and getting past
+   that would mean disguising automation, which we don't do.) Each scan is kept, so the rankings come from
+   our own history, the same four readings deepsolv.ai publishes:
 
      Best performing   default; 50% placement + 25% momentum + 25% staying power
      Top impressions   placement in Meta's impressions order as a percentile of the scan (so rank 10 of 200
@@ -16,10 +19,8 @@
    Tags: Scaled (3+ copies of the same creative, or several versions), Long-running (live 30+ days),
    Rising (gained 15+ percentile points).
 
-   Routes: POST /api/internal/trends/ingest, GET /api/internal/trends/categories (scanner, X-Scanner-Key);
-   /admin/trends, GET /api/admin/trends?cat=&sort=&media=, POST /api/admin/trends/scan, GET /api/admin/trends/status.
+   Routes (admin login): /admin/trends, GET /api/admin/trends?cat=&sort=&media=, POST /api/admin/trends/import.
    ========================================================================== */
-import crypto from "node:crypto";
 
 export const CATEGORIES = [
   { key: "auto-insurance", label: "Auto insurance", query: "auto insurance" },
@@ -31,6 +32,77 @@ export const CATEGORIES = [
 const TOP = 0.4;          // "top 40%"
 const DAY = 86400000;
 
+export function libraryUrl(query) {
+  return "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=US&is_targeted_country=false&media_type=all&q=" +
+    encodeURIComponent('"' + query + '"') + "&search_type=keyword_exact_phrase&sort_data[mode]=total_impressions&sort_data[direction]=desc";
+}
+
+/* "Send to Ferum": runs on the owner's own Ad Library page, scrolls it like a person would (a pause per
+   screen, at most 200 ads), reads the ad cards and offers a Copy button. Nothing is sent anywhere by it. */
+function collect() {
+  if (!/facebook\.com\/ads\/library/.test(location.href)) { alert("Open a Meta Ad Library results page first, then click Send to Ferum."); return; }
+  var CTAS = ["Learn More","Learn more","Get Quote","Get quote","Sign Up","Sign up","Apply Now","Apply now","Shop Now","Shop now","Get Offer","Get offer",
+    "Call Now","Call now","Contact Us","Book Now","Download","Watch More","Send Message","Send message","Subscribe","Get Started","Order Now","Install Now","See More","Get Access","Open Link","See Menu","Like Page"];
+  var box = document.createElement("div");
+  box.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#111;color:#fff;padding:14px 16px;border-radius:12px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:320px";
+  box.textContent = "Ferum: reading ads…"; document.body.appendChild(box);
+  var seen = {}, list = [], stall = 0, MAX = 200;
+  function read() {
+    var marks = Array.prototype.filter.call(document.querySelectorAll("span, div"), function (e) { return e.childElementCount === 0 && /^Library ID:/.test(e.textContent.trim()); });
+    marks.forEach(function (s) {
+      var id = s.textContent.replace("Library ID:", "").trim(); if (seen[id]) return;
+      var card = s; for (var i = 0; i < 12 && card && !/Sponsored/.test(card.innerText); i++) card = card.parentElement;
+      if (!card) return;
+      var L = card.innerText.split("\n").map(function (x) { return x.replace(/\u200b/g, "").trim(); }).filter(Boolean);
+      var startLine = L.filter(function (l) { return l.indexOf("Started running on") === 0; })[0] || "";
+      var dupLine = L.filter(function (l) { return /ads use this creative and text/.test(l); })[0];
+      var i0 = L.findIndex(function (l) { return l === "See ad details" || l === "See summary details"; });
+      var body = L.slice(i0 + 1), sp = body.indexOf("Sponsored");
+      var timer = /^\d+:\d\d \/ \d+:\d\d$/;
+      var rest = body.slice(sp + 1).filter(function (l) { return !timer.test(l); });
+      var video = !!card.querySelector("video") || body.some(function (l) { return timer.test(l); });
+      var carousel = /Slide \d+ of \d+/.test(card.innerText);
+      var cta = CTAS.indexOf(rest[rest.length - 1]) >= 0 ? rest.pop() : "";
+      var host = "";
+      Array.prototype.some.call(card.querySelectorAll("a[href]"), function (a) {
+        try { var u = new URL(a.href); var real = u.hostname.indexOf("l.facebook.com") === 0 ? new URL(decodeURIComponent(u.searchParams.get("u") || "")) : u;
+          if (!/facebook\.com|instagram\.com|fb\.me/.test(real.hostname)) { host = real.hostname.replace(/^www\./, ""); return true; } } catch (e) {}
+        return false;
+      });
+      var imgs = Array.prototype.filter.call(card.querySelectorAll("img"), function (im) { return (im.naturalWidth || im.width) >= 150; });
+      var vid = card.querySelector("video");
+      seen[id] = 1;
+      list.push({ rank: list.length + 1, id: id, advertiser: body[0] || "", start: startLine.replace("Started running on ", "").split(" · ")[0],
+        dup: dupLine ? parseInt(dupLine, 10) || 1 : 1, multi: L.indexOf("This ad has multiple versions") >= 0,
+        media: video ? "video" : carousel ? "carousel" : "image", cta: cta, copy: rest.slice(0, 6).map(function (x) { return x.slice(0, 400); }), host: host,
+        img: (vid && vid.poster) || (imgs[0] && imgs[0].src) || "" });
+    });
+  }
+  function done() {
+    var q = new URL(location.href).searchParams, m = document.body.innerText.match(/~?([\d,]+) results/);
+    var out = JSON.stringify({ v: 1, source: "meta-ad-library", at: new Date().toISOString(), query: (q.get("q") || "").replace(/"/g, ""),
+      country: q.get("country") || "", sort: q.get("sort_data[mode]") || "", total: m ? Number(m[1].replace(/,/g, "")) : null, ads: list.slice(0, MAX) });
+    box.textContent = ""; var p = document.createElement("div"); p.textContent = "Ferum: " + Math.min(list.length, MAX) + " ads read. Copy, then paste into Ferum → Trending ads.";
+    var b = document.createElement("button"); b.textContent = "Copy for Ferum";
+    b.style.cssText = "margin-top:10px;width:100%;padding:10px;border:0;border-radius:8px;background:#A577FF;color:#fff;font-weight:700;cursor:pointer";
+    b.onclick = function () {
+      var t = document.createElement("textarea"); t.value = out; document.body.appendChild(t); t.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      t.remove(); if (!ok && navigator.clipboard) navigator.clipboard.writeText(out);
+      b.textContent = "Copied ✓ — now paste it in Ferum"; setTimeout(function () { box.remove(); }, 4000);
+    };
+    box.appendChild(p); box.appendChild(b);
+  }
+  (function step() {
+    var before = list.length; read();
+    box.textContent = "Ferum: reading ads… " + list.length + " so far (scrolling like you would)";
+    stall = list.length === before ? stall + 1 : 0;
+    if (list.length >= MAX || stall >= 6) return done();
+    window.scrollTo(0, document.body.scrollHeight); setTimeout(step, 2200);
+  })();
+}
+const BOOKMARKLET = "javascript:" + encodeURIComponent("(" + collect.toString() + ")()");
+
 const STOP = new Set("a an and are as at be by can for from get has have how i if in is it its just more my no not now of on or our out see so than that the their them this to up us was we what when who why will with you your yours".split(" "));
 
 export function createTrends({ db, isAuthed, send, readBody, getSetting, setSetting }) {
@@ -41,12 +113,6 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_ad ON trend_ads(ad_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_scans_cat ON trend_scans(cat, at)");
 
-  const scannerKey = () => {
-    let k = process.env.SCANNER_KEY || getSetting("trends_scanner_key");
-    if (!k) { k = crypto.randomBytes(24).toString("hex"); setSetting("trends_scanner_key", k); }
-    return k;
-  };
-  const scannerUrl = () => process.env.SCANNER_URL || "http://scanner:9090";
   const categories = () => {
     let over = {}; try { over = JSON.parse(getSetting("trends_queries") || "{}") || {}; } catch {}
     return CATEGORIES.map((c) => ({ ...c, query: over[c.key] || c.query }));
@@ -124,7 +190,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
   const round = (x) => Math.round(x * 1000) / 1000;
 
   /* What the leaders have in common — the "strategy" read for a category (top 50 by best performing). */
-  function strategy(ads) {
+  function strategy(ads, query = "") {
     const top = ads.slice().sort((a, b) => b.scores.best - a.scores.best).slice(0, 50);
     if (!top.length) return null;
     const share = (f) => Math.round((top.filter(f).length / top.length) * 100);
@@ -148,28 +214,13 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       ctas: count(top.map((a) => a.cta || "none")).slice(0, 5),
       advertisers: count(ads.slice(0, 100).map((a) => a.advertiser)).slice(0, 8),
       landingSites: count(ads.slice(0, 100).map((a) => a.host)).slice(0, 8),
-      phrases: [...phrases.entries()].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 12),
+      // the search phrase itself is in every ad, so it says nothing
+      phrases: [...phrases.entries()].filter(([p, n]) => n >= 3 && p !== String(query).toLowerCase()).sort((a, b) => b[1] - a[1]).slice(0, 12),
     };
-  }
-
-  async function scanner(path, body) {
-    const r = await fetch(scannerUrl() + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", "X-Scanner-Key": scannerKey() },
-      body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(8000) });
-    return r.json();
   }
 
   async function handle(req, res, method, url) {
     const path = url.split("?")[0];
-    if (path.startsWith("/api/internal/trends/")) {
-      if (req.headers["x-scanner-key"] !== scannerKey()) { send(res, 401, { error: "unauthorized" }); return true; }
-      if (method === "GET" && path === "/api/internal/trends/categories") { send(res, 200, { categories: categories() }); return true; }
-      if (method === "POST" && path === "/api/internal/trends/ingest") {
-        const b = await readBody(req, 8 * 1024 * 1024);
-        try { send(res, 200, ingest(b)); } catch (e) { send(res, 500, { ok: false, error: e.message }); }
-        return true;
-      }
-      send(res, 404, { error: "not found" }); return true;
-    }
     if (!(path === "/admin/trends" || path.startsWith("/api/admin/trends"))) return false;
     if (!isAuthed(req)) {
       if (path === "/admin/trends") { res.writeHead(302, { Location: "/admin/login" }); res.end(); } else send(res, 401, { error: "unauthorized" });
@@ -190,20 +241,20 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       if (sortKey === "rising") list = list.filter((a) => a.scores.rising > 0);
       if (sortKey === "sustained") list = list.filter((a) => a.scores.sustained > 0);
       if (media) list = list.filter((a) => a.media === media);
-      send(res, 200, { ok: true, categories: categories(), cat, sort: sortKey, media, latest: r.latest, history: r.history,
-        strategy: strategy(r.ads), ads: list.slice(0, 60), shown: Math.min(60, list.length), matching: list.length }, { "Cache-Control": "no-store" });
+      send(res, 200, { ok: true, bookmarklet: BOOKMARKLET, categories: categories().map((c) => ({ ...c, url: libraryUrl(c.query) })), cat, sort: sortKey, media, latest: r.latest, history: r.history,
+        strategy: strategy(r.ads, cat.query), ads: list.slice(0, 60), shown: Math.min(60, list.length), matching: list.length }, { "Cache-Control": "no-store" });
       return true;
     }
-    if (method === "POST" && path === "/api/admin/trends/scan") {
-      const b = await readBody(req);
-      const jobs = (b.all ? categories() : categories().filter((c) => c.key === b.cat)).map((c) => ({ key: c.key, query: c.query }));
-      try { send(res, 200, { ok: true, ...(await scanner("/scan", { jobs })) }); }
-      catch (e) { send(res, 200, { ok: false, error: "The scanner is not reachable (" + e.message + ")." }); }
-      return true;
-    }
-    if (method === "GET" && path === "/api/admin/trends/status") {
-      try { send(res, 200, { ok: true, ...(await scanner("/status")) }, { "Cache-Control": "no-store" }); }
-      catch (e) { send(res, 200, { ok: false, error: "The scanner is not reachable (" + e.message + ")." }); }
+    if (method === "POST" && path === "/api/admin/trends/import") {
+      const b = await readBody(req, 8 * 1024 * 1024);
+      const cats = categories();
+      const q = String(b.query || "").toLowerCase().replace(/"/g, "").trim();
+      const cat = cats.find((c) => c.key === b.cat) || cats.find((c) => c.query.toLowerCase() === q);
+      if (!cat) { send(res, 200, { ok: false, error: "Pick the category this scan is for (its search was \"" + (b.query || "?") + "\")." }); return true; }
+      if (!Array.isArray(b.ads) || !b.ads.length) { send(res, 200, { ok: false, error: "No ads in what was pasted. Run the bookmark on an Ad Library results page first." }); return true; }
+      if (b.country && b.country !== "US") { send(res, 200, { ok: false, error: "That scan is for " + b.country + "; these rankings are US only." }); return true; }
+      try { send(res, 200, { ...ingest({ key: cat.key, query: b.query || cat.query, at: b.at, total: b.total, ads: b.ads }), cat: cat.key }); }
+      catch (e) { send(res, 200, { ok: false, error: e.message }); }
       return true;
     }
     send(res, 404, { error: "not found" }); return true;
@@ -226,6 +277,14 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   select,.btn{border:1px solid #ccc;background:#fff;border-radius:8px;padding:8px 10px;font:inherit}
   .btn{background:#111;color:#fff;border-color:#111;font-weight:600;cursor:pointer} .btn.ghost{background:#fff;color:#111}
   .muted{color:#777;font-size:12px} .err{color:#b4452b}
+  .imp{background:#fff;border:1px solid #e3e3df;border-radius:12px;padding:14px 16px;margin:0 0 14px}
+  .imp-steps{display:grid;gap:6px;font-size:13px;margin-bottom:10px}
+  .bm{display:inline-block;margin-left:6px;padding:5px 12px;border-radius:99px;background:#A577FF;color:#fff!important;text-decoration:none;font-weight:700;cursor:grab}
+  #open a{margin-right:10px;color:#111}
+  .imp-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:start}
+  .imp-row textarea{width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:8px;font:12px/1.4 ui-monospace,Menlo,monospace;resize:vertical}
+  .imp-row div{display:flex;flex-direction:column;gap:6px}
+  @media(max-width:700px){.imp-row{grid-template-columns:1fr}}
   .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:0 0 14px}
   .how div{background:#fff;border:1px solid #e3e3df;border-radius:10px;padding:10px 12px;font-size:12px;color:#555}
   .how b{display:block;color:#111;font-size:13px;margin-bottom:2px}
@@ -257,9 +316,18 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       <option value="best">Best performing</option><option value="impressions">Top impressions</option>
       <option value="rising">Rising momentum</option><option value="sustained">Sustained performance</option></select></label>
     <label class="muted">Media <select id="media"><option value="">All</option><option value="video">Video</option><option value="image">Image</option><option value="carousel">Carousel</option></select></label>
-    <button class="btn" id="scan">Scan this category now</button><button class="btn ghost" id="scanAll">Scan all</button>
     <span class="muted" id="info"></span>
   </div>
+  <section class="imp">
+    <div class="imp-steps">
+      <div><b>1 · Once:</b> drag this button to your bookmarks bar <a class="bm" id="bm" href="#">Send to Ferum</a></div>
+      <div><b>2 · Open</b> today's results: <span id="open"></span></div>
+      <div><b>3 · On that page</b> click the <i>Send to Ferum</i> bookmark, wait ~1 minute while it scrolls, then <i>Copy for Ferum</i>.</div>
+    </div>
+    <div class="imp-row"><textarea id="paste" rows="2" placeholder="4 · Paste here and press Import"></textarea>
+      <div><select id="pcat"><option value="">Category: from the search</option></select><button class="btn" id="imp">Import</button></div></div>
+    <p class="muted" id="impmsg"></p>
+  </section>
   <div class="how">
     <div><b>Best performing</b>Our default: half placement, a quarter momentum, a quarter staying power.</div>
     <div><b>Top impressions</b>Where Meta places the ad in its own impressions order, as a share of the whole scan.</div>
@@ -282,7 +350,10 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     var tabs=$("tabs");tabs.textContent="";
     d.categories.forEach(function(c){var b=el("button",c.key===d.cat.key?"on":"",c.label);b.title='Search phrase: "'+c.query+'"';b.onclick=function(){S.cat=c.key;load();};tabs.appendChild(b);});
     S.cat=d.cat.key;
-    $("info").textContent=d.latest?("Last scan "+new Date(d.latest.at).toLocaleString()+" · "+d.latest.n+" ads read"+(d.latest.total?" of ~"+d.latest.total.toLocaleString()+" live":"")+" · "+d.history.days+" day"+(d.history.days===1?"":"s")+" of history"):"Not scanned yet. Press Scan.";
+    $("bm").href=d.bookmarklet;
+    var op=$("open");op.textContent="";d.categories.forEach(function(c){var a=el("a",null,c.label+" ↗");a.href=c.url;a.target="_blank";a.rel="noopener noreferrer";op.appendChild(a);});
+    var pc=$("pcat");if(pc.options.length===1)d.categories.forEach(function(c){var o=el("option",null,c.label);o.value=c.key;pc.appendChild(o);});
+    $("info").textContent=d.latest?("Last import "+new Date(d.latest.at).toLocaleString()+" · "+d.latest.n+" ads read"+(d.latest.total?" of ~"+d.latest.total.toLocaleString()+" live":"")+" · "+d.history.days+" day"+(d.history.days===1?"":"s")+" of history"):"No scans yet for this category: follow the steps below.";
     var s=$("strat");s.textContent="";
     s.appendChild(el("h2",null,"What the leaders have in common · "+d.cat.label));
     if(!d.strategy){s.appendChild(el("p","muted","No data yet."));}
@@ -314,12 +385,17 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     });
   }
   function load(){var q="?cat="+encodeURIComponent(S.cat)+"&sort="+S.sort+"&media="+S.media;get("/api/admin/trends"+q).then(render).catch(function(){});}
-  function status(){get("/api/admin/trends/status").then(function(d){var i=$("info");if(!d.ok){i.className="muted err";i.textContent=d.error;return;}
-    if(d.running){i.className="muted";i.textContent="Scanning "+d.running.key+"… "+(d.queue.length?d.queue.length+" more queued":"");setTimeout(status,8000);} else {i.className="muted";load();}}).catch(function(){});}
-  function scan(all){post("/api/admin/trends/scan",all?{all:true}:{cat:S.cat}).then(function(d){if(!d.ok){$("info").className="muted err";$("info").textContent=d.error;return;}$("info").textContent="Scan started. A category takes about 2 minutes.";setTimeout(status,4000);});}
+  $("bm").onclick=function(e){e.preventDefault();alert("Drag this button onto your bookmarks bar, then click it on a Meta Ad Library page.");};
+  $("imp").onclick=function(){
+    var m=$("impmsg"),data;m.className="muted";
+    try{data=JSON.parse($("paste").value);}catch(e){m.className="muted err";m.textContent="That isn't what the bookmark copies. Run Send to Ferum on an Ad Library page, press Copy for Ferum, and paste again.";return;}
+    if($("pcat").value)data.cat=$("pcat").value;
+    m.textContent="Importing…";
+    post("/api/admin/trends/import",data).then(function(r){if(!r.ok){m.className="muted err";m.textContent=r.error;return;}
+      m.textContent="Imported "+r.n+" ads.";$("paste").value="";S.cat=r.cat;load();}).catch(function(){m.className="muted err";m.textContent="Network error, try again.";});
+  };
   $("sort").onchange=function(){S.sort=this.value;load();};
   $("media").onchange=function(){S.media=this.value;load();};
-  $("scan").onclick=function(){scan(false);};$("scanAll").onclick=function(){scan(true);};
-  load();status();
+  load();
 })();
 </script></body></html>`;

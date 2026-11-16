@@ -1,5 +1,5 @@
-/* Trending ads — run in CI. Two scans a week apart go in through the scanner's ingest endpoint; checks the
-   key guard, the four sort orders, the tags and the admin login. */
+/* Trending ads — run in CI. Two scans a week apart go in through the admin import (what the Send to Ferum
+   bookmark copies); checks the login guard, US-only, the four sort orders, the tags and the bookmark link. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -13,11 +13,11 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
   const scratch = path.resolve(root, "..", "attribution-tests");
   fs.mkdirSync(scratch, { recursive: true });
   const data = fs.mkdtempSync(path.join(scratch, "trends-"));
-  const port = 8947, base = "http://127.0.0.1:" + port, key = "trends-fixture-only", skey = "scanner-fixture-key";
+  const port = 8947, base = "http://127.0.0.1:" + port, key = "trends-fixture-only";
   const server = spawn(process.execPath, ["src/server/server.js"], {
     cwd: root, windowsHide: true,
     env: { ...process.env, PORT: String(port), DATA_DIR: data, ADMIN_USER: "admin", ADMIN_PASS: key, APP_URL: base,
-      SCANNER_KEY: skey, SCANNER_URL: "http://127.0.0.1:9", META_CAPI_TOKEN: "", LITESTREAM_BUCKET: "" },
+      META_CAPI_TOKEN: "", LITESTREAM_BUCKET: "" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = ""; server.stdout.on("data", (b) => { log += b; }); server.stderr.on("data", (b) => { log += b; });
@@ -30,9 +30,11 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
       await sleep(100);
     }
     const ad = (id, extra = {}) => ({ id, advertiser: "Brand " + id, start: "1 Sep 2026", dup: 1, media: "image", cta: "Get Quote", copy: ["Compare rates in minutes"], ...extra });
-    const ingest = (at, ads, k = skey) => fetch(base + "/api/internal/trends/ingest", { method: "POST",
-      headers: { "Content-Type": "application/json", "X-Scanner-Key": k }, body: JSON.stringify({ key: "auto-insurance", query: "auto insurance", at, ads }) });
-    assert.equal((await ingest("2026-11-01T06:00:00Z", [ad("A")], "wrong")).status, 401, "scanner key required");
+    const ingest = (at, ads, extra = {}, h = { "X-Admin-Key": key }) => fetch(base + "/api/admin/trends/import", { method: "POST",
+      headers: { "Content-Type": "application/json", ...h }, body: JSON.stringify({ v: 1, query: "auto insurance", country: "US", at, ads, ...extra }) });
+    assert.equal((await ingest("2026-11-01T06:00:00Z", [ad("A")], {}, {})).status, 401, "admin login required");
+    assert.equal((await (await ingest("2026-11-01T06:00:00Z", [ad("A")], { country: "GB" })).json()).ok, false, "US only");
+    assert.equal((await (await ingest("2026-11-01T06:00:00Z", [ad("A")], { query: "pizza" })).json()).ok, false, "unknown search needs a category");
     // week 1: A leads, C is near the bottom
     const w1 = ["A", "B", "D", "E", "F", "G", "H", "I", "J", "C"].map((id, i) => ({ ...ad(id), rank: i + 1 }));
     assert.equal((await (await ingest("2026-11-01T06:00:00Z", w1)).json()).ok, true);
@@ -54,6 +56,7 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
     d = await get("");
     assert.ok(d.ads.find((a) => a.id === "A").tags.includes("Long-running"), "live since 1 Sep");
     assert.ok(d.strategy && d.strategy.ctas[0][0] === "Get Quote");
+    assert.ok(/^javascript:/.test(d.bookmarklet) && d.categories[0].url.includes("ads/library"), "bookmark + Ad Library links");
     assert.equal((await fetch(base + "/api/admin/trends")).status, 401);
     const page = await fetch(base + "/admin/trends", { redirect: "manual" });
     assert.equal(page.status, 302);
