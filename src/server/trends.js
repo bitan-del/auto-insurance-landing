@@ -25,6 +25,7 @@
 import { cleanScan, parseStart, competitorVerdict } from "./ad-verdicts.js";
 import { withHeader } from "./panel-header.js";
 import crypto from "node:crypto";
+import { resolveFinal } from "./final-url.js";
 
 export const CATEGORIES = [
   { key: "auto-insurance", label: "Auto insurance", query: "auto insurance" },
@@ -156,11 +157,37 @@ export function personNetworks(ads) {
     .sort((x, y) => y.pages.length - x.pages.length || y.ads - x.ads || x.sites[0].localeCompare(y.sites[0]));
 }
 
+/* Click-to-WhatsApp ads: the button says WhatsApp, or the link opens wa.me / api.whatsapp.com. Older scans kept
+   the button text as the last line of the copy, so that is read too (and moved back to the button). */
+const WA_HOST = /(^|\.)(wa\.me|whatsapp\.com)$/i;
+const WA_LINE = /^(send whatsapp message|whatsapp|chat on whatsapp|send message on whatsapp)$/i;
+export function whatsAppOf(ad) {
+  let cta = String(ad.cta || ""), copy = Array.isArray(ad.copy) ? ad.copy : [];
+  const last = String(copy[copy.length - 1] || "").trim();
+  if (!cta && WA_LINE.test(last)) { cta = last; copy = copy.slice(0, -1); }
+  let phone = "";
+  try { const u = new URL(ad.url || ""); if (WA_HOST.test(u.hostname)) phone = (u.searchParams.get("phone") || (/wa\.me$/i.test(u.hostname) ? u.pathname.slice(1) : "")).replace(/\D/g, "").slice(0, 15); } catch {}
+  return { wa: /whatsapp/i.test(cta) || WA_HOST.test(String(ad.host || "")), cta, copy, phone };
+}
+export function markWhatsApp(ads) {
+  for (const a of ads) { const w = whatsAppOf(a); a.cta = w.cta; a.copy = w.copy; a.wa = w.wa; a.waPhone = w.phone; }
+  return ads;
+}
+export function whatsAppPages(ads) {
+  const m = new Map();
+  for (const a of ads) if (a.wa) { const g = m.get(a.advertiser) || { page: a.advertiser, ads: 0, phones: new Set() }; g.ads++; if (a.waPhone) g.phones.add(a.waPhone); m.set(a.advertiser, g); }
+  return [...m.values()].map((g) => ({ page: g.page, ads: g.ads, phones: [...g.phones] })).sort((x, y) => y.ads - x.ads || x.page.localeCompare(y.page));
+}
+/* The address an ad's click starts at: the full link from the scan, else the landing host's home page. */
+export const srcOf = (a) => (a.url ? a.url : a.host ? "https://" + a.host + "/" : "");
+/* Where the ad finally lands: "WhatsApp chat", the resolved site, or "" when not checked yet. */
+export const finalHostOf = (a) => (a.wa ? "WhatsApp chat" : a.final && a.final.host ? a.final.host : "");
+
 const VERDICT_ORDER = ["WORKING", "GAINING", "LIKELY WORKING", "STEADY", "FADING", "TOO EARLY", "NOT CHECKED", "GONE"];
 const AGES = { new: [0, 6], week: [7, 29], "30": [30, 1e9], "60": [60, 1e9], "90": [90, 1e9], "180": [180, 1e9] };
 export function filterAds(ads, p = {}) {
   const get = (k) => String((typeof p.get === "function" ? p.get(k) : p[k]) || "").trim();
-  const text = (a) => (a.advertiser + " " + (a.copy || []).join(" ") + " " + (a.cta || "") + " " + (a.host || "")).toLowerCase();
+  const text = (a) => (a.advertiser + " " + (a.copy || []).join(" ") + " " + (a.cta || "") + " " + (a.host || "") + " " + finalHostOf(a)).toLowerCase();
   const prim = (a) => String((a.copy || [])[0] || "");
   let list = ads.slice();
   const media = get("media"); if (["video", "image", "carousel"].includes(media)) list = list.filter((a) => a.media === media);
@@ -174,6 +201,8 @@ export function filterAds(ads, p = {}) {
   if (get("money") === "1") list = list.filter((a) => /\$\s?\d|\d+\s?%/.test((a.copy || []).join(" ")));
   if (get("question") === "1") list = list.filter((a) => /\?/.test(prim(a)));
   if (get("persona") === "1") list = list.filter((a) => a.persona);
+  if (get("wa") === "1") list = list.filter((a) => a.wa);
+  const fin = get("final"); if (fin) list = list.filter((a) => (fin === "-" ? !finalHostOf(a) : finalHostOf(a) === fin));
   const q = get("q").toLowerCase(); if (q) list = list.filter((a) => q.split(/\s+/).every((w) => text(a).includes(w)));
   const by = {
     best: (a, b) => b.scores.best - a.scores.best, impressions: (a, b) => b.scores.impressions - a.scores.impressions,
@@ -194,7 +223,9 @@ export function facets(ads) {
     media: count((a) => a.media), tags: count(() => null).concat(["Scaled", "Long-running", "Rising", "Sustained"].map((t) => [t, ads.filter((a) => (a.tags || []).includes(t)).length]).filter((x) => x[1])),
     ages: Object.keys(AGES).map((k) => [k, ads.filter((a) => a.liveDays != null && a.liveDays >= AGES[k][0] && a.liveDays <= AGES[k][1]).length]),
     longest: ads.reduce((m, a) => Math.max(m, a.liveDays || 0), 0),
-    personas: ads.filter((a) => a.persona).length, personaPages: new Set(ads.filter((a) => a.persona).map((a) => a.advertiser)).size };
+    personas: ads.filter((a) => a.persona).length, personaPages: new Set(ads.filter((a) => a.persona).map((a) => a.advertiser)).size,
+    finals: count(finalHostOf), unchecked: ads.filter((a) => !finalHostOf(a)).length,
+    was: ads.filter((a) => a.wa).length, waPages: new Set(ads.filter((a) => a.wa).map((a) => a.advertiser)).size };
 }
 
 export function libraryUrl(query) {
@@ -207,7 +238,8 @@ export function libraryUrl(query) {
 function collect() {
   if (!/facebook\.com\/ads\/library/.test(location.href)) { alert("Open a Meta Ad Library results page first, then click Send to Ferum."); return; }
   var CTAS = ["Learn More","Learn more","Get Quote","Get quote","Sign Up","Sign up","Apply Now","Apply now","Shop Now","Shop now","Get Offer","Get offer",
-    "Call Now","Call now","Contact Us","Book Now","Download","Watch More","Send Message","Send message","Subscribe","Get Started","Order Now","Install Now","See More","Get Access","Open Link","See Menu","Like Page"];
+    "Call Now","Call now","Contact Us","Book Now","Download","Watch More","Send Message","Send message","Subscribe","Get Started","Order Now","Install Now","See More","Get Access","Open Link","See Menu","Like Page",
+    "Send WhatsApp message","Send WhatsApp Message","Send Whatsapp Message","WhatsApp","Chat on WhatsApp"];
   var box = document.createElement("div");
   box.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;background:#111;color:#fff;padding:14px 16px;border-radius:12px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:320px";
   box.textContent = "Ferum: reading ads…"; document.body.appendChild(box);
@@ -228,10 +260,10 @@ function collect() {
       var video = !!card.querySelector("video") || body.some(function (l) { return timer.test(l); });
       var carousel = /Slide \d+ of \d+/.test(card.innerText);
       var cta = CTAS.indexOf(rest[rest.length - 1]) >= 0 ? rest.pop() : "";
-      var host = "";
+      var host = "", link = "";
       Array.prototype.some.call(card.querySelectorAll("a[href]"), function (a) {
-        try { var u = new URL(a.href); var real = u.hostname.indexOf("l.facebook.com") === 0 ? new URL(decodeURIComponent(u.searchParams.get("u") || "")) : u;
-          if (!/facebook\.com|instagram\.com|fb\.me/.test(real.hostname)) { host = real.hostname.replace(/^www\./, ""); return true; } } catch (e) {}
+        try { var u = new URL(a.href); var real = u.hostname.indexOf("l.facebook.com") === 0 ? new URL(u.searchParams.get("u") || "") : u;
+          if (!/facebook\.com|instagram\.com|fb\.me/.test(real.hostname)) { real.searchParams.delete("fbclid"); host = real.hostname.replace(/^www\./, ""); link = real.href; return true; } } catch (e) {}
         return false;
       });
       var imgs = Array.prototype.filter.call(card.querySelectorAll("img"), function (im) { return (im.naturalWidth || im.width) >= 150; });
@@ -239,7 +271,7 @@ function collect() {
       seen[id] = 1;
       list.push({ rank: list.length + 1, id: id, advertiser: body[0] || "", start: startLine.replace("Started running on ", "").split(" · ")[0],
         dup: dupLine ? parseInt(dupLine, 10) || 1 : 1, multi: L.indexOf("This ad has multiple versions") >= 0,
-        media: video ? "video" : carousel ? "carousel" : "image", cta: cta, copy: rest.slice(0, 6).map(function (x) { return x.slice(0, 400); }), host: host,
+        media: video ? "video" : carousel ? "carousel" : "image", cta: cta, copy: rest.slice(0, 6).map(function (x) { return x.slice(0, 400); }), host: host, url: link,
         img: (vid && vid.poster) || (imgs[0] && imgs[0].src) || "",
         video: vid && /^https:/.test(vid.currentSrc || vid.src || "") ? (vid.currentSrc || vid.src) : "" });
     });
@@ -276,6 +308,9 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
   db.exec(`CREATE TABLE IF NOT EXISTS trend_ads (scan_id INTEGER, rank INTEGER, ad_id TEXT, advertiser TEXT, start TEXT, dup INTEGER,
     multi INTEGER, media TEXT, cta TEXT, copy TEXT, host TEXT, img TEXT)`);
   try { db.exec("ALTER TABLE trend_ads ADD COLUMN video TEXT"); } catch {}
+  try { db.exec("ALTER TABLE trend_ads ADD COLUMN url TEXT"); } catch {}   // the ad's full click link (scans from Nov 2026 on)
+  // where each click link finally lands, looked up once and shared by every ad and scan that uses the same link
+  db.exec("CREATE TABLE IF NOT EXISTS trend_final (src TEXT PRIMARY KEY, final TEXT, host TEXT, hops INTEGER, chain TEXT, err TEXT, at TEXT)");
   try { db.exec("ALTER TABLE trend_scans ADD COLUMN fp TEXT"); } catch {}   // fingerprint of the ad list, to refuse double pastes   // the ad's video file (Meta's link, expires after some days)
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_scan ON trend_ads(scan_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_ad ON trend_ads(ad_id)");
@@ -304,12 +339,13 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
     try {
       const sid = db.prepare("INSERT INTO trend_scans (cat, query, at, n, total, fp) VALUES (?, ?, ?, ?, ?, ?)")
         .run(cat.key, String(b.query || cat.query).slice(0, 80), at, ads.length, Number(b.total) || null, fp).lastInsertRowid;
-      const ins = db.prepare("INSERT INTO trend_ads (scan_id, rank, ad_id, advertiser, start, dup, multi, media, cta, copy, host, img, video) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)");
+      const ins = db.prepare("INSERT INTO trend_ads (scan_id, rank, ad_id, advertiser, start, dup, multi, media, cta, copy, host, img, video, url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
       ads.forEach((a, i) => ins.run(sid, Number(a.rank) || i + 1, String(a.id || "").slice(0, 40), String(a.advertiser || "").slice(0, 120),
         String(a.start || "").slice(0, 20), Math.max(1, Number(a.dup) || 1), a.multi ? 1 : 0, ["video", "carousel", "image"].includes(a.media) ? a.media : "image",
         String(a.cta || "").slice(0, 40), JSON.stringify((Array.isArray(a.copy) ? a.copy : []).slice(0, 6).map((x) => String(x).slice(0, 400))),
         String(a.host || "").slice(0, 100), /^https:\/\//.test(a.img || "") ? String(a.img).slice(0, 900) : "",
-        /^https:\/\//.test(a.video || "") ? String(a.video).slice(0, 1500) : ""));
+        /^https:\/\//.test(a.video || "") ? String(a.video).slice(0, 1500) : "",
+        /^https?:\/\//.test(a.url || "") ? String(a.url).slice(0, 1500) : ""));
       db.exec("COMMIT");
       return { ok: true, scan: Number(sid), n: ads.length, issues };
     } catch (e) { db.exec("ROLLBACK"); throw e; }
@@ -360,7 +396,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       if (sustained) tags.push("Sustained");
       return {
         id: a.ad_id, rank: a.rank, advertiser: a.advertiser, start: a.start, liveDays, dup: a.dup, multi: !!a.multi, media: a.media, cta: a.cta,
-        copy: JSON.parse(a.copy || "[]"), host: a.host, img: a.img, video: a.video || "", tags,
+        copy: JSON.parse(a.copy || "[]"), host: a.host, url: a.url || "", img: a.img, video: a.video || "", tags,
         scores: { impressions: round(pct), rising: round(Math.max(0, rise)), sustained: round(held), best: round(0.5 * pct + 0.25 * Math.min(1, Math.max(0, rise) * 2) + 0.25 * held) },
         link: "https://www.facebook.com/ads/library/?id=" + encodeURIComponent(a.ad_id),
         ...(() => {   // same rules as Strategy → Which ads work, plus the position in each of the last 14 scan days
@@ -372,10 +408,38 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       };
     });
     markPersonAggregators(ads);
+    markWhatsApp(ads);
+    const fq = db.prepare("SELECT * FROM trend_final WHERE src = ?");
+    for (const a of ads) {
+      a.src = a.wa ? "" : srcOf(a);
+      const f = a.src ? fq.get(a.src) : null;
+      a.final = f ? { url: f.final, host: f.host, hops: f.hops, chain: JSON.parse(f.chain || "[]"), err: f.err || "", at: f.at } : null;
+    }
     return { latest: { at: latest.at, n: latest.n, total: latest.total, query: latest.query },
       history: { days: days.length, comparedWith: older && older.id !== latest.id ? older.at : null }, ads };
   }
   const round = (x) => Math.round(x * 1000) / 1000;
+
+  /* Final-URL lookups: one link at a time from a card, or every link of a category's latest scan in the
+     background (4 at once). A link checked in the last 7 days without an error is not fetched again. */
+  const jobs = new Map();
+  async function resolveOne(src) {
+    const r = await resolveFinal(src);
+    db.prepare("INSERT OR REPLACE INTO trend_final (src, final, host, hops, chain, err, at) VALUES (?,?,?,?,?,?,?)")
+      .run(src, r.final.slice(0, 1500), r.host.slice(0, 120), r.hops, JSON.stringify(r.chain), r.err.slice(0, 200), new Date().toISOString());
+    return r;
+  }
+  function startJob(catKey, force = false) {
+    const cur = jobs.get(catKey); if (cur && cur.running) return cur;
+    const fresh = Date.now() - 7 * DAY, srcs = new Set();
+    for (const a of ranked(catKey).ads) if (a.src && (force || !a.final || a.final.err || Date.parse(a.final.at) < fresh)) srcs.add(a.src);
+    const list = [...srcs], job = { running: list.length > 0, total: list.length, done: 0 };
+    jobs.set(catKey, job);
+    let i = 0;
+    const worker = async () => { while (i < list.length) { const s = list[i++]; try { await resolveOne(s); } catch {} job.done++; } };
+    if (list.length) Promise.all([0, 1, 2, 3].map(worker)).finally(() => { job.running = false; });
+    return job;
+  }
 
   /* What the leaders have in common — the "strategy" read for a category (top 50 by best performing). */
   function strategy(ads, query = "") {
@@ -427,7 +491,8 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       const media = p.get("media") || "";
       const limit = Math.min(200, Math.max(12, Number(p.get("limit")) || 60));
       send(res, 200, { ok: true, bookmarklet: BOOKMARKLET, categories: categories().map((c) => ({ ...c, url: libraryUrl(c.query) })), cat, sort: sortKey, media, latest: r.latest, history: r.history, facets: facets(r.ads), total: r.ads.length,
-        strategy: strategy(r.ads, cat.query), networks: p.get("persona") === "1" ? personNetworks(r.ads) : null, ads: list.slice(0, limit), shown: Math.min(limit, list.length), matching: list.length }, { "Cache-Control": "no-store" });
+        strategy: strategy(r.ads, cat.query), networks: p.get("persona") === "1" ? personNetworks(r.ads) : null,
+        waPages: p.get("wa") === "1" ? whatsAppPages(r.ads) : null, finalJob: jobs.get(cat.key) || null, ads: list.slice(0, limit), shown: Math.min(limit, list.length), matching: list.length }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "POST" && path === "/api/admin/trends/import") {
@@ -438,9 +503,23 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       if (!cat) { send(res, 200, { ok: false, error: "Couldn't tell which category the search \"" + (b.query || "?") + "\" belongs to. Pick it in the box next to Import." }); return true; }
       if (!Array.isArray(b.ads) || !b.ads.length) { send(res, 200, { ok: false, error: "No ads in what was pasted. Run the bookmark on an Ad Library results page first." }); return true; }
       if (b.country && b.country !== "US") { send(res, 200, { ok: false, error: "That scan is for " + b.country + "; these rankings are US only." }); return true; }
-      try { send(res, 200, { ...ingest({ key: cat.key, query: b.query || cat.query, at: b.at, total: b.total, ads: b.ads }), cat: cat.key, catLabel: cat.label, how: found.how, reason: found.reason }); }
+      try {
+        const r = ingest({ key: cat.key, query: b.query || cat.query, at: b.at, total: b.total, ads: b.ads });
+        if (r.ok && !r.duplicate && process.env.TRENDS_AUTO_RESOLVE !== "0") startJob(cat.key);   // look up the final sites of the new ads
+        send(res, 200, { ...r, cat: cat.key, catLabel: cat.label, how: found.how, reason: found.reason });
+      }
       catch (e) { send(res, 200, { ok: false, error: e.message }); }
       return true;
+    }
+    if (method === "POST" && path === "/api/admin/trends/final") {
+      const b = await readBody(req, 64 * 1024);
+      const cat = categories().find((c) => c.key === b.cat);
+      if (!cat) { send(res, 200, { ok: false, error: "unknown category" }); return true; }
+      if (b.src) {   // only links that belong to an ad in this category's latest scan are fetched
+        if (!ranked(cat.key).ads.some((a) => a.src && a.src === b.src)) { send(res, 200, { ok: false, error: "That link isn't in the latest scan." }); return true; }
+        send(res, 200, { ok: true, result: await resolveOne(b.src) }); return true;
+      }
+      send(res, 200, { ok: true, job: startJob(cat.key, !!b.force) }); return true;
     }
     send(res, 404, { error: "not found" }); return true;
   }
@@ -525,6 +604,15 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   .net{padding:10px 0;border-top:1px solid #f0f0ee}.net-h{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}.net-h b{font-size:14px}
   .net-p{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.net-p button{border:1px solid #dfdfe4;background:#fafafa;border-radius:99px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
   .net-p button:hover{border-color:#0c0c0d}.net .small{font-size:12px;margin:6px 0 0}
+  .fin{margin:0 12px 10px;padding:8px 10px;border:1px solid #ebebee;border-radius:10px;background:#fafafb;font-size:12px;display:grid;gap:4px}
+  .fin-h{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.fin-h>b{color:#5a5a63;font-weight:700}
+  .fin button{border:1px solid #dfdfe4;background:#fff;border-radius:99px;padding:2px 10px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .fin button:hover{border-color:#0c0c0d}.fin button.site{border-color:#5b4cf0;color:#3b2fd0;background:#f3f1ff}
+  .fin .err{font-size:11px}.fin details summary{cursor:pointer;color:#5a5a63}.fin ol{margin:4px 0 0;padding-left:18px;word-break:break-all;color:#3f3f46}
+  .fin.wa{background:#e9f9ef;border-color:#bfe8cf;color:#0f6b34}.fin.wa b{color:#0f6b34}
+  .finbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+  .finbar button{border:1px solid #0c0c0d;background:#fff;border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .finbar button[disabled]{opacity:.5;cursor:default}
 </style></head><body>
 <!--FERUM_HEADER-->
 <main>
@@ -566,23 +654,27 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       <label>Advertiser<select id="fadv"><option value="">All advertisers</option></select></label>
       <label>Button<select id="fcta"><option value="">Any button</option></select></label>
       <label>Landing site<select id="fhost"><option value="">Any site</option></select></label>
+      <label title="The site the ad's link finally lands on, after every redirect and click tracker">Final site<select id="ffinal"><option value="">Any final site</option></select></label>
       <label class="grow">Search the ad text<input type="search" id="fq" placeholder="e.g. switch, \$900, bundle"></label>
     </div>
     <div class="frow small">
       <label class="chk"><input type="checkbox" id="fmoney"> Mentions a \$ amount or %</label>
       <label class="chk"><input type="checkbox" id="fquestion"> Opens with a question</label>
       <label class="chk" title="Pages named like a private person (e.g. Amanda Dawson) that send clicks to a quote site or click tracker: lead buyers and affiliates running ads through personal pages"><input type="checkbox" id="fpersona"> Person-named aggregator pages <span id="npersona" class="muted"></span></label>
+      <label class="chk" title="Click-to-WhatsApp ads: the button says WhatsApp or the link opens a WhatsApp chat"><input type="checkbox" id="fwa"> Runs WhatsApp ads <span id="nwa" class="muted"></span></label>
       <button type="button" class="reset" id="freset">Reset filters</button>
     </div>
   </section>
   <section class="nets" id="nets" hidden></section>
+  <section class="nets" id="wanet" hidden></section>
+  <div class="finbar"><button type="button" id="finall">Find final sites for all ads</button><span class="muted" id="finmsg"></span></div>
   <p class="muted" id="count"></p>
   <div class="grid" id="grid"></div>
   <div class="more"><button type="button" id="more" hidden>Show more ads</button></div>
 </main>
 <script>
 (function(){
-  var S={cat:"",sort:"best",media:"",verdict:"",age:"",copies:"",tag:"",advertiser:"",cta:"",host:"",q:"",money:"",question:"",persona:"",limit:60},$=function(i){return document.getElementById(i);};
+  var S={cat:"",sort:"best",media:"",verdict:"",age:"",copies:"",tag:"",advertiser:"",cta:"",host:"",q:"",money:"",question:"",persona:"",wa:"",final:"",limit:60},$=function(i){return document.getElementById(i);};
   function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=String(txt);return e;}
   function get(p){return fetch(p,{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===401){location.href="/admin/login";throw 0;}return r.json();});}
   function post(p,b){return fetch(p,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json();});}
@@ -672,6 +764,15 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
           b.onclick=function(){S.advertiser=p[0];S.limit=60;load();};ps.appendChild(b);});r.appendChild(ps);
         if(g.pages.length>1)r.appendChild(el("p","muted small","Several personal pages sending clicks to the same funnel"+(g.sites.length>1?" (one page uses more than one of these sites)":"")+": most likely one lead buyer or affiliate running all of them."));
         nw.appendChild(r);});}
+    var wn=$("wanet");wn.textContent="";wn.hidden=!d.waPages;
+    if(d.waPages){wn.appendChild(el("h2",null,"Who runs WhatsApp ads in this scan"));
+      if(!d.waPages.length)wn.appendChild(el("p","muted","No click-to-WhatsApp ads in this scan."));
+      d.waPages.forEach(function(g){var r=el("div","net"),h=el("div","net-h"),b=el("button",null,g.page);b.type="button";b.title="Show only this page's ads";
+        b.onclick=function(){S.advertiser=g.page;S.limit=60;load();};var ps=el("div","net-p");ps.appendChild(b);r.appendChild(ps);
+        h.appendChild(el("span","muted",g.ads+" WhatsApp ad"+(g.ads===1?"":"s")+(g.phones.length?" · chat number"+(g.phones.length>1?"s":"")+": +"+g.phones.join(", +"):" · number not captured (rescan to get it)")));r.appendChild(h);wn.appendChild(r);});}
+    var fj=d.finalJob,fm=$("finmsg"),fb=$("finall");fb.disabled=!!(fj&&fj.running);
+    fm.textContent=fj&&fj.running?"Following each ad's link to its final site… "+fj.done+" of "+fj.total+" done":fj&&fj.total?"Checked "+fj.total+" link"+(fj.total===1?"":"s")+". Pick a site in Final site to filter.":(d.facets&&d.facets.unchecked?d.facets.unchecked+" ads not checked yet":"All final sites checked");
+    clearTimeout(window.__finT);if(fj&&fj.running)window.__finT=setTimeout(load,3000);
     $("count").textContent="Showing "+d.shown+" of "+d.matching+" matching ads"+(d.matching!==d.total?" ("+d.total+" in this scan)":"")+".";
     $("more").hidden=!(d.matching>d.shown&&d.shown<200);
     var g=$("grid");g.textContent="";
@@ -684,17 +785,34 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
         if(a.persona.network&&a.persona.network.length)ul.appendChild(el("li",null,"Same operator ("+a.persona.sites.join(" + ")+") as: "+a.persona.network.join(", ")));
         pz.appendChild(ul);c.appendChild(pz);}
       c.appendChild(el("div","copy",(a.copy||[]).join("\\n")));
+      c.appendChild(finalBox(a));
       c.appendChild(perf(a,d.latest?d.latest.n:0));
       var f=el("div","foot");(a.tags||[]).forEach(function(tg){f.appendChild(el("span","tag t-"+tg,tg));});if(a.cta)f.appendChild(el("span","tag",a.cta));
       var l=el("a",null,"View on Meta ↗");l.href=a.link;l.target="_blank";l.rel="noopener noreferrer";f.appendChild(l);c.appendChild(f);g.appendChild(c);
     });
   }
-  var FKEYS=["sort","media","verdict","age","copies","tag","advertiser","cta","host","q","money","question","persona","limit"];
+  function finalBox(a){
+    var w=el("div","fin"+(a.wa?" wa":"")),h=el("div","fin-h");w.appendChild(h);
+    function pick(v){var b=el("button","site",v);b.type="button";b.title="Show only ads that land here";b.onclick=function(){S.final=v;S.limit=60;load();};return b;}
+    h.appendChild(el("b",null,"Final site:"));
+    if(a.wa){h.appendChild(pick("WhatsApp chat"));if(a.waPhone)h.appendChild(el("span",null,"+"+a.waPhone));return w;}
+    if(!a.src){h.appendChild(el("span","muted","no link captured for this ad"));return w;}
+    var chk=el("button",null,a.final?"Recheck":"Check");chk.type="button";chk.title="Follow this ad's link now";
+    chk.onclick=function(){chk.disabled=true;chk.textContent="Checking…";post("/api/admin/trends/final",{cat:S.cat,src:a.src}).then(function(){load();}).catch(function(){chk.disabled=false;chk.textContent="Retry";});};
+    if(!a.final){h.appendChild(el("span","muted","not checked yet"));h.appendChild(chk);return w;}
+    h.appendChild(pick(a.final.host));h.appendChild(el("span","muted",a.final.hops?a.final.hops+" redirect"+(a.final.hops===1?"":"s"):"no redirects"));h.appendChild(chk);
+    if(a.final.err)w.appendChild(el("span","err","Stopped here: "+a.final.err));
+    var dt=el("details");dt.appendChild(el("summary",null,"Full path"));var ol=el("ol");
+    (a.final.chain&&a.final.chain.length?a.final.chain:[a.final.url]).forEach(function(u){ol.appendChild(el("li",null,u));});dt.appendChild(ol);w.appendChild(dt);
+    if(!a.url)w.appendChild(el("span","muted","Older scan: only the first site was saved, so this follows its home page. New scans save the ad's full link."));
+    return w;
+  }
+  var FKEYS=["sort","media","verdict","age","copies","tag","advertiser","cta","host","final","q","money","question","persona","wa","limit"];
   function load(){var q="?cat="+encodeURIComponent(S.cat);FKEYS.forEach(function(k){if(S[k]!==""&&S[k]!=null)q+="&"+k+"="+encodeURIComponent(S[k]);});get("/api/admin/trends"+q).then(render).catch(function(){});}
   var AGEL={"new":"Under 7 days","week":"7–29 days","30":"30+ days","60":"60+ days","90":"90+ days","180":"180+ days"};
   var VL={"WORKING":"Working","GAINING":"Gaining","LIKELY WORKING":"Likely working","STEADY":"Steady","FADING":"Fading","TOO EARLY":"Too early","NOT CHECKED":"Not checked","GONE":"Gone"};
   var QUICK=[["Running longest",{sort:"longest"}],["Running 90+ days",{age:"90"}],["Climbing now",{sort:"rising"}],["Working",{verdict:"WORKING"}],["Most copies",{sort:"copies"}],
-    ["Newest",{sort:"newest"}],["Videos only",{media:"video"}],["Mentions \$ or %",{money:"1"}],["Person-named aggregators",{persona:"1"}]];
+    ["Newest",{sort:"newest"}],["Videos only",{media:"video"}],["Mentions \$ or %",{money:"1"}],["Person-named aggregators",{persona:"1"}],["WhatsApp ads",{wa:"1"}]];
   function isOn(o){for(var k in o)if(String(S[k])!==String(o[k]))return false;return true;}
   function fill(id,first,rows,lab){var sel=$(id),cur=S[sel.dataset.k];sel.textContent="";var o=el("option",null,first);o.value="";sel.appendChild(o);
     rows.forEach(function(r){if(!r[1]&&String(r[0])!==String(cur))return;var op=el("option",null,(lab?lab(r[0]):r[0])+" ("+r[1]+")");op.value=r[0];sel.appendChild(op);});sel.value=cur||"";}
@@ -706,9 +824,11 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     fill("fadv","All advertisers",f.advertisers||[]);
     fill("fcta","Any button",f.ctas||[]);
     fill("fhost","Any site",f.hosts||[]);
-    $("sort").value=S.sort;$("media").value=S.media;$("fcopies").value=S.copies;$("fq").value=S.q;$("fmoney").checked=S.money==="1";$("fquestion").checked=S.question==="1";$("fpersona").checked=S.persona==="1";
+    fill("ffinal","Any final site",(f.finals||[]).concat(f.unchecked?[["-",f.unchecked]]:[]),function(v){return v==="-"?"Not checked yet":v;});
+    $("sort").value=S.sort;$("media").value=S.media;$("fcopies").value=S.copies;$("fq").value=S.q;$("fmoney").checked=S.money==="1";$("fquestion").checked=S.question==="1";$("fpersona").checked=S.persona==="1";$("fwa").checked=S.wa==="1";
+    $("nwa").textContent=f.was?"("+f.waPages+" page"+(f.waPages===1?"":"s")+", "+f.was+" ad"+(f.was===1?"":"s")+")":"(none in this scan)";
     $("npersona").textContent=f.personas?"("+f.personaPages+" page"+(f.personaPages===1?"":"s")+", "+f.personas+" ad"+(f.personas===1?"":"s")+")":"(none in this scan)";
-    [["sort","best"],["media",""],["fverdict",""],["fage",""],["fcopies",""],["ftag",""],["fadv",""],["fcta",""],["fhost",""],["fq",""]].forEach(function(x){var e=$(x[0]);e.classList.toggle("on",e.value!==x[1]);});
+    [["sort","best"],["media",""],["fverdict",""],["fage",""],["fcopies",""],["ftag",""],["fadv",""],["fcta",""],["fhost",""],["ffinal",""],["fq",""]].forEach(function(x){var e=$(x[0]);e.classList.toggle("on",e.value!==x[1]);});
     var qk=$("quick");qk.textContent="";QUICK.forEach(function(x){var b=el("button",isOn(x[1])?"on":"",x[0]);b.type="button";
       b.onclick=function(){var on=isOn(x[1]);for(var k in x[1])S[k]=on?(k==="sort"?"best":""):x[1][k];S.limit=60;load();};qk.appendChild(b);});
   }
@@ -723,12 +843,14 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       m.textContent=(r.duplicate?"Already saved in ":"Imported "+r.n+" ads into ")+r.catLabel+" ("+r.reason+"). "+(r.issues&&r.issues.length?"Notes: "+r.issues.join("; ")+".":"");$("paste").value="";S.cat=r.cat;load();}).catch(function(){m.className="muted err";m.textContent="Network error, try again.";});
   };
   $("sort").dataset.k="sort";$("media").dataset.k="media";
-  [["fverdict","verdict"],["fage","age"],["fcopies","copies"],["ftag","tag"],["fadv","advertiser"],["fcta","cta"],["fhost","host"]].forEach(function(x){$(x[0]).dataset.k=x[1];});
-  ["sort","media","fverdict","fage","fcopies","ftag","fadv","fcta","fhost"].forEach(function(id){$(id).onchange=function(){S[this.dataset.k]=this.value;S.limit=60;load();};});
+  [["fverdict","verdict"],["fage","age"],["fcopies","copies"],["ftag","tag"],["fadv","advertiser"],["fcta","cta"],["fhost","host"],["ffinal","final"]].forEach(function(x){$(x[0]).dataset.k=x[1];});
+  ["sort","media","fverdict","fage","fcopies","ftag","fadv","fcta","fhost","ffinal"].forEach(function(id){$(id).onchange=function(){S[this.dataset.k]=this.value;S.limit=60;load();};});
   var qt;$("fq").oninput=function(){var v=this.value;clearTimeout(qt);qt=setTimeout(function(){S.q=v.trim();S.limit=60;load();},300);};
   $("fmoney").onchange=function(){S.money=this.checked?"1":"";S.limit=60;load();};
   $("fquestion").onchange=function(){S.question=this.checked?"1":"";S.limit=60;load();};
   $("fpersona").onchange=function(){S.persona=this.checked?"1":"";S.limit=60;load();};
+  $("fwa").onchange=function(){S.wa=this.checked?"1":"";S.limit=60;load();};
+  $("finall").onclick=function(){var b=this;b.disabled=true;post("/api/admin/trends/final",{cat:S.cat,force:false}).then(function(){load();}).catch(function(){b.disabled=false;});};
   $("freset").onclick=function(){FKEYS.forEach(function(k){S[k]=k==="sort"?"best":k==="limit"?60:"";});load();};
   $("more").onclick=function(){S.limit=Math.min(200,(S.limit||60)+60);load();};
   load();

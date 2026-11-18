@@ -6,7 +6,8 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { detectCategory, filterAds, facets, markPersonAggregators, personNetworks } from "../src/server/trends.js";
+import { detectCategory, filterAds, facets, markPersonAggregators, personNetworks, markWhatsApp, whatsAppPages } from "../src/server/trends.js";
+import { pageRedirect, checkUrl, isPrivateIp, resolveFinal } from "../src/server/final-url.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -65,7 +66,7 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
   const server = spawn(process.execPath, ["src/server/server.js"], {
     cwd: root, windowsHide: true,
     env: { ...process.env, PORT: String(port), DATA_DIR: data, ADMIN_USER: "admin", ADMIN_PASS: key, APP_URL: base,
-      META_CAPI_TOKEN: "", LITESTREAM_BUCKET: "" },
+      META_CAPI_TOKEN: "", LITESTREAM_BUCKET: "", TRENDS_AUTO_RESOLVE: "0" },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = ""; server.stdout.on("data", (b) => { log += b; }); server.stderr.on("data", (b) => { log += b; });
@@ -144,4 +145,32 @@ test("person-named aggregator pages are found and grouped by operator", () => {
   assert.ok(ads[0].persona.reasons.some((r) => /little-known/.test(r)));
   assert.equal(filterAds(ads, { persona: "1" }).list.length, 6);
   assert.equal(facets(ads).personaPages, 5);
+});
+
+test("WhatsApp ads are found and final sites filter", async () => {
+  const sc = { scores: { best: 0.5, impressions: 0.5, rising: 0, sustained: 0 } };
+  const ads = markWhatsApp([
+    { ...sc, rank: 1, id: "1", advertiser: "Quote Pro", cta: "Send WhatsApp message", host: "api.whatsapp.com", url: "https://api.whatsapp.com/send?phone=15551234567", copy: ["Hi"] },
+    { ...sc, rank: 2, id: "2", advertiser: "Old Scan Page", cta: "", host: "", copy: ["Save now", "Send WhatsApp message"] },
+    { ...sc, rank: 3, id: "3", advertiser: "Web Page", cta: "Learn More", host: "trk.example.com", copy: ["x"], final: { host: "policyable.com" } },
+    { ...sc, rank: 4, id: "4", advertiser: "Wa Me", cta: "", host: "wa.me", url: "https://wa.me/447700900123", copy: ["y"] },
+  ]);
+  assert.deepEqual(ads.map((a) => a.wa), [true, true, false, true]);
+  assert.equal(ads[1].cta, "Send WhatsApp message"); assert.deepEqual(ads[1].copy, ["Save now"], "button moved out of the copy");
+  assert.equal(ads[0].waPhone, "15551234567"); assert.equal(ads[3].waPhone, "447700900123");
+  assert.deepEqual(filterAds(ads, { wa: "1" }).list.map((a) => a.id).sort(), ["1", "2", "4"]);
+  assert.deepEqual(filterAds(ads, { final: "policyable.com" }).list.map((a) => a.id), ["3"]);
+  assert.deepEqual(filterAds(ads, { final: "WhatsApp chat" }).list.map((a) => a.id).sort(), ["1", "2", "4"]);
+  const f = facets(ads); assert.equal(f.was, 3); assert.equal(f.waPages, 3); assert.equal(f.unchecked, 0);
+  assert.deepEqual(whatsAppPages(ads).find((g) => g.page === "Quote Pro").phones, ["15551234567"]);
+  // redirect pages
+  assert.equal(pageRedirect('<meta http-equiv="refresh" content="0; url=https://b.com/x?a=1&amp;b=2">'), "https://b.com/x?a=1&b=2");
+  assert.equal(pageRedirect('<html><script>window.location.href="https:\\/\\/c.com\\/p"</script></html>'), "https://c.com/p");
+  assert.equal(pageRedirect("<html><body>" + "Real landing page text. ".repeat(40) + '<script>if(x)location.href="https://d.com"</script></body></html>'), null, "real pages are not followed");
+  // never reaches private addresses
+  assert.equal(checkUrl("http://127.0.0.1/"), null); assert.equal(checkUrl("http://localhost/"), null); assert.equal(checkUrl("https://a.com:8080/"), null);
+  assert.equal(checkUrl("ftp://a.com/"), null); assert.ok(checkUrl("https://a.com/x"));
+  for (const ip of ["10.1.2.3", "192.168.0.1", "172.20.0.1", "169.254.169.254", "::1", "fd00::1", "::ffff:127.0.0.1", "100.64.0.1"]) assert.ok(isPrivateIp(ip), ip);
+  assert.equal(isPrivateIp("8.8.8.8"), false);
+  assert.match((await resolveFinal("http://10.0.0.1/")).err, /public/);
 });
