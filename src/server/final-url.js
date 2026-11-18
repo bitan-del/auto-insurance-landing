@@ -3,7 +3,7 @@
      redirects click trackers use (location.href = "...", location.replace("...")) on small pages.
    - Only public http(s) hosts on ports 80/443: every DNS answer is checked inside the socket's own
      lookup, so a host can't be pointed at this server's private network between check and connect.
-   - At most 10 hops, 8 s per hop, 25 s in all, 256 KB read per page. Nothing is ever executed. */
+   - At most 10 hops, 8 s per hop, 25 s in all, 1.5 MB read per page. Nothing is ever executed. */
 import http from "node:http";
 import https from "node:https";
 import dns from "node:dns";
@@ -11,7 +11,7 @@ import net from "node:net";
 import zlib from "node:zlib";
 
 const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
-const MAX_HOPS = 10, HOP_MS = 8000, TOTAL_MS = 25000, MAX_BODY = 256 * 1024;
+const MAX_HOPS = 10, HOP_MS = 8000, TOTAL_MS = 25000, MAX_BODY = 1536 * 1024;
 
 export function isPrivateIp(ip) {
   if (net.isIPv4(ip)) {
@@ -97,7 +97,7 @@ export async function resolveFinal(start) {
       try { r = await get(u, ctl.signal); }
       catch (e) { return out(u, chain, e.code === "EPRIVATE" ? "points at a private address" : e.name === "AbortError" ? "took too long" : "couldn't connect (" + (e.code || e.message || "error") + ")"); }
       const next = r.location || (r.html && r.status < 400 ? pageRedirect(r.html) : null);
-      if (!next) return out(u, chain, r.status >= 400 ? "the page answered " + r.status : "");
+      if (!next) return { ...out(u, chain, r.status >= 400 ? "the page answered " + r.status : ""), page: r.html && r.status < 400 ? analyzePage(r.html, u) : null };
       let nu; try { nu = checkUrl(new URL(next, u)); } catch { nu = null; }
       if (!nu) return out(u, chain, "redirects to a non-web address");
       if (seen.has(nu.href)) return out(nu, chain, "redirect loop");
@@ -108,4 +108,48 @@ export async function resolveFinal(start) {
 }
 function out(u, chain, err) {
   return { final: u.href, host: u.hostname.replace(/^www\./, "").toLowerCase(), hops: chain.length - 1, chain: chain.map((x) => x.slice(0, 1500)), err: err || "" };
+}
+
+/* ---- what the final page sends people on to ----
+   Read from the page's HTML only (nothing on it is clicked): the links that leave the site (offer buttons,
+   "Get my quote" links), carriers named in those links or logos, the offer networks and lead-capture tools
+   whose scripts are on the page, and phone numbers for call funnels. Offer walls that only load after a ZIP
+   is typed are not in the HTML; the network line still says who supplies them. */
+const CARRIERS = [["Progressive", /progressive/i], ["GEICO", /geico/i], ["State Farm", /state\s?farm/i], ["Allstate", /allstate/i],
+  ["Liberty Mutual", /liberty\s?mutual/i], ["Farmers", /farmers(insurance|\.com)|farmers insurance/i], ["Nationwide", /nationwide/i], ["Travelers", /travelers(\.com| insurance)/i],
+  ["USAA", /usaa/i], ["American Family", /amfam|american family/i], ["Root", /joinroot|root insurance/i], ["Lemonade", /lemonade/i], ["The General", /thegeneral|the general/i],
+  ["Direct Auto", /directauto|direct auto/i], ["Mercury", /mercuryinsurance|mercury insurance/i], ["Safeco", /safeco/i], ["Kemper", /kemper/i], ["Dairyland", /dairyland/i],
+  ["Bristol West", /bristolwest|bristol west/i], ["The Hartford", /thehartford|the hartford/i], ["Clearcover", /clearcover/i], ["Elephant", /elephant(\.com| insurance)/i],
+  ["Infinity", /infinityauto|infinity insurance/i], ["Erie", /erieinsurance|erie insurance/i], ["National General", /nationalgeneral|national general/i], ["Gainsco", /gainsco/i],
+  ["Esurance", /esurance/i], ["Assurance IQ", /assurance\.com|assuranceiq/i], ["Compare.com", /compare\.com/i], ["Insurify", /insurify/i], ["The Zebra", /thezebra|the zebra/i],
+  ["EverQuote", /everquote/i], ["SmartFinancial", /smartfinancial/i], ["Gabi", /gabi\.com/i], ["Jerry", /getjerry/i], ["NerdWallet", /nerdwallet/i], ["Policygenius", /policygenius/i]];
+const NETWORKS = [["MediaAlpha (offer wall)", /mediaalpha/i], ["QuinStreet", /quinstreet|qs-cdn|qnst/i], ["EverQuote (widget)", /everquote\.com\/(?:widget|embed)|eq-widget/i],
+  ["SmartFinancial (widget)", /smartfinancial\.com\/(?:widget|embed)/i], ["Digital Media Solutions", /digitalmediasolutions|dmsgroup/i], ["Excel Impact", /excelimpact/i],
+  ["TrustedForm (lead is certified for sale)", /trustedform|activeprospect/i], ["Jornaya LeadiD (lead is certified for sale)", /leadid|jornaya/i],
+  ["Ringba (calls are tracked and sold)", /ringba/i], ["Invoca (call tracking)", /invoca/i], ["Retreaver (call tracking)", /retreaver/i],
+  ["Everflow (affiliate tracker)", /everflow|\/aff_c\?|\/aff_r\?/i], ["Voluum (tracker)", /voluum/i], ["RedTrack (tracker)", /redtrack/i], ["ClickFlare (tracker)", /clickflare/i],
+  ["Spunkstats (tracker)", /spunkstats/i], ["HasOffers / TUNE", /hasoffers|tune\.com/i]];
+const SKIP_HOST = /(^|\.)(facebook|fb|instagram|twitter|x|youtube|youtu|google|googleapis|gstatic|googletagmanager|doubleclick|apple|linkedin|tiktok|pinterest|w3|schema|cloudflare|jsdelivr|unpkg|bing|microsoft|wordpress|wp|gravatar|trustpilot|bbb|truste|onetrust|cookiebot|hotjar|clarity)\.(com|org|net|be|co|ms|io)$/i;
+const rootOf = (h) => h.replace(/^www\./, "").split(".").slice(-2).join(".").toLowerCase();
+const strip = (s) => s.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, " ").trim();
+export function analyzePage(html, base) {
+  const own = rootOf(base.hostname), links = [], seen = new Set(), brandHits = new Set(), nets = new Set(), phones = new Set();
+  const title = strip((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "").slice(0, 160);
+  for (const m of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+    const href = (m[1].match(/href\s*=\s*["']([^"']+)["']/i) || [])[1];
+    if (!href) continue;
+    const alt = (m[2].match(/alt\s*=\s*["']([^"']*)["']/i) || [])[1] || "";
+    const text = (strip(m[2]) || alt || (m[1].match(/(?:title|aria-label)\s*=\s*["']([^"']*)["']/i) || [])[1] || "").slice(0, 80);
+    const tel = href.match(/^tel:\s*([+\d().\-\s]{7,20})/i); if (tel) { phones.add(tel[1].replace(/[^\d+]/g, "")); continue; }
+    let u; try { u = new URL(href.replace(/&amp;/g, "&"), base); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol) || SKIP_HOST.test(u.hostname) || rootOf(u.hostname) === own) continue;
+    for (const [n, re] of CARRIERS) if (re.test(u.hostname) || re.test(text) || re.test(u.search)) brandHits.add(n);
+    if (seen.has(u.href) || links.length >= 15) continue;
+    seen.add(u.href); links.push({ url: u.href.slice(0, 1500), host: u.hostname.replace(/^www\./, "").toLowerCase(), text });
+  }
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) { const t = m[0]; for (const [n, re] of CARRIERS) if (re.test((t.match(/alt\s*=\s*["']([^"']*)/i) || [])[1] || "") || re.test((t.match(/src\s*=\s*["']([^"']*)/i) || [])[1] || "")) brandHits.add(n); }
+  for (const [n, re] of NETWORKS) if (re.test(html)) nets.add(n);
+  const ownBrand = CARRIERS.find(([, re]) => re.test(base.hostname));
+  if (ownBrand) brandHits.delete(ownBrand[0]);   // a carrier's own site naming itself says nothing
+  return { title, links, brands: [...brandHits], networks: [...nets], phones: [...phones].slice(0, 5) };
 }

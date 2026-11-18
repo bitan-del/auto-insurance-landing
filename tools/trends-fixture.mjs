@@ -174,3 +174,22 @@ test("WhatsApp ads are found and final sites filter", async () => {
   assert.equal(isPrivateIp("8.8.8.8"), false);
   assert.match((await resolveFinal("http://10.0.0.1/")).err, /public/);
 });
+
+test("final page: offer links, carriers, networks and call numbers are read", async () => {
+  const { analyzePage } = await import("../src/server/final-url.js");
+  const html = `<title>Top 5 Car Insurance Deals</title>
+    <a href="/privacy">Privacy</a><a href="https://www.facebook.com/x">fb</a>
+    <a href="https://trk.offers.net/c?o=12&amp;s1=ab">Get Quote</a><img alt="Progressive logo" src="/l/progressive.png">
+    <a href="https://www.libertymutual.com/auto?src=aff"><img alt="Liberty Mutual"></a>
+    <a href="https://compare.com/?aff=1">See rates</a><a href="tel:+1 (800) 555-0100">Call</a>
+    <script src="https://cdn.trustedform.com/trustedform.js"></script><script src="https://insurance.mediaalpha.com/js/serve.js"></script>`;
+  const p = analyzePage(html, new URL("https://bestquotes.example/lp"));
+  assert.equal(p.title, "Top 5 Car Insurance Deals");
+  assert.deepEqual(p.links.map((l) => l.host), ["trk.offers.net", "libertymutual.com", "compare.com"], "only links leaving the site, no social");
+  assert.equal(p.links[0].url, "https://trk.offers.net/c?o=12&s1=ab");
+  assert.deepEqual(p.brands.sort(), ["Compare.com", "Liberty Mutual", "Progressive"]);
+  assert.ok(p.networks.some((n) => /MediaAlpha/.test(n)) && p.networks.some((n) => /TrustedForm/.test(n)));
+  assert.deepEqual(p.phones, ["+18005550100"]);
+  const own = analyzePage('<a href="https://www.progressive.com/x">Progressive</a>', new URL("https://www.progressive.com/"));
+  assert.deepEqual(own.brands, [], "a carrier naming itself is not a partner");
+});

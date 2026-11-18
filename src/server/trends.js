@@ -182,12 +182,20 @@ export function whatsAppPages(ads) {
 export const srcOf = (a) => (a.url ? a.url : a.host ? "https://" + a.host + "/" : "");
 /* Where the ad finally lands: "WhatsApp chat", the resolved site, or "" when not checked yet. */
 export const finalHostOf = (a) => (a.wa ? "WhatsApp chat" : a.final && a.final.host ? a.final.host : "");
+/* Companies an ad's final page sends people on to: carriers and comparison sites named in its links or logos,
+   plus the site each offer link ends up on once it has been followed. */
+export function partnersOf(a) {
+  const pg = a.final && a.final.page; if (!pg) return [];
+  const set = new Set(pg.brands || []);
+  for (const l of pg.links || []) if (l.out && l.out.host && !l.out.err) set.add(l.out.host);
+  return [...set];
+}
 
 const VERDICT_ORDER = ["WORKING", "GAINING", "LIKELY WORKING", "STEADY", "FADING", "TOO EARLY", "NOT CHECKED", "GONE"];
 const AGES = { new: [0, 6], week: [7, 29], "30": [30, 1e9], "60": [60, 1e9], "90": [90, 1e9], "180": [180, 1e9] };
 export function filterAds(ads, p = {}) {
   const get = (k) => String((typeof p.get === "function" ? p.get(k) : p[k]) || "").trim();
-  const text = (a) => (a.advertiser + " " + (a.copy || []).join(" ") + " " + (a.cta || "") + " " + (a.host || "") + " " + finalHostOf(a)).toLowerCase();
+  const text = (a) => (a.advertiser + " " + (a.copy || []).join(" ") + " " + (a.cta || "") + " " + (a.host || "") + " " + finalHostOf(a) + " " + partnersOf(a).join(" ")).toLowerCase();
   const prim = (a) => String((a.copy || [])[0] || "");
   let list = ads.slice();
   const media = get("media"); if (["video", "image", "carousel"].includes(media)) list = list.filter((a) => a.media === media);
@@ -203,6 +211,7 @@ export function filterAds(ads, p = {}) {
   if (get("persona") === "1") list = list.filter((a) => a.persona);
   if (get("wa") === "1") list = list.filter((a) => a.wa);
   const fin = get("final"); if (fin) list = list.filter((a) => (fin === "-" ? !finalHostOf(a) : finalHostOf(a) === fin));
+  const partner = get("partner"); if (partner) list = list.filter((a) => partnersOf(a).includes(partner));
   const q = get("q").toLowerCase(); if (q) list = list.filter((a) => q.split(/\s+/).every((w) => text(a).includes(w)));
   const by = {
     best: (a, b) => b.scores.best - a.scores.best, impressions: (a, b) => b.scores.impressions - a.scores.impressions,
@@ -225,6 +234,7 @@ export function facets(ads) {
     longest: ads.reduce((m, a) => Math.max(m, a.liveDays || 0), 0),
     personas: ads.filter((a) => a.persona).length, personaPages: new Set(ads.filter((a) => a.persona).map((a) => a.advertiser)).size,
     finals: count(finalHostOf), unchecked: ads.filter((a) => !finalHostOf(a)).length,
+    partners: (() => { const m = new Map(); for (const a of ads) for (const x of partnersOf(a)) m.set(x, (m.get(x) || 0) + 1); return [...m.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])); })(),
     was: ads.filter((a) => a.wa).length, waPages: new Set(ads.filter((a) => a.wa).map((a) => a.advertiser)).size };
 }
 
@@ -311,6 +321,9 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
   try { db.exec("ALTER TABLE trend_ads ADD COLUMN url TEXT"); } catch {}   // the ad's full click link (scans from Nov 2026 on)
   // where each click link finally lands, looked up once and shared by every ad and scan that uses the same link
   db.exec("CREATE TABLE IF NOT EXISTS trend_final (src TEXT PRIMARY KEY, final TEXT, host TEXT, hops INTEGER, chain TEXT, err TEXT, at TEXT)");
+  try { db.exec("ALTER TABLE trend_final ADD COLUMN page TEXT"); } catch {}   // what the final page links out to (JSON)
+  // where each offer link on a final page ends up, followed only when the owner asks for that ad
+  db.exec("CREATE TABLE IF NOT EXISTS trend_out (url TEXT PRIMARY KEY, final TEXT, host TEXT, hops INTEGER, chain TEXT, err TEXT, at TEXT)");
   try { db.exec("ALTER TABLE trend_scans ADD COLUMN fp TEXT"); } catch {}   // fingerprint of the ad list, to refuse double pastes   // the ad's video file (Meta's link, expires after some days)
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_scan ON trend_ads(scan_id)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_trend_ads_ad ON trend_ads(ad_id)");
@@ -409,11 +422,14 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
     });
     markPersonAggregators(ads);
     markWhatsApp(ads);
-    const fq = db.prepare("SELECT * FROM trend_final WHERE src = ?");
+    const fq = db.prepare("SELECT * FROM trend_final WHERE src = ?"), oq = db.prepare("SELECT * FROM trend_out WHERE url = ?");
     for (const a of ads) {
       a.src = a.wa ? "" : srcOf(a);
       const f = a.src ? fq.get(a.src) : null;
-      a.final = f ? { url: f.final, host: f.host, hops: f.hops, chain: JSON.parse(f.chain || "[]"), err: f.err || "", at: f.at } : null;
+      a.final = f ? { url: f.final, host: f.host, hops: f.hops, chain: JSON.parse(f.chain || "[]"), err: f.err || "", at: f.at, page: f.page ? JSON.parse(f.page) : null } : null;
+      if (a.final && a.final.page) for (const l of a.final.page.links || []) {
+        const o = oq.get(l.url); l.out = o ? { final: o.final, host: o.host, hops: o.hops, chain: JSON.parse(o.chain || "[]"), err: o.err || "" } : null;
+      }
     }
     return { latest: { at: latest.at, n: latest.n, total: latest.total, query: latest.query },
       history: { days: days.length, comparedWith: older && older.id !== latest.id ? older.at : null }, ads };
@@ -425,9 +441,20 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
   const jobs = new Map();
   async function resolveOne(src) {
     const r = await resolveFinal(src);
-    db.prepare("INSERT OR REPLACE INTO trend_final (src, final, host, hops, chain, err, at) VALUES (?,?,?,?,?,?,?)")
-      .run(src, r.final.slice(0, 1500), r.host.slice(0, 120), r.hops, JSON.stringify(r.chain), r.err.slice(0, 200), new Date().toISOString());
+    db.prepare("INSERT OR REPLACE INTO trend_final (src, final, host, hops, chain, err, at, page) VALUES (?,?,?,?,?,?,?,?)")
+      .run(src, r.final.slice(0, 1500), r.host.slice(0, 120), r.hops, JSON.stringify(r.chain), r.err.slice(0, 200), new Date().toISOString(), r.page ? JSON.stringify(r.page) : null);
     return r;
+  }
+  /* Follows every offer link on one ad's final page (at most 15, 3 at a time). Each follow counts as a click
+     on that link, so it only runs when the owner presses the button for that ad. */
+  async function followLinks(page) {
+    const urls = (page && page.links || []).map((l) => l.url);
+    let i = 0;
+    const save = db.prepare("INSERT OR REPLACE INTO trend_out (url, final, host, hops, chain, err, at) VALUES (?,?,?,?,?,?,?)");
+    const worker = async () => { while (i < urls.length) { const u = urls[i++]; try { const r = await resolveFinal(u);
+      save.run(u, r.final.slice(0, 1500), r.host.slice(0, 120), r.hops, JSON.stringify(r.chain), r.err.slice(0, 200), new Date().toISOString()); } catch {} } };
+    await Promise.all([0, 1, 2].map(worker));
+    return urls.length;
   }
   function startJob(catKey, force = false) {
     const cur = jobs.get(catKey); if (cur && cur.running) return cur;
@@ -516,7 +543,13 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       const cat = categories().find((c) => c.key === b.cat);
       if (!cat) { send(res, 200, { ok: false, error: "unknown category" }); return true; }
       if (b.src) {   // only links that belong to an ad in this category's latest scan are fetched
-        if (!ranked(cat.key).ads.some((a) => a.src && a.src === b.src)) { send(res, 200, { ok: false, error: "That link isn't in the latest scan." }); return true; }
+        const ad = ranked(cat.key).ads.find((a) => a.src && a.src === b.src);
+        if (!ad) { send(res, 200, { ok: false, error: "That link isn't in the latest scan." }); return true; }
+        if (b.follow) {
+          if (!ad.final || !ad.final.page) await resolveOne(b.src);
+          const row = db.prepare("SELECT page FROM trend_final WHERE src = ?").get(b.src);
+          send(res, 200, { ok: true, followed: await followLinks(row && row.page ? JSON.parse(row.page) : null) }); return true;
+        }
         send(res, 200, { ok: true, result: await resolveOne(b.src) }); return true;
       }
       send(res, 200, { ok: true, job: startJob(cat.key, !!b.force) }); return true;
@@ -610,6 +643,10 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   .fin button:hover{border-color:#0c0c0d}.fin button.site{border-color:#5b4cf0;color:#3b2fd0;background:#f3f1ff}
   .fin .err{font-size:11px}.fin details summary{cursor:pointer;color:#5a5a63}.fin ol{margin:4px 0 0;padding-left:18px;word-break:break-all;color:#3f3f46}
   .fin.wa{background:#e9f9ef;border-color:#bfe8cf;color:#0f6b34}.fin.wa b{color:#0f6b34}
+  .fin .pg{color:#3f3f46}.fin .chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+  .fin .chips button{font-weight:600}.fin .net2{color:#7a4300}
+  .fin .offers{margin:2px 0 0;padding-left:18px;display:grid;gap:3px}.fin .offers li{word-break:break-word}
+  .fin .offers .to{color:#0f6b34;font-weight:700}.fin .offers .lt{color:#5a5a63}
   .finbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
   .finbar button{border:1px solid #0c0c0d;background:#fff;border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
   .finbar button[disabled]{opacity:.5;cursor:default}
@@ -655,6 +692,7 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       <label>Button<select id="fcta"><option value="">Any button</option></select></label>
       <label>Landing site<select id="fhost"><option value="">Any site</option></select></label>
       <label title="The site the ad's link finally lands on, after every redirect and click tracker">Final site<select id="ffinal"><option value="">Any final site</option></select></label>
+      <label title="Carriers and sites the final page sends people on to (named in its links or logos, or where its offer links end up)">Sends people to<select id="fpartner"><option value="">Any company</option></select></label>
       <label class="grow">Search the ad text<input type="search" id="fq" placeholder="e.g. switch, \$900, bundle"></label>
     </div>
     <div class="frow small">
@@ -674,7 +712,7 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
 </main>
 <script>
 (function(){
-  var S={cat:"",sort:"best",media:"",verdict:"",age:"",copies:"",tag:"",advertiser:"",cta:"",host:"",q:"",money:"",question:"",persona:"",wa:"",final:"",limit:60},$=function(i){return document.getElementById(i);};
+  var S={cat:"",sort:"best",media:"",verdict:"",age:"",copies:"",tag:"",advertiser:"",cta:"",host:"",q:"",money:"",question:"",persona:"",wa:"",final:"",partner:"",limit:60},$=function(i){return document.getElementById(i);};
   function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=String(txt);return e;}
   function get(p){return fetch(p,{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===401){location.href="/admin/login";throw 0;}return r.json();});}
   function post(p,b){return fetch(p,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json();});}
@@ -802,12 +840,32 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     if(!a.final){h.appendChild(el("span","muted","not checked yet"));h.appendChild(chk);return w;}
     h.appendChild(pick(a.final.host));h.appendChild(el("span","muted",a.final.hops?a.final.hops+" redirect"+(a.final.hops===1?"":"s"):"no redirects"));h.appendChild(chk);
     if(a.final.err)w.appendChild(el("span","err","Stopped here: "+a.final.err));
+    var pg=a.final.page;
+    if(pg){
+      if(pg.title)w.appendChild(el("span","pg","Page: "+pg.title));
+      function chips(label,arr,key){if(!arr||!arr.length)return;var r=el("div","chips");r.appendChild(el("b",null,label));
+        arr.forEach(function(x){var b=el("button",null,x);b.type="button";b.title="Show every ad that sends people here";b.onclick=function(){S.partner=x;S.limit=60;load();};r.appendChild(b);});w.appendChild(r);}
+      chips("Companies named:",pg.brands);
+      if(pg.networks&&pg.networks.length)w.appendChild(el("span","net2","Tools on the page: "+pg.networks.join(", ")));
+      if(pg.phones&&pg.phones.length)w.appendChild(el("span",null,"Call numbers: "+pg.phones.join(", ")));
+      if(pg.links&&pg.links.length){
+        var od=el("details");od.open=pg.links.some(function(l){return l.out;});od.appendChild(el("summary",null,"Links out of this page ("+pg.links.length+")"));
+        var ul=el("ol","offers");pg.links.forEach(function(l){var li=el("li");li.appendChild(el("span","lt",(l.text?"“"+l.text+"” → ":"")+l.host));
+          if(l.out){li.appendChild(el("span",null," ⇒ "));var tb=el("button","to",l.out.err&&!l.out.host?"couldn't follow":l.out.host);tb.type="button";tb.title=l.out.final+(l.out.err?" · stopped: "+l.out.err:"");
+            tb.onclick=function(){S.partner=l.out.host;S.limit=60;load();};li.appendChild(tb);}
+          ul.appendChild(li);});od.appendChild(ul);
+        var fl=el("button",null,pg.links.some(function(l){return l.out;})?"Follow again":"Follow these links to their final sites");fl.type="button";
+        fl.title="Opens each link the way a visitor would, to see the company it ends at. Each one counts as a click on that link.";
+        fl.onclick=function(){fl.disabled=true;fl.textContent="Following "+pg.links.length+" links…";post("/api/admin/trends/final",{cat:S.cat,src:a.src,follow:true}).then(function(){load();}).catch(function(){fl.disabled=false;fl.textContent="Retry";});};
+        od.appendChild(fl);w.appendChild(od);
+      } else w.appendChild(el("span","muted","No links leave this page in its HTML (it may be a quote form, or its offers load after a ZIP is typed)."));
+    }
     var dt=el("details");dt.appendChild(el("summary",null,"Full path"));var ol=el("ol");
     (a.final.chain&&a.final.chain.length?a.final.chain:[a.final.url]).forEach(function(u){ol.appendChild(el("li",null,u));});dt.appendChild(ol);w.appendChild(dt);
     if(!a.url)w.appendChild(el("span","muted","Older scan: only the first site was saved, so this follows its home page. New scans save the ad's full link."));
     return w;
   }
-  var FKEYS=["sort","media","verdict","age","copies","tag","advertiser","cta","host","final","q","money","question","persona","wa","limit"];
+  var FKEYS=["sort","media","verdict","age","copies","tag","advertiser","cta","host","final","partner","q","money","question","persona","wa","limit"];
   function load(){var q="?cat="+encodeURIComponent(S.cat);FKEYS.forEach(function(k){if(S[k]!==""&&S[k]!=null)q+="&"+k+"="+encodeURIComponent(S[k]);});get("/api/admin/trends"+q).then(render).catch(function(){});}
   var AGEL={"new":"Under 7 days","week":"7–29 days","30":"30+ days","60":"60+ days","90":"90+ days","180":"180+ days"};
   var VL={"WORKING":"Working","GAINING":"Gaining","LIKELY WORKING":"Likely working","STEADY":"Steady","FADING":"Fading","TOO EARLY":"Too early","NOT CHECKED":"Not checked","GONE":"Gone"};
@@ -824,11 +882,12 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     fill("fadv","All advertisers",f.advertisers||[]);
     fill("fcta","Any button",f.ctas||[]);
     fill("fhost","Any site",f.hosts||[]);
+    fill("fpartner","Any company",f.partners||[]);
     fill("ffinal","Any final site",(f.finals||[]).concat(f.unchecked?[["-",f.unchecked]]:[]),function(v){return v==="-"?"Not checked yet":v;});
     $("sort").value=S.sort;$("media").value=S.media;$("fcopies").value=S.copies;$("fq").value=S.q;$("fmoney").checked=S.money==="1";$("fquestion").checked=S.question==="1";$("fpersona").checked=S.persona==="1";$("fwa").checked=S.wa==="1";
     $("nwa").textContent=f.was?"("+f.waPages+" page"+(f.waPages===1?"":"s")+", "+f.was+" ad"+(f.was===1?"":"s")+")":"(none in this scan)";
     $("npersona").textContent=f.personas?"("+f.personaPages+" page"+(f.personaPages===1?"":"s")+", "+f.personas+" ad"+(f.personas===1?"":"s")+")":"(none in this scan)";
-    [["sort","best"],["media",""],["fverdict",""],["fage",""],["fcopies",""],["ftag",""],["fadv",""],["fcta",""],["fhost",""],["ffinal",""],["fq",""]].forEach(function(x){var e=$(x[0]);e.classList.toggle("on",e.value!==x[1]);});
+    [["sort","best"],["media",""],["fverdict",""],["fage",""],["fcopies",""],["ftag",""],["fadv",""],["fcta",""],["fhost",""],["ffinal",""],["fpartner",""],["fq",""]].forEach(function(x){var e=$(x[0]);e.classList.toggle("on",e.value!==x[1]);});
     var qk=$("quick");qk.textContent="";QUICK.forEach(function(x){var b=el("button",isOn(x[1])?"on":"",x[0]);b.type="button";
       b.onclick=function(){var on=isOn(x[1]);for(var k in x[1])S[k]=on?(k==="sort"?"best":""):x[1][k];S.limit=60;load();};qk.appendChild(b);});
   }
@@ -843,8 +902,8 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       m.textContent=(r.duplicate?"Already saved in ":"Imported "+r.n+" ads into ")+r.catLabel+" ("+r.reason+"). "+(r.issues&&r.issues.length?"Notes: "+r.issues.join("; ")+".":"");$("paste").value="";S.cat=r.cat;load();}).catch(function(){m.className="muted err";m.textContent="Network error, try again.";});
   };
   $("sort").dataset.k="sort";$("media").dataset.k="media";
-  [["fverdict","verdict"],["fage","age"],["fcopies","copies"],["ftag","tag"],["fadv","advertiser"],["fcta","cta"],["fhost","host"],["ffinal","final"]].forEach(function(x){$(x[0]).dataset.k=x[1];});
-  ["sort","media","fverdict","fage","fcopies","ftag","fadv","fcta","fhost","ffinal"].forEach(function(id){$(id).onchange=function(){S[this.dataset.k]=this.value;S.limit=60;load();};});
+  [["fverdict","verdict"],["fage","age"],["fcopies","copies"],["ftag","tag"],["fadv","advertiser"],["fcta","cta"],["fhost","host"],["ffinal","final"],["fpartner","partner"]].forEach(function(x){$(x[0]).dataset.k=x[1];});
+  ["sort","media","fverdict","fage","fcopies","ftag","fadv","fcta","fhost","ffinal","fpartner"].forEach(function(id){$(id).onchange=function(){S[this.dataset.k]=this.value;S.limit=60;load();};});
   var qt;$("fq").oninput=function(){var v=this.value;clearTimeout(qt);qt=setTimeout(function(){S.q=v.trim();S.limit=60;load();},300);};
   $("fmoney").onchange=function(){S.money=this.checked?"1":"";S.limit=60;load();};
   $("fquestion").onchange=function(){S.question=this.checked?"1":"";S.limit=60;load();};
