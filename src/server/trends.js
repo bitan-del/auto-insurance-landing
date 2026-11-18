@@ -306,7 +306,11 @@ function collect() {
     box.textContent = "Ferum: reading ads… " + list.length + " so far (scrolling like you would)";
     stall = list.length === before ? stall + 1 : 0;
     if (list.length >= MAX || stall >= 6) return done();
-    window.scrollTo(0, document.body.scrollHeight); setTimeout(step, 2200);
+    window.scrollTo(0, document.body.scrollHeight);
+    // the Ad Library now loads more results with a "See more" button instead of on scroll
+    var more = Array.prototype.filter.call(document.querySelectorAll("div[role=button], button, a[role=button]"), function (e) { return /^See more$/i.test((e.innerText || "").trim()); }).pop();
+    if (more) more.click();
+    setTimeout(step, 2200);
   })();
 }
 const BOOKMARKLET = "javascript:" + encodeURIComponent("(" + collect.toString() + ")()");
@@ -360,6 +364,9 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
         String(a.host || "").slice(0, 100), /^https:\/\//.test(a.img || "") ? String(a.img).slice(0, 900) : "",
         /^https:\/\//.test(a.video || "") ? String(a.video).slice(0, 1500) : "",
         /^https?:\/\//.test(a.url || "") ? String(a.url).slice(0, 1500) : ""));
+      // older scans of the same ads (made before full links were saved) get the real link too
+      const fill = db.prepare("UPDATE trend_ads SET url = ? WHERE ad_id = ? AND (url IS NULL OR url = '')");
+      for (const a of ads) if (/^https?:\/\//.test(a.url || "")) fill.run(String(a.url).slice(0, 1500), String(a.id));
       db.exec("COMMIT");
       return { ok: true, scan: Number(sid), n: ads.length, issues };
     } catch (e) { db.exec("ROLLBACK"); throw e; }
