@@ -84,6 +84,78 @@ export function detectCategory({ picked = "", query = "", ads = [], current = ""
 
 /* SORT + FILTER for the ad grid — one pure function so the rules are tested, and the facet counts that fill
    the dropdowns come from the same list. Unknown values are ignored, never an error. */
+/* Person-named aggregator pages: a Facebook page named like a private person ("Amanda Dawson",
+   "Ryan Whitmore") that sends clicks to a quote/lead site or a click tracker instead of the person's
+   own business. Lead buyers run many of these pages at once, often into the same funnel. Not flagged:
+   brand partnerships ("GEICO with …"), agents ("… - State Farm Agent", or a site with their own name),
+   pages that land on a carrier's own site. Returns null, or { reasons, root }. */
+const BIZ_WORD = /\b(insurance|insure|insurer|agency|agent|agents|law|lawyer|lawyers|attorney|llc|inc|ltd|corp|group|auto|autos|car|cars|rate|rates|save|savings|saver|finance|financial|health|community|academy|care|stories|news|deals|club|company|solutions|services|motors|bank|capital|official|team|usa|america|american|the|of|and|for|quotes?|compare|best|cheap|direct|smart|help|center|daily|finds|insider|today|now|store|shop|media|tv|radio|ministries|church|foundation|dr|doctor|md|accident|accidents|compensation|assist|assistance|claims?|rights|relief|legal|protection|home|homes|state|farm|guide|plans?|benefits|program|support|network|hub|online|digital|global|national|united|premier|pro|experts?|reviews?|tips|info|world|life|living|money|cash|credit|loans?|debt|tax|wealth|realty|travel|fitness|beauty|kitchen|garden|pets?|kids|baby|moms?|deal|offers?|hoome|cozy)\b/i;
+const NAME_PART = /^[A-Z][a-z'’]+(?:-[A-Z][a-z'’]+)?$/;
+const BRAND_HOSTS = /(^|\.)(geico|progressive|statefarm|allstate|libertymutual|farmers|usaa|nationwide|travelers|travl|amfam|aaa|lemonade|thegeneral|directauto|mapfre|safeco|esurance|root|hagerty|erieinsurance|kemper|dairyland|bristolwest|metlife|thehartford|sentry|elephant|clearcover|mercuryinsurance|infinityauto)\./i;
+const TRACK_HOST = /^(t|trk|track|tracking|clk|click|clicks|go|link|links|lnk|r|rd|redirect|offer|offers|lp|get|try|start)\.|(trk|clk|track|click|celatrack)[a-z0-9-]*\.[a-z]+$/i;
+const LEAD_HOST = /quote|rate|polic|insur|cover|save|saving|cheap|afford|compare|deal|finds|news|consumer|guru|professor|wyze|finance|smart|offer|report|advisor|daily|trending/i;
+const LEAD_COPY = /\b(zip ?code|compare (your )?rates|little[- ]known|drivers? (in|who|are)|seniors?|nurses?|teachers?|veterans?|may qualify|per month|\/mo(nth)?|as low as|takes? (only )?\d+ (seconds|minutes)|new rates|rates? (just )?dropped|overpaying|neighbou?rs|won'?t affect (your )?credit|free quotes?)\b/i;
+export function personPage(advertiser) {
+  const n = String(advertiser || "").replace(/\s+/g, " ").trim();
+  if (!n || / with |[-–—|&@#:,0-9]|\./.test(n) || BIZ_WORD.test(n)) return null;
+  const parts = n.split(" ");
+  if (parts.length < 2 || parts.length > 3 || !parts.every((x, i) => NAME_PART.test(x) || (i === 1 && parts.length === 3 && /^[A-Z]\.?$/.test(x)))) return null;
+  return parts;
+}
+const rootOf = (host) => String(host || "").toLowerCase().split(".").slice(-2).join(".");
+export function personAggregator(ad) {
+  const parts = personPage(ad.advertiser);
+  if (!parts) return null;
+  const host = String(ad.host || "").toLowerCase();
+  if (!host || BRAND_HOSTS.test(host)) return null;
+  const bare = host.replace(/[^a-z]/g, "");
+  if (parts.some((x) => x.length >= 4 && bare.includes(x.toLowerCase().replace(/[^a-z]/g, "")))) return null;   // their own site: an agent or a creator
+  const reasons = ["Page named like a person"];
+  if (TRACK_HOST.test(host)) reasons.push("Lands on a click tracker (" + host + ")");
+  else if (LEAD_HOST.test(rootOf(host))) reasons.push("Lands on a quote/lead site (" + host + ")");
+  else reasons.push("Lands on " + host + ", not a carrier");
+  const hook = String((ad.copy || []).join(" ")).match(LEAD_COPY);
+  if (hook) reasons.push("Lead-gen hook: “" + hook[0] + "”");
+  return { reasons, root: rootOf(host) };
+}
+/* Tag every person-named aggregator ad, then group them into operators: pages that land on the same
+   site, joined with any other site one of those pages also uses (Amanda Dawson on two sites links them). */
+function operators(ads) {
+  const parent = new Map(), find = (x) => { while (parent.get(x) !== x) x = parent.get(x); return x; };
+  const add = (x) => { if (!parent.has(x)) parent.set(x, x); };
+  const join = (a, b) => { add(a); add(b); const ra = find(a), rb = find(b); if (ra !== rb) parent.set(rb, ra); };
+  for (const a of ads) if (a.persona) join("s:" + a.persona.root, "p:" + a.advertiser);
+  const groups = new Map();
+  for (const a of ads) if (a.persona) {
+    const k = find("s:" + a.persona.root);
+    const g = groups.get(k) || { sites: new Set(), hosts: new Set(), pages: new Map() };
+    g.sites.add(a.persona.root); g.hosts.add(a.host); g.pages.set(a.advertiser, (g.pages.get(a.advertiser) || 0) + 1); groups.set(k, g);
+    a.persona.group = k;
+  }
+  return groups;
+}
+export function markPersonAggregators(ads) {
+  for (const a of ads) a.persona = personAggregator(a);
+  /* a page that also sends ads to a site carrying its own name is a real person's business or a public
+     figure (an agent, a creator, a TV host), not a lead buyer's persona: drop all of its ads */
+  const own = new Set(ads.filter((a) => !a.persona && personPage(a.advertiser) && a.host && !BRAND_HOSTS.test(a.host)).map((a) => a.advertiser));
+  for (const a of ads) if (a.persona && own.has(a.advertiser)) a.persona = null;
+  const groups = operators(ads);
+  for (const a of ads) if (a.persona) {
+    const g = groups.get(a.persona.group);
+    a.persona.network = [...g.pages.keys()].filter((x) => x !== a.advertiser).sort();
+    a.persona.sites = [...g.sites].sort();
+    delete a.persona.group;
+  }
+  return ads;
+}
+export function personNetworks(ads) {
+  const copy = ads.map((a) => (a.persona ? { ...a, persona: { ...a.persona } } : a));
+  return [...operators(copy).values()].map((g) => ({ sites: [...g.sites].sort(), hosts: [...g.hosts].sort(),
+    pages: [...g.pages.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])), ads: [...g.pages.values()].reduce((x, y) => x + y, 0) }))
+    .sort((x, y) => y.pages.length - x.pages.length || y.ads - x.ads || x.sites[0].localeCompare(y.sites[0]));
+}
+
 const VERDICT_ORDER = ["WORKING", "GAINING", "LIKELY WORKING", "STEADY", "FADING", "TOO EARLY", "NOT CHECKED", "GONE"];
 const AGES = { new: [0, 6], week: [7, 29], "30": [30, 1e9], "60": [60, 1e9], "90": [90, 1e9], "180": [180, 1e9] };
 export function filterAds(ads, p = {}) {
@@ -101,6 +173,7 @@ export function filterAds(ads, p = {}) {
   const host = get("host"); if (host) list = list.filter((a) => (a.host || "") === host);
   if (get("money") === "1") list = list.filter((a) => /\$\s?\d|\d+\s?%/.test((a.copy || []).join(" ")));
   if (get("question") === "1") list = list.filter((a) => /\?/.test(prim(a)));
+  if (get("persona") === "1") list = list.filter((a) => a.persona);
   const q = get("q").toLowerCase(); if (q) list = list.filter((a) => q.split(/\s+/).every((w) => text(a).includes(w)));
   const by = {
     best: (a, b) => b.scores.best - a.scores.best, impressions: (a, b) => b.scores.impressions - a.scores.impressions,
@@ -120,7 +193,8 @@ export function facets(ads) {
   return { advertisers: count((a) => a.advertiser), ctas: count((a) => a.cta), hosts: count((a) => a.host), verdicts: count((a) => a.verdict),
     media: count((a) => a.media), tags: count(() => null).concat(["Scaled", "Long-running", "Rising", "Sustained"].map((t) => [t, ads.filter((a) => (a.tags || []).includes(t)).length]).filter((x) => x[1])),
     ages: Object.keys(AGES).map((k) => [k, ads.filter((a) => a.liveDays != null && a.liveDays >= AGES[k][0] && a.liveDays <= AGES[k][1]).length]),
-    longest: ads.reduce((m, a) => Math.max(m, a.liveDays || 0), 0) };
+    longest: ads.reduce((m, a) => Math.max(m, a.liveDays || 0), 0),
+    personas: ads.filter((a) => a.persona).length, personaPages: new Set(ads.filter((a) => a.persona).map((a) => a.advertiser)).size };
 }
 
 export function libraryUrl(query) {
@@ -297,6 +371,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
         })(),
       };
     });
+    markPersonAggregators(ads);
     return { latest: { at: latest.at, n: latest.n, total: latest.total, query: latest.query },
       history: { days: days.length, comparedWith: older && older.id !== latest.id ? older.at : null }, ads };
   }
@@ -352,7 +427,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       const media = p.get("media") || "";
       const limit = Math.min(200, Math.max(12, Number(p.get("limit")) || 60));
       send(res, 200, { ok: true, bookmarklet: BOOKMARKLET, categories: categories().map((c) => ({ ...c, url: libraryUrl(c.query) })), cat, sort: sortKey, media, latest: r.latest, history: r.history, facets: facets(r.ads), total: r.ads.length,
-        strategy: strategy(r.ads, cat.query), ads: list.slice(0, limit), shown: Math.min(limit, list.length), matching: list.length }, { "Cache-Control": "no-store" });
+        strategy: strategy(r.ads, cat.query), networks: p.get("persona") === "1" ? personNetworks(r.ads) : null, ads: list.slice(0, limit), shown: Math.min(limit, list.length), matching: list.length }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "POST" && path === "/api/admin/trends/import") {
@@ -445,6 +520,11 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   .t-Scaled{background:#e8e3ff;color:#4b36c9}.t-Long-running{background:#e3f4e8;color:#1d7a3a}.t-Rising{background:#fff1dc;color:#9a5a00}.t-Sustained{background:#e2eefc;color:#1f4f9a}
   .ad .foot a{margin-left:auto;font-size:12px;color:#111}
   .sc{display:flex;gap:10px;padding:0 12px 8px;font-size:11px;color:#666}
+  .pz{margin:8px 12px 0;padding:8px 10px;border-radius:10px;background:#fff4e5;color:#7a4300;font-size:12px}.pz b{display:block;font-size:12px}.pz ul{margin:4px 0 0;padding-left:16px;line-height:1.45}
+  .nets{background:#fff;border:1px solid #ececec;border-radius:16px;padding:16px;margin:12px 0}.nets h2{font-size:15px;margin:0 0 10px}
+  .net{padding:10px 0;border-top:1px solid #f0f0ee}.net-h{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline}.net-h b{font-size:14px}
+  .net-p{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.net-p button{border:1px solid #dfdfe4;background:#fafafa;border-radius:99px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+  .net-p button:hover{border-color:#0c0c0d}.net .small{font-size:12px;margin:6px 0 0}
 </style></head><body>
 <!--FERUM_HEADER-->
 <main>
@@ -491,16 +571,18 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     <div class="frow small">
       <label class="chk"><input type="checkbox" id="fmoney"> Mentions a \$ amount or %</label>
       <label class="chk"><input type="checkbox" id="fquestion"> Opens with a question</label>
+      <label class="chk" title="Pages named like a private person (e.g. Amanda Dawson) that send clicks to a quote site or click tracker: lead buyers and affiliates running ads through personal pages"><input type="checkbox" id="fpersona"> Person-named aggregator pages <span id="npersona" class="muted"></span></label>
       <button type="button" class="reset" id="freset">Reset filters</button>
     </div>
   </section>
+  <section class="nets" id="nets" hidden></section>
   <p class="muted" id="count"></p>
   <div class="grid" id="grid"></div>
   <div class="more"><button type="button" id="more" hidden>Show more ads</button></div>
 </main>
 <script>
 (function(){
-  var S={cat:"",sort:"best",media:"",verdict:"",age:"",copies:"",tag:"",advertiser:"",cta:"",host:"",q:"",money:"",question:"",limit:60},$=function(i){return document.getElementById(i);};
+  var S={cat:"",sort:"best",media:"",verdict:"",age:"",copies:"",tag:"",advertiser:"",cta:"",host:"",q:"",money:"",question:"",persona:"",limit:60},$=function(i){return document.getElementById(i);};
   function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=String(txt);return e;}
   function get(p){return fetch(p,{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===401){location.href="/admin/login";throw 0;}return r.json();});}
   function post(p,b){return fetch(p,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json();});}
@@ -581,6 +663,15 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       s.appendChild(L);
       s.appendChild(el("p","muted","Based on the top "+st.based_on+" ads by Best performing."+(d.history.days<7?" Momentum and Sustained need about a week of daily scans to mean much.":"")));}
     drawFilters(d);
+    var nw=$("nets");nw.textContent="";nw.hidden=!d.networks;
+    if(d.networks){nw.appendChild(el("h2",null,"Who runs person-named aggregator ads · grouped by the site they send clicks to"));
+      if(!d.networks.length)nw.appendChild(el("p","muted","None in this scan."));
+      d.networks.forEach(function(g){var r=el("div","net");var h=el("div","net-h");h.appendChild(el("b",null,g.sites.join(" + ")));
+        h.appendChild(el("span","muted",g.pages.length+" page"+(g.pages.length===1?"":"s")+" · "+g.ads+" ad"+(g.ads===1?"":"s")+" · links go to "+g.hosts.join(", ")));r.appendChild(h);
+        var ps=el("div","net-p");g.pages.forEach(function(p){var b=el("button",null,p[0]+(p[1]>1?" ×"+p[1]:""));b.type="button";b.title="Show only this page's ads";
+          b.onclick=function(){S.advertiser=p[0];S.limit=60;load();};ps.appendChild(b);});r.appendChild(ps);
+        if(g.pages.length>1)r.appendChild(el("p","muted small","Several personal pages sending clicks to the same funnel"+(g.sites.length>1?" (one page uses more than one of these sites)":"")+": most likely one lead buyer or affiliate running all of them."));
+        nw.appendChild(r);});}
     $("count").textContent="Showing "+d.shown+" of "+d.matching+" matching ads"+(d.matching!==d.total?" ("+d.total+" in this scan)":"")+".";
     $("more").hidden=!(d.matching>d.shown&&d.shown<200);
     var g=$("grid");g.textContent="";
@@ -588,18 +679,22 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       var c=el("article","ad"),t=el("div","top");t.appendChild(el("span","rk","#"+a.rank));t.appendChild(el("span","adv",a.advertiser));c.appendChild(t);
       c.appendChild(el("div","meta",(a.start?"Since "+a.start:"")+(a.liveDays!=null?" · "+a.liveDays+" days live":"")+" · "+a.media+(a.dup>1?" · "+a.dup+" copies":"")));
       if(a.img){var im=el("img");im.loading="lazy";im.referrerPolicy="no-referrer";im.alt="";im.src=a.img;im.onerror=function(){var n=el("div","noimg","Preview expired, open it on Meta");im.replaceWith(n);};c.appendChild(im);} else c.appendChild(el("div","noimg","No preview"));
+      if(a.persona){var pz=el("div","pz");pz.appendChild(el("b",null,"Person-named aggregator"));
+        var ul=el("ul");a.persona.reasons.forEach(function(r){ul.appendChild(el("li",null,r));});
+        if(a.persona.network&&a.persona.network.length)ul.appendChild(el("li",null,"Same operator ("+a.persona.sites.join(" + ")+") as: "+a.persona.network.join(", ")));
+        pz.appendChild(ul);c.appendChild(pz);}
       c.appendChild(el("div","copy",(a.copy||[]).join("\\n")));
       c.appendChild(perf(a,d.latest?d.latest.n:0));
       var f=el("div","foot");(a.tags||[]).forEach(function(tg){f.appendChild(el("span","tag t-"+tg,tg));});if(a.cta)f.appendChild(el("span","tag",a.cta));
       var l=el("a",null,"View on Meta ↗");l.href=a.link;l.target="_blank";l.rel="noopener noreferrer";f.appendChild(l);c.appendChild(f);g.appendChild(c);
     });
   }
-  var FKEYS=["sort","media","verdict","age","copies","tag","advertiser","cta","host","q","money","question","limit"];
+  var FKEYS=["sort","media","verdict","age","copies","tag","advertiser","cta","host","q","money","question","persona","limit"];
   function load(){var q="?cat="+encodeURIComponent(S.cat);FKEYS.forEach(function(k){if(S[k]!==""&&S[k]!=null)q+="&"+k+"="+encodeURIComponent(S[k]);});get("/api/admin/trends"+q).then(render).catch(function(){});}
   var AGEL={"new":"Under 7 days","week":"7–29 days","30":"30+ days","60":"60+ days","90":"90+ days","180":"180+ days"};
   var VL={"WORKING":"Working","GAINING":"Gaining","LIKELY WORKING":"Likely working","STEADY":"Steady","FADING":"Fading","TOO EARLY":"Too early","NOT CHECKED":"Not checked","GONE":"Gone"};
   var QUICK=[["Running longest",{sort:"longest"}],["Running 90+ days",{age:"90"}],["Climbing now",{sort:"rising"}],["Working",{verdict:"WORKING"}],["Most copies",{sort:"copies"}],
-    ["Newest",{sort:"newest"}],["Videos only",{media:"video"}],["Mentions \$ or %",{money:"1"}]];
+    ["Newest",{sort:"newest"}],["Videos only",{media:"video"}],["Mentions \$ or %",{money:"1"}],["Person-named aggregators",{persona:"1"}]];
   function isOn(o){for(var k in o)if(String(S[k])!==String(o[k]))return false;return true;}
   function fill(id,first,rows,lab){var sel=$(id),cur=S[sel.dataset.k];sel.textContent="";var o=el("option",null,first);o.value="";sel.appendChild(o);
     rows.forEach(function(r){if(!r[1]&&String(r[0])!==String(cur))return;var op=el("option",null,(lab?lab(r[0]):r[0])+" ("+r[1]+")");op.value=r[0];sel.appendChild(op);});sel.value=cur||"";}
@@ -611,7 +706,8 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     fill("fadv","All advertisers",f.advertisers||[]);
     fill("fcta","Any button",f.ctas||[]);
     fill("fhost","Any site",f.hosts||[]);
-    $("sort").value=S.sort;$("media").value=S.media;$("fcopies").value=S.copies;$("fq").value=S.q;$("fmoney").checked=S.money==="1";$("fquestion").checked=S.question==="1";
+    $("sort").value=S.sort;$("media").value=S.media;$("fcopies").value=S.copies;$("fq").value=S.q;$("fmoney").checked=S.money==="1";$("fquestion").checked=S.question==="1";$("fpersona").checked=S.persona==="1";
+    $("npersona").textContent=f.personas?"("+f.personaPages+" page"+(f.personaPages===1?"":"s")+", "+f.personas+" ad"+(f.personas===1?"":"s")+")":"(none in this scan)";
     [["sort","best"],["media",""],["fverdict",""],["fage",""],["fcopies",""],["ftag",""],["fadv",""],["fcta",""],["fhost",""],["fq",""]].forEach(function(x){var e=$(x[0]);e.classList.toggle("on",e.value!==x[1]);});
     var qk=$("quick");qk.textContent="";QUICK.forEach(function(x){var b=el("button",isOn(x[1])?"on":"",x[0]);b.type="button";
       b.onclick=function(){var on=isOn(x[1]);for(var k in x[1])S[k]=on?(k==="sort"?"best":""):x[1][k];S.limit=60;load();};qk.appendChild(b);});
@@ -632,6 +728,7 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   var qt;$("fq").oninput=function(){var v=this.value;clearTimeout(qt);qt=setTimeout(function(){S.q=v.trim();S.limit=60;load();},300);};
   $("fmoney").onchange=function(){S.money=this.checked?"1":"";S.limit=60;load();};
   $("fquestion").onchange=function(){S.question=this.checked?"1":"";S.limit=60;load();};
+  $("fpersona").onchange=function(){S.persona=this.checked?"1":"";S.limit=60;load();};
   $("freset").onclick=function(){FKEYS.forEach(function(k){S[k]=k==="sort"?"best":k==="limit"?60:"";});load();};
   $("more").onclick=function(){S.limit=Math.min(200,(S.limit||60)+60);load();};
   load();

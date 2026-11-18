@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { detectCategory, filterAds, facets } from "../src/server/trends.js";
+import { detectCategory, filterAds, facets, markPersonAggregators, personNetworks } from "../src/server/trends.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -122,4 +122,26 @@ test("trending ads: ingest, rankings, tags, auth", { timeout: 90000 }, async () 
     const page = await fetch(base + "/admin/trends", { redirect: "manual" });
     assert.equal(page.status, 302);
   } finally { server.kill(); }
+});
+
+test("person-named aggregator pages are found and grouped by operator", () => {
+  const ad = (advertiser, host, copy = "") => ({ advertiser, host, copy: [copy], rank: 1, scores: { best: 1 }, tags: [] });
+  const ads = markPersonAggregators([
+    ad("Amanda Dawson", "affordablequotesusa.com", "Smart drivers found a little-known website"),
+    ad("Amanda Dawson", "auto.transparentrate.com"), ad("Steve Johnson", "cars.transparentrate.com"),
+    ad("Alisha Nicholson", "affordablequotesusa.com"), ad("Michael Miller", "clk.celatrack.com"), ad("Ryan Whitmore", "autoratesnow.com"),
+    // not personas: brands, partnerships, agents, own-name sites, public figures, businesses that look like names
+    ad("GEICO", "geico.com"), ad("GEICO with Tommy Guarino", "geico.com"), ad("Amy Wakem - State Farm Insurance Agent", "amywakem.com"),
+    ad("Jose Jimenez", "insuredbyjose.com"), ad("Dave Ramsey", "ramseysolutions.com"), ad("Dave Ramsey", "ter.li"),
+    ad("Compensation Accident Assist", "getyourvehiclereplacedforfree.com"), ad("Linda Smith", "statefarm.com"), ad("Realmelaninking", "financewyze.com"),
+  ]);
+  const flagged = [...new Set(ads.filter((a) => a.persona).map((a) => a.advertiser))].sort();
+  assert.deepEqual(flagged, ["Alisha Nicholson", "Amanda Dawson", "Michael Miller", "Ryan Whitmore", "Steve Johnson"]);
+  const nets = personNetworks(ads);
+  assert.deepEqual(nets[0].sites, ["affordablequotesusa.com", "transparentrate.com"]);   // joined through Amanda Dawson
+  assert.deepEqual(nets[0].pages.map((p) => p[0]).sort(), ["Alisha Nicholson", "Amanda Dawson", "Steve Johnson"]);
+  assert.ok(ads.find((a) => a.advertiser === "Michael Miller").persona.reasons.some((r) => /click tracker/.test(r)));
+  assert.ok(ads[0].persona.reasons.some((r) => /little-known/.test(r)));
+  assert.equal(filterAds(ads, { persona: "1" }).list.length, 6);
+  assert.equal(facets(ads).personaPages, 5);
 });
