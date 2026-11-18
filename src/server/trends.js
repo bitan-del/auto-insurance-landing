@@ -25,7 +25,7 @@
 import { cleanScan, parseStart, competitorVerdict } from "./ad-verdicts.js";
 import { withHeader } from "./panel-header.js";
 import crypto from "node:crypto";
-import { resolveFinal } from "./final-url.js";
+import { resolveFinal, checkUrl } from "./final-url.js";
 
 export const CATEGORIES = [
   { key: "auto-insurance", label: "Auto insurance", query: "auto insurance" },
@@ -347,6 +347,7 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
     const fp = crypto.createHash("sha1").update(ads.map((a) => a.id).join(",")).digest("hex");
     const twin = db.prepare("SELECT id, at FROM trend_scans WHERE cat = ? AND fp = ? ORDER BY at DESC LIMIT 1").get(cat.key, fp);
     if (twin && Math.abs(Date.parse(twin.at) - Date.parse(at)) < 6 * 3600000) return { ok: true, duplicate: true, scan: Number(twin.id), n: ads.length, issues: [...issues, "Same scan was already saved at " + twin.at.slice(0, 16).replace("T", " ") + " UTC — not stored again"] };
+    if (ads.some((a) => a.host) && !ads.some((a) => a.url)) issues.push("These ads have no full links, so their final sites can't be found exactly: your Send to Ferum bookmark is the old version. Drag the purple button to your bookmarks bar again (replace the old one) and rescan");
     if (ads.length < 30) issues.push("Only " + ads.length + " ads read — a deeper scan (scroll further) makes rankings and 'gone' checks more reliable");
     db.exec("BEGIN");
     try {
@@ -538,6 +539,19 @@ export function createTrends({ db, isAuthed, send, readBody, getSetting, setSett
       catch (e) { send(res, 200, { ok: false, error: e.message }); }
       return true;
     }
+    if (method === "POST" && path === "/api/admin/trends/link") {
+      const b = await readBody(req, 64 * 1024);
+      const cat = categories().find((c) => c.key === b.cat);
+      const ad = cat && ranked(cat.key).ads.find((a) => a.id === String(b.id || ""));
+      if (!ad) { send(res, 200, { ok: false, error: "That ad isn't in the latest scan." }); return true; }
+      let raw = String(b.url || "").trim();
+      try { const u = new URL(raw); if (/(^|\.)facebook\.com$/i.test(u.hostname) && u.searchParams.get("u")) raw = u.searchParams.get("u"); } catch {}   // Meta's l.facebook.com wrapper
+      const u = checkUrl(raw);
+      if (!u || /(^|\.)(facebook|instagram)\.com$/i.test(u.hostname)) { send(res, 200, { ok: false, error: "Paste the ad's own link (starting with https://), not a Facebook page." }); return true; }
+      u.searchParams.delete("fbclid");
+      db.prepare("UPDATE trend_ads SET url = ? WHERE ad_id = ?").run(u.href.slice(0, 1500), ad.id);   // every scan of this ad uses the real link from now on
+      send(res, 200, { ok: true, result: await resolveOne(u.href.slice(0, 1500)) }); return true;
+    }
     if (method === "POST" && path === "/api/admin/trends/final") {
       const b = await readBody(req, 64 * 1024);
       const cat = categories().find((c) => c.key === b.cat);
@@ -647,6 +661,8 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
   .fin .chips button{font-weight:600}.fin .net2{color:#7a4300}
   .fin .offers{margin:2px 0 0;padding-left:18px;display:grid;gap:3px}.fin .offers li{word-break:break-word}
   .fin .offers .to{color:#0f6b34;font-weight:700}.fin .offers .lt{color:#5a5a63}
+  .fin .paste form{display:flex;gap:6px;margin-top:4px}.fin .paste input{flex:1;min-width:0;border:1px solid #dfdfe4;border-radius:8px;padding:5px 8px;font:inherit;font-size:12px}
+  .fin .paste summary{cursor:pointer;color:#3b2fd0;font-weight:600}
   .finbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
   .finbar button{border:1px solid #0c0c0d;background:#fff;border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
   .finbar button[disabled]{opacity:.5;cursor:default}
@@ -829,12 +845,22 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
       var l=el("a",null,"View on Meta ↗");l.href=a.link;l.target="_blank";l.rel="noopener noreferrer";f.appendChild(l);c.appendChild(f);g.appendChild(c);
     });
   }
+  function pasteBox(a){
+    var d=el("details","paste");d.open=!a.url;d.appendChild(el("summary",null,a.url?"Use a different link":"Paste the ad's real link"));
+    var f=el("form"),i=el("input");i.type="url";i.required=true;i.placeholder="https://… (from a link checker, or the ad's button on Meta)";
+    var b=el("button",null,"Find final site");b.type="submit";var m=el("span","muted");
+    f.appendChild(i);f.appendChild(b);d.appendChild(f);d.appendChild(m);
+    f.onsubmit=function(e){e.preventDefault();b.disabled=true;b.textContent="Following…";m.textContent="";
+      post("/api/admin/trends/link",{cat:S.cat,id:a.id,url:i.value}).then(function(r){if(!r.ok){m.className="err";m.textContent=r.error;b.disabled=false;b.textContent="Find final site";return;}load();})
+      .catch(function(){b.disabled=false;b.textContent="Retry";});};
+    return d;
+  }
   function finalBox(a){
     var w=el("div","fin"+(a.wa?" wa":"")),h=el("div","fin-h");w.appendChild(h);
     function pick(v){var b=el("button","site",v);b.type="button";b.title="Show only ads that land here";b.onclick=function(){S.final=v;S.limit=60;load();};return b;}
     h.appendChild(el("b",null,"Final site:"));
     if(a.wa){h.appendChild(pick("WhatsApp chat"));if(a.waPhone)h.appendChild(el("span",null,"+"+a.waPhone));return w;}
-    if(!a.src){h.appendChild(el("span","muted","no link captured for this ad"));return w;}
+    if(!a.src){h.appendChild(el("span","muted","no link captured for this ad"));w.appendChild(pasteBox(a));return w;}
     var chk=el("button",null,a.final?"Recheck":"Check");chk.type="button";chk.title="Follow this ad's link now";
     chk.onclick=function(){chk.disabled=true;chk.textContent="Checking…";post("/api/admin/trends/final",{cat:S.cat,src:a.src}).then(function(){load();}).catch(function(){chk.disabled=false;chk.textContent="Retry";});};
     if(!a.final){h.appendChild(el("span","muted","not checked yet"));h.appendChild(chk);return w;}
@@ -862,7 +888,8 @@ const PAGE = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
     }
     var dt=el("details");dt.appendChild(el("summary",null,"Full path"));var ol=el("ol");
     (a.final.chain&&a.final.chain.length?a.final.chain:[a.final.url]).forEach(function(u){ol.appendChild(el("li",null,u));});dt.appendChild(ol);w.appendChild(dt);
-    if(!a.url)w.appendChild(el("span","muted","Older scan: only the first site was saved, so this follows its home page. New scans save the ad's full link."));
+    if(!a.url)w.appendChild(el("span","err","Older scan: only "+a.host+" was saved, so this is its home page, not where the ad really goes. Paste the ad's real link below, or rescan with the new bookmark."));
+    w.appendChild(pasteBox(a));
     return w;
   }
   var FKEYS=["sort","media","verdict","age","copies","tag","advertiser","cta","host","final","partner","q","money","question","persona","wa","limit"];
