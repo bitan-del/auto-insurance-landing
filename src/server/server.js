@@ -10327,6 +10327,9 @@ const PAGES = {
   // the car-insurance ad landing page (ZIP -> one question -> /go); "/" is the brand home page
   "/auto-insurance": "auto-insurance.html",
   "/auto-insurance/": "auto-insurance.html",
+  // one-question ad landing page (age range -> Compare.com partner link via /go/compare)
+  "/compare-auto-insurance": "compare-auto-insurance.html",
+  "/compare-auto-insurance/": "compare-auto-insurance.html",
 };
 
 /* Test-net sim's live paper trading: read-only calls on the real creatives, graded later. See adpaper.js. */

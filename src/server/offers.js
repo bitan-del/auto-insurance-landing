@@ -39,6 +39,7 @@ export function createOffers({ db, isAuthed, send }) {
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, offer_id TEXT, vertical TEXT, click_id TEXT, session_id TEXT,
     utm_source TEXT, utm_campaign TEXT, utm_content TEXT, ip TEXT, ua TEXT)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_insoffer_at ON ins_offer_clicks(created_at)");
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN detail TEXT"); } catch {}   // e.g. the age range picked on /compare-auto-insurance
   const qClick = db.prepare(`INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id,
     utm_source, utm_campaign, utm_content, ip, ua) VALUES (:id, :created_at, :offer_id, :vertical, :click_id, :session_id,
     :utm_source, :utm_campaign, :utm_content, :ip, :ua)`);
@@ -86,6 +87,24 @@ export function createOffers({ db, isAuthed, send }) {
           utm_source: clip(q.get("utm_source")), utm_campaign: clip(q.get("utm_campaign"), 200), utm_content: clip(q.get("utm_content"), 200),
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
       } catch (e) { console.error("[offers] click record failed:", e.message); }
+      res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
+      res.end();
+      return true;
+    }
+    /* /compare-auto-insurance: the age-range buttons go straight to the Compare.com partner link (that
+       landing page asks its one question itself, so there is no form gate here). Records the click. */
+    if (method === "GET" && (path === "/go/compare" || path === "/go/compare/")) {
+      const o = offerById("compare");
+      if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/auto-insurance" }); res.end(); return true; }
+      const q = new URL(url, "http://x").searchParams;
+      const age = ["18-34", "35-44", "45-54", "55-64", "65+"].includes(q.get("age")) ? q.get("age") : "";
+      try {
+        qClick.run({ id: "oc_" + crypto.randomBytes(9).toString("base64url"), created_at: new Date().toISOString(),
+          offer_id: o.id, vertical: o.vertical, click_id: safeId(q.get("cid")), session_id: safeId(q.get("sid")),
+          utm_source: clip(q.get("utm_source")), utm_campaign: clip(q.get("utm_campaign"), 200), utm_content: clip(q.get("utm_content"), 200),
+          ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
+        if (age) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run("age " + age, safeId(q.get("cid")), o.id);
+      } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
       return true;

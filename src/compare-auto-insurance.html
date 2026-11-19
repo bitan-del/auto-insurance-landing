@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Ad landing page: one question (age range) -> /go/compare (server records the click and sends the
+       visitor to our Compare.com partner link). Kept out of search results. -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>See If You Can Pay Less for Car Insurance · SmartRateFind</title>
+  <meta name="description" content="Tap your age range and compare car insurance rates in your area. Free, no obligation.">
+  <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
+  <link rel="apple-touch-icon" href="/assets/brand/favicon-192.png?v=5">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <style>
+    :root{--navy:#15142A;--navy-2:#1E1C4A;--lav:#A89FFF;--lav-d:#5B4CF0;--go:#1FB860;--go-d:#138A45;--ink:#15142A;--muted:#5b5677;--line:#E6E5F2;--ghost:#F5F7FC}
+    *{box-sizing:border-box}
+    html{-webkit-text-size-adjust:100%}
+    body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff;line-height:1.5}
+    a{color:inherit}
+    .wrap{max-width:820px;margin:0 auto;padding:0 20px}
+
+    /* ---------- hero: one column, everything points at the question ---------- */
+    .hero{color:#fff;text-align:center;padding-bottom:40px;
+      background:radial-gradient(700px 380px at 50% -10%,rgba(139,128,255,.35),transparent 70%),linear-gradient(180deg,var(--navy) 0%,var(--navy-2) 100%)}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;max-width:1100px;margin:0 auto}
+    .top img{display:block;height:24px;width:auto}
+    .chip{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:7px 14px;font-weight:700;font-size:13.5px;background:rgba(255,255,255,.1);color:#E9E7FF;white-space:nowrap}
+    .chip svg{width:16px;height:16px;color:#6EE7A0}
+
+    .date{display:inline-block;margin-top:14px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lav)}
+    h1{margin:8px auto 0;max-width:720px;font-size:clamp(30px,5vw,50px);line-height:1.1;letter-spacing:-.025em;font-weight:800}
+    h1 .old{color:#C9C5E8;text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#FF7A7A}
+    h1 .new{color:#6EE7A0}
+
+    .deal{display:inline-flex;align-items:center;gap:14px;margin:22px auto 0;padding:10px 12px 10px 18px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+    .deal .was{font-size:22px;font-weight:800;color:#C9C5E8;text-decoration:line-through;text-decoration-color:#FF7A7A;text-decoration-thickness:2px}
+    .deal svg{width:22px;height:22px;color:var(--lav)}
+    .deal .now{font-size:26px;font-weight:800;color:#fff}.deal .now small{font-size:14px;color:#C9C5E8;font-weight:600}
+    .deal .cut{background:var(--go);color:#fff;border-radius:99px;padding:6px 12px;font-weight:800;font-size:15px}
+
+    /* the question card */
+    .ask{margin:26px auto 0;background:#fff;color:var(--ink);border-radius:26px;padding:24px 22px 18px;box-shadow:0 30px 70px rgba(5,0,30,.45);max-width:760px;text-align:center}
+    .step{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d);background:#F0EEFF;border-radius:99px;padding:5px 12px}
+    .ask h2{margin:10px 0 2px;font-size:clamp(22px,3vw,28px);letter-spacing:-.015em;font-weight:800}
+    .ask .hint{margin:0 0 16px;color:var(--muted);font-size:15px}
+    .ages{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+    .ages button{appearance:none;border:0;cursor:pointer;font:inherit;color:#fff;border-radius:16px;padding:16px 8px 14px;
+      background:linear-gradient(180deg,#27CC6C,var(--go));box-shadow:0 4px 0 var(--go-d),0 12px 24px rgba(31,184,96,.28);
+      display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s,box-shadow .12s,filter .12s}
+    .ages button b{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+    .ages button span{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;opacity:.95}
+    .ages button span svg{width:14px;height:14px}
+    .ages button:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 6px 0 var(--go-d),0 16px 28px rgba(31,184,96,.32)}
+    .ages button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--go-d)}
+    .ages button[disabled]{opacity:.65;cursor:default;transform:none}
+    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0;padding:0;list-style:none;font-size:14px;font-weight:700;color:#2d2a45}
+    .ticks li{display:inline-flex;align-items:center;gap:6px}
+    .ticks svg{width:18px;height:18px;color:var(--go)}
+    .must{margin:10px 0 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a86a3}
+
+    /* ---------- below the fold ---------- */
+    .sec{padding:40px 0 8px}.sec:last-of-type{padding-bottom:46px}
+    .sec h2{margin:0 0 16px;text-align:center;font-size:26px;letter-spacing:-.015em}
+    .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    .card{border:1px solid var(--line);border-radius:20px;padding:18px;background:#fff;text-align:center}
+    .card .ic{width:48px;height:48px;margin:0 auto 10px;border-radius:14px;background:var(--ghost);color:var(--lav-d);display:grid;place-items:center}
+    .card .ic svg{width:26px;height:26px}
+    .card h3{margin:0;font-size:17px;font-weight:800}
+    .card p{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}
+    .steps div{background:var(--ghost);border-radius:20px;padding:18px;text-align:center}
+    .steps div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;margin:0 auto 10px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800}
+    .steps b{display:block;font-size:16px} .steps span{color:var(--muted);font-size:14.5px}
+
+    .foot{background:var(--navy);color:#C9C6E3;font-size:13px;padding:28px 0 34px}
+    .foot .wrap{max-width:1100px}
+    .frow{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
+    .foot img{height:20px;width:auto;display:block}
+    .foot nav{display:flex;flex-wrap:wrap;gap:6px 16px}
+    .foot nav a{color:#E6E4F7;text-decoration:none} .foot nav a:hover{text-decoration:underline}
+    .foot p{margin:14px 0 0}
+
+    @media (max-width:700px){
+      .wrap{padding:0 16px}
+      .top{padding:14px 0} .top img{height:20px}
+      .date{margin-top:6px;font-size:12px}
+      h1{font-size:28px}
+      .deal{margin-top:16px;gap:10px;padding:8px 8px 8px 14px}
+      .deal .was{font-size:18px} .deal .now{font-size:22px} .deal .cut{font-size:13px;padding:5px 10px}
+      .ask{margin-top:18px;padding:18px 14px 14px;border-radius:22px}
+      .ages{grid-template-columns:1fr 1fr}
+      .ages button:last-child{grid-column:1/-1}
+      .ages button{padding:13px 8px 11px}
+      .ticks{font-size:13px;gap:4px 12px}
+      .cards,.steps{grid-template-columns:1fr}
+    }
+    @media (max-width:400px){ .chip{display:none} }
+  </style>
+  <script>
+    /* Meta events. The partner click is "OfferClick" (not a Lead): the lead happens on Compare.com.
+       Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
+    function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
+  </script>
+</head>
+<body>
+  <section class="hero">
+    <div class="wrap">
+      <header class="top">
+        <a href="/"><img src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="254" height="28"></a>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>100% free to compare</span>
+      </header>
+
+      <span class="date" id="date">Car insurance rates</span>
+      <h1>I was paying <span class="old">$189/mo</span>. I compared rates and now pay <span class="new">$59/mo</span>.</h1>
+
+      <div class="deal" aria-label="Example: from $189 a month to $59 a month, $130 a month less">
+        <span class="was">$189</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <span class="now">$59<small>/mo</small></span>
+        <span class="cut">&minus;$130/mo</span>
+      </div>
+
+      <div class="ask" id="ask">
+        <span class="step">Only 1 question here</span>
+        <h2>Tap your age to see your rates</h2>
+        <p class="hint">See if you can pay less in your area.</p>
+        <div class="ages" role="group" aria-label="Age range">
+          <button type="button" data-age="18-34"><b>18&ndash;34</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+          <button type="button" data-age="35-44"><b>35&ndash;44</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+          <button type="button" data-age="45-54"><b>45&ndash;54</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+          <button type="button" data-age="55-64"><b>55&ndash;64</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+          <button type="button" data-age="65+"><b>65+</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        </div>
+        <ul class="ticks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Free</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No obligation to buy</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
+        </ul>
+        <p class="must">*You must already be insured to apply</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <div class="steps">
+        <div><b>Tap your age</b><span>Pick yours at the top of this page.</span></div>
+        <div><b>Answer a few more</b><span>About your car and driving, on our partner Compare.com.</span></div>
+        <div><b>Compare and decide</b><span>See your quotes side by side and pick the best one.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div class="frow">
+        <a href="/"><img src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="200" height="22"></a>
+        <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
+      </div>
+      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to Compare.com, our partner, where you answer the rest of the questions and see quotes. SmartRateFind is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner. Quotes and rates are provided by the insurers. For US residents aged 18 or older who currently have car insurance.</p>
+      <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
+    </div>
+  </footer>
+
+  <!-- Visit tracker, same shape as /auto-insurance: shares nh_sid, which joins this visit to its recording,
+       heat-map taps and the click-out, and sends every ad parameter. -->
+  <script>(function(){try{
+    var sid="";try{sid=localStorage.getItem("nh_sid")||localStorage.getItem("nh_sid_p")||"";}catch(e){}
+    if(!sid){sid="nh_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+    try{localStorage.setItem("nh_sid",sid);}catch(e){}
+    window.NH_SID=sid;
+    var q=new URLSearchParams(location.search),maxScroll=0;
+    function os(){var h=document.documentElement,d=(h.scrollHeight-h.clientHeight)||1,p=Math.round(((window.scrollY||h.scrollTop||0)/d)*100);if(p>maxScroll)maxScroll=Math.min(100,p);}
+    window.addEventListener("scroll",os,{passive:true});os();
+    function send(ev,b){var body=JSON.stringify({sessionId:sid,event:ev,scroll:maxScroll,page:location.pathname,referrer:document.referrer||"",ua:navigator.userAgent,screen:{w:screen.width,h:screen.height,dpr:window.devicePixelRatio||1},utm_source:q.get("utm_source")||"",utm_medium:q.get("utm_medium")||"",utm_campaign:q.get("utm_campaign")||"",utm_term:q.get("utm_term")||"",utm_content:q.get("utm_content")||"",fbclid:q.get("fbclid")||"",gclid:q.get("gclid")||"",msclkid:q.get("msclkid")||""});
+      try{if(b&&navigator.sendBeacon)navigator.sendBeacon("/api/track",new Blob([body],{type:"application/json"}));else fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});}catch(e){}}
+    send("pageview");
+    setInterval(function(){if(document.visibilityState==="visible")send("heartbeat");},25000);
+    document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")send("heartbeat");});
+    window.addEventListener("pagehide",function(){send("exit",true);});
+  }catch(e){}})();</script>
+
+  <!-- Age range -> /go/compare (records the click with the age, then the Compare.com partner link) -->
+  <script>(function(){
+    var now=new Date();
+    document.getElementById("yr").textContent=String(now.getFullYear());
+    document.getElementById("date").textContent="Car insurance rates · "+now.toLocaleString("en-US",{month:"long",year:"numeric"});
+    var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"],q=new URLSearchParams(location.search);
+    Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(b){
+      b.addEventListener("click",function(){
+        var age=b.getAttribute("data-age"),cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+        Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(x){x.disabled=true;});
+        var s=b.querySelector("span");if(s)s.textContent="Loading your rates…";
+        var u=new URLSearchParams({age:age,cid:cid,sid:window.NH_SID||""});
+        KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
+        try{if(window.fbq&&!fbOptedOut())fbq("trackCustom","OfferClick",{content_name:"compare_age_clickout",age_range:age},{eventID:cid});}catch(e){}
+        setTimeout(function(){location.assign("/go/compare?"+u.toString());},window.fbq?300:0);
+      });
+    });
+    // coming back with the browser's back button: buttons work again
+    window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
+  })();</script>
+</body>
+</html>
