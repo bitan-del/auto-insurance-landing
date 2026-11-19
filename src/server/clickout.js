@@ -164,6 +164,8 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
     }
 
     if (method === "GET" && (path === "/go" || path === "/go/")) {
+      // opted out via Do Not Sell: no partner hand-off (owner's partner requirement; see offers.js isLockedOut)
+      if (readCookie(req, "trg_optout") === "1") { redirect(res, "/quotes-unavailable"); return true; }
       const q = new URL(url, "http://x").searchParams;
       const zip = (q.get("zip") || "").replace(/\D/g, "").slice(0, 5);
       const state = zipToState(zip);

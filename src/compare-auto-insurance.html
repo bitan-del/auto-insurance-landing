@@ -22,6 +22,7 @@
     function ck(n){var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+n+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}
     return function(params){
       var qs=params.toString();
+      if(/(?:^|;\s*)trg_optout=1/.test(document.cookie)){location.assign("/quotes-unavailable");return;}
       if(!L){location.assign("/go/compare?"+qs);return;}
       var sent=false;try{sent=navigator.sendBeacon&&navigator.sendBeacon("/go/compare?beacon=1&"+qs);}catch(e){}
       if(!sent){try{fetch("/go/compare?beacon=1&"+qs,{method:"POST",keepalive:true}).catch(function(){});}catch(e){}}

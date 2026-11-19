@@ -34,6 +34,25 @@ function withMetaIds(dest, req) {
 }
 // The partner the landing pages (/compare-auto-insurance, /your-quotes) send people to. An id from offers-data.js.
 const LANDING_OFFER = "fastinsurerates";
+/* Owner's partner requirement (2026-11-19): a visitor who clicked "Do Not Sell or Share" (cookie trg_optout=1)
+   is not sent on to any partner site; every click-out shows LOCK_PAGE instead. Browsers that only send Global
+   Privacy Control are not locked (they still get no pixel, tracker or Meta ids). Undo on /do-not-sell lifts it. */
+export const isLockedOut = (req) => readCookie(req, "trg_optout") === "1";
+export const LOCK_PATH = "/quotes-unavailable";
+const LOCK_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+  + '<meta name="robots" content="noindex"><title>Partner Quotes Unavailable · SmartRateFind</title>'
+  + '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F4F8F6;color:#17292C}'
+  + 'main{max-width:440px;background:#fff;border:1px solid #E3ECE8;border-radius:18px;padding:28px 24px;text-align:center}h1{font-size:1.35rem;line-height:1.25;margin:10px 0 8px}'
+  + 'p{margin:0 0 12px;color:#55686B}.ic{width:46px;height:46px;border-radius:50%;background:#EAF6EF;display:inline-grid;place-items:center}a{color:#2A9655;font-weight:600}</style></head>'
+  + '<body><main><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2A9655" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>'
+  + '<h1>Partner quotes aren\u2019t available</h1>'
+  + '<p>You\u2019ve opted out of the sale and sharing of your personal information on this browser. Our partners require that sharing to show you quotes, so we can\u2019t send you on to a partner site.</p>'
+  + '<p>You can change this at any time on our <a href="/do-not-sell">Do Not Sell or Share</a> page.</p>'
+  + '<p style="margin:0"><a href="/">Back to SmartRateFind</a></p></main></body></html>';
+function sendLock(res) {
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(LOCK_PAGE);
+}
 const clip = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const safeId = (v) => (/^[A-Za-z0-9_-]{1,80}$/.test(String(v || "")) ? String(v) : "");
 
@@ -87,7 +106,9 @@ export function createOffers({ db, isAuthed, send }) {
       send(res, 200, d, { "Cache-Control": "private, no-store" });
       return true;
     }
+    if (method === "GET" && (path === LOCK_PATH || path === LOCK_PATH + "/")) { sendLock(res); return true; }
     if (method === "GET" && path.startsWith("/out/")) {
+      if (isLockedOut(req)) { sendLock(res); return true; }
       const o = offerById(path.slice(5));
       if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/" }); res.end(); return true; }
       if (!allowed(req, o.vertical)) { res.writeHead(302, { Location: formUrl(o.vertical), "Cache-Control": "no-store" }); res.end(); return true; }
@@ -109,12 +130,13 @@ export function createOffers({ db, isAuthed, send }) {
        at /go/compare) and pre-open connections to the hosts that link redirects through. */
     if (method === "GET" && path === "/api/landing-offer") {
       const o = offerById(LANDING_OFFER) || offerById("compare");
-      const ok = o && /^https:\/\//.test(o.url);
-      send(res, 200, ok ? { url: o.url, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "public, max-age=300" });
+      const ok = o && /^https:\/\//.test(o.url) && !isLockedOut(req);
+      send(res, 200, ok ? { url: o.url, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "private, no-store" });
       return true;
     }
     // GET: the redirect (fallback when the page couldn't load the link). POST ?beacon=1: record only (sendBeacon on tap).
     if ((method === "GET" || method === "POST") && (path === "/go/compare" || path === "/go/compare/")) {
+      if (isLockedOut(req)) { if (method === "POST") { res.writeHead(204); res.end(); } else sendLock(res); return true; }
       const o = offerById(LANDING_OFFER) || offerById("compare");
       if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/auto-insurance" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
