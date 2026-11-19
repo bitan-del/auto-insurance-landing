@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <style>
-    :root{--navy:#15142A;--navy-2:#1E1C4A;--lav:#A89FFF;--lav-d:#5B4CF0;--go:#1FB860;--go-d:#138A45;--ink:#15142A;--muted:#5b5677;--line:#E6E5F2;--ghost:#F5F7FC}
+    :root{--navy:#1E3A3F;--navy-2:#162E33;--lav:#8FE0AE;--lav-d:#2E9E5A;--go:#3CB96C;--go-d:#2A9655;--ink:#17292C;--muted:#55686B;--line:#E3ECE8;--ghost:#F4F8F6}
     *{box-sizing:border-box}
     html{-webkit-text-size-adjust:100%}
     body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff;line-height:1.5}
@@ -44,42 +44,42 @@
 
     /* ---------- hero: one column, everything points at the question ---------- */
     .hero{color:#fff;text-align:center;padding-bottom:40px;
-      background:radial-gradient(700px 380px at 50% -10%,rgba(139,128,255,.35),transparent 70%),linear-gradient(180deg,var(--navy) 0%,var(--navy-2) 100%)}
+      background:radial-gradient(700px 380px at 50% -10%,rgba(60,185,108,.30),transparent 70%),linear-gradient(180deg,var(--navy) 0%,var(--navy-2) 100%)}
     .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;max-width:1100px;margin:0 auto}
     .top img{display:block;height:24px;width:auto}
-    .chip{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:7px 14px;font-weight:700;font-size:13.5px;background:rgba(255,255,255,.1);color:#E9E7FF;white-space:nowrap}
+    .chip{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:7px 14px;font-weight:700;font-size:13.5px;background:rgba(255,255,255,.1);color:#E3F3EA;white-space:nowrap}
     .chip svg{width:16px;height:16px;color:#6EE7A0}
 
     .date{display:inline-block;margin-top:14px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lav)}
     h1{margin:8px auto 0;max-width:720px;font-size:clamp(30px,5vw,50px);line-height:1.1;letter-spacing:-.025em;font-weight:800}
-    h1 .old{color:#C9C5E8;text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#FF7A7A}
+    h1 .old{color:#B9CCC8;text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#FF7A7A}
     h1 .new{color:#6EE7A0}
 
     .deal{display:inline-flex;align-items:center;gap:14px;margin:22px auto 0;padding:10px 12px 10px 18px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
-    .deal .was{font-size:22px;font-weight:800;color:#C9C5E8;text-decoration:line-through;text-decoration-color:#FF7A7A;text-decoration-thickness:2px}
+    .deal .was{font-size:22px;font-weight:800;color:#B9CCC8;text-decoration:line-through;text-decoration-color:#FF7A7A;text-decoration-thickness:2px}
     .deal svg{width:22px;height:22px;color:var(--lav)}
-    .deal .now{font-size:26px;font-weight:800;color:#fff}.deal .now small{font-size:14px;color:#C9C5E8;font-weight:600}
+    .deal .now{font-size:26px;font-weight:800;color:#fff}.deal .now small{font-size:14px;color:#B9CCC8;font-weight:600}
     .deal .cut{background:var(--go);color:#fff;border-radius:99px;padding:6px 12px;font-weight:800;font-size:15px}
 
     /* the question card */
-    .ask{margin:26px auto 0;background:#fff;color:var(--ink);border-radius:26px;padding:24px 22px 18px;box-shadow:0 30px 70px rgba(5,0,30,.45);max-width:760px;text-align:center}
-    .step{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d);background:#F0EEFF;border-radius:99px;padding:5px 12px}
+    .ask{margin:26px auto 0;background:#fff;color:var(--ink);border-radius:26px;padding:24px 22px 18px;box-shadow:0 30px 70px rgba(0,22,20,.45);max-width:760px;text-align:center}
+    .step{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d);background:#EAF6EF;border-radius:99px;padding:5px 12px}
     .ask h2{margin:10px 0 2px;font-size:clamp(22px,3vw,28px);letter-spacing:-.015em;font-weight:800}
     .ask .hint{margin:0 0 16px;color:var(--muted);font-size:15px}
     .ages{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
     .ages button{appearance:none;border:0;cursor:pointer;font:inherit;color:#fff;border-radius:16px;padding:16px 8px 14px;
-      background:linear-gradient(180deg,#27CC6C,var(--go));box-shadow:0 4px 0 var(--go-d),0 12px 24px rgba(31,184,96,.28);
+      background:linear-gradient(180deg,#4CCB7C,var(--go));box-shadow:0 4px 0 var(--go-d),0 12px 24px rgba(60,185,108,.28);
       display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s,box-shadow .12s,filter .12s}
     .ages button b{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
     .ages button span{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;opacity:.95}
     .ages button span svg{width:14px;height:14px}
-    .ages button:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 6px 0 var(--go-d),0 16px 28px rgba(31,184,96,.32)}
+    .ages button:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 6px 0 var(--go-d),0 16px 28px rgba(60,185,108,.32)}
     .ages button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--go-d)}
     .ages button[disabled]{opacity:.65;cursor:default;transform:none}
-    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0;padding:0;list-style:none;font-size:14px;font-weight:700;color:#2d2a45}
+    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0;padding:0;list-style:none;font-size:14px;font-weight:700;color:#27393C}
     .ticks li{display:inline-flex;align-items:center;gap:6px}
     .ticks svg{width:18px;height:18px;color:var(--go)}
-    .must{margin:10px 0 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8a86a3}
+    .must{margin:10px 0 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7F9592}
 
     /* ---------- below the fold ---------- */
     .sec{padding:40px 0 8px}.sec:last-of-type{padding-bottom:46px}
@@ -95,12 +95,12 @@
     .steps div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;margin:0 auto 10px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800}
     .steps b{display:block;font-size:16px} .steps span{color:var(--muted);font-size:14.5px}
 
-    .foot{background:var(--navy);color:#C9C6E3;font-size:13px;padding:28px 0 34px}
+    .foot{background:var(--navy);color:#C3D6CF;font-size:13px;padding:28px 0 34px}
     .foot .wrap{max-width:1100px}
     .frow{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
     .foot img{height:20px;width:auto;display:block}
     .foot nav{display:flex;flex-wrap:wrap;gap:6px 16px}
-    .foot nav a{color:#E6E4F7;text-decoration:none} .foot nav a:hover{text-decoration:underline}
+    .foot nav a{color:#DDEBE4;text-decoration:none} .foot nav a:hover{text-decoration:underline}
     .foot p{margin:14px 0 0}
 
     @media (max-width:700px){
@@ -129,7 +129,7 @@
   <section class="hero">
     <div class="wrap">
       <header class="top">
-        <img src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="254" height="28">
+        <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="254" height="28">
         <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>100% free to compare</span>
       </header>
 
@@ -159,7 +159,7 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No obligation to buy</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
         </ul>
-        <p class="must">*You must already be insured to apply</p>
+        <p class="must">Insured or not, new car or old, anyone can check</p>
       </div>
     </div>
   </section>
@@ -178,10 +178,10 @@
   <footer class="foot">
     <div class="wrap">
       <div class="frow">
-        <img src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="200" height="22">
+        <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22">
         <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       </div>
-      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to FastInsureRates, our partner, where you answer the rest of the questions and see quotes. SmartRateFind is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner. Quotes and rates are provided by the insurers. For US residents aged 18 or older who currently have car insurance.</p>
+      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to FastInsureRates, our partner, where you answer the rest of the questions and see quotes. SmartRateFind is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner. Quotes and rates are provided by the insurers. For US residents aged 18 or older, with or without current car insurance.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
