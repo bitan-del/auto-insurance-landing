@@ -10,7 +10,7 @@
 import crypto from "node:crypto";
 import { VERTICALS, offerById } from "./offers-data.js";
 import { completedVerticals, isOptedOut } from "./leads.js";
-import { readCookie } from "./capi.js";
+import { readCookie, sendCapiEvent } from "./capi.js";
 import { sourceFor } from "./lead-source.js";
 
 // Offers are shown only after that industry's form is done (cookie srf_ok). Visitors who opted out of
@@ -56,13 +56,16 @@ function sendLock(res) {
 const clip = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const safeId = (v) => (/^[A-Za-z0-9_-]{1,80}$/.test(String(v || "")) ? String(v) : "");
 
-export function createOffers({ db, isAuthed, send }) {
+export function createOffers({ db, isAuthed, send, config = {} }) {
   db.exec(`CREATE TABLE IF NOT EXISTS ins_offer_clicks (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, offer_id TEXT, vertical TEXT, click_id TEXT, session_id TEXT,
     utm_source TEXT, utm_campaign TEXT, utm_content TEXT, ip TEXT, ua TEXT)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_insoffer_at ON ins_offer_clicks(created_at)");
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN detail TEXT"); } catch {}
-  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN source TEXT"); } catch {}   // whatsapp | meta | other (lead-source.js)
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN source TEXT"); } catch {}
+  // landing-page clicks also go to Meta server-side (Conversions API "OfferClick", same event id as the browser pixel,
+  // so Meta counts it once); capi_status = sent | failed | skipped, so the admin can see what Meta received
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN capi_status TEXT"); } catch {}   // whatsapp | meta | other (lead-source.js)
   // where a partner click came from: the click's own tags, the Meta click cookie, then the visit's first touch
   const setSource = (cid, offerId, q, req, detail) => {
     if (!cid) return;
@@ -149,6 +152,20 @@ export function createOffers({ db, isAuthed, send }) {
         const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : "";   // /your-quotes sends from=whatsapp
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
         setSource(safeId(q.get("cid")), o.id, q, req, detail);
+        const cid = safeId(q.get("cid"));
+        if (cid) {
+          const mark = (st) => { try { db.prepare("UPDATE ins_offer_clicks SET capi_status = ? WHERE click_id = ? AND offer_id = ?").run(st, cid, o.id); } catch {} };
+          if (isOptedOut(req)) mark("skipped");   // Global Privacy Control: nothing goes to Meta
+          else {
+            let fbc = readCookie(req, "_fbc");
+            const fbclid = clip(q.get("fbclid"), 500);
+            if (!fbc && fbclid) fbc = "fb.1." + Date.now() + "." + fbclid;
+            sendCapiEvent({ config, eventName: "OfferClick", eventId: cid, eventSourceUrl: clip(req.headers.referer, 500) || undefined,
+              user: { country: "us", ip: clip(ip, 64), userAgent: clip(req.headers["user-agent"], 300), fbp: readCookie(req, "_fbp"), fbc, sessionId: safeId(q.get("sid")) },
+              custom: { content_name: detail === "whatsapp" ? "whatsapp_quotes_clickout" : "compare_age_clickout", content_category: "auto_insurance", ...(age ? { age_range: age } : {}) } })
+              .then((r) => mark(r && r.ok ? "sent" : r && r.skipped ? "skipped" : "failed")).catch(() => mark("failed"));
+          }
+        }
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       if (method === "POST" || q.get("beacon") === "1") { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return true; }
       res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });

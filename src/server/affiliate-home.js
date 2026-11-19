@@ -8,6 +8,28 @@
  * is US. No revenue: the partners send no payout data back yet, and a made-up figure would mislead.
  */
 import { VERTICALS } from "./offers-data.js";
+import { classifySource } from "./lead-source.js";
+
+/* Landing pages (one tap -> partner via /go/compare). Their clicks are told apart by the click's detail. */
+const LANDING = [
+  { path: "/compare-auto-insurance", label: "Compare page (age buttons)", isClick: (d) => /^age /.test(d || "") },
+  { path: "/your-quotes", label: "WhatsApp last step (/your-quotes)", isClick: (d) => d === "whatsapp" },
+];
+const PLATFORMS = [
+  ["facebook", "Facebook"], ["instagram", "Instagram"], ["meta_other", "Meta, other placements"],
+  ["meta_unknown", "Meta ads, placement not tagged"], ["whatsapp", "WhatsApp"], ["other", "Other / direct"],
+];
+/* Facebook vs Instagram needs the ad link's utm_source ({{site_source_name}} gives fb / ig / an / msg);
+   a Meta click with only fbclid can't be split, so it is counted as "placement not tagged". */
+function platformOf(utmSource, source, fbclid) {
+  const us = String(utmSource || "").toLowerCase().trim();
+  if (source === "whatsapp" || /whatsapp/.test(us) || us === "wa") return "whatsapp";
+  if (/^(fb|facebook|facebook_ads|fb_ads|messenger|msg)$/.test(us)) return "facebook";
+  if (/^(ig|instagram|instagram_ads|ig_ads)$/.test(us)) return "instagram";
+  if (/^(an|meta|meta_ads|threads|audience_network)$/.test(us)) return "meta_other";
+  if (source === "meta" || String(fbclid || "").trim()) return "meta_unknown";
+  return "other";
+}
 
 const TZ = "America/New_York";
 const BOT = /bot|crawl|spider|slurp|facebookexternalhit|meta-externalagent|preview|headless|lighthouse|python|curl|wget/i;
@@ -150,7 +172,35 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       { key: "privacy", ok: openRequests === 0, label: "Privacy / Do Not Call requests", detail: openRequests ? openRequests + " waiting for action" : "none waiting", link: "/admin/leads" },
     ];
 
+    // landing pages: visitors -> partner clicks, by where they came from, and what Meta received server-side
+    const landing = (() => {
+      const paths = LANDING.map((l) => l.path);
+      const vrows = all(`SELECT page, ua, utm_source, utm_medium, fbclid, referrer FROM visits WHERE first_seen >= ? AND first_seen < ? AND (${paths.map(() => "page LIKE ?").join(" OR ")})`,
+        since, until, ...paths.map((p) => p + "%")).filter((r) => !BOT.test(r.ua || ""));
+      const crows = has("ins_offer_clicks") ? all(`SELECT detail, utm_source, source, capi_status FROM ins_offer_clicks
+        WHERE created_at >= ? AND created_at < ? AND (detail LIKE 'age %' OR detail = 'whatsapp')`, since, until) : [];
+      const src = {}; for (const [key, label] of PLATFORMS) src[key] = { key, label, visitors: 0, clicks: 0 };
+      const pages = LANDING.map((l) => ({ path: l.path, label: l.label, visitors: 0, clicks: 0, metaSent: 0, metaFailed: 0 }));
+      for (const r of vrows) {
+        const pg = pages.find((p) => String(r.page || "").startsWith(p.path)); if (pg) pg.visitors++;
+        src[platformOf(r.utm_source, classifySource({ ...r, page: r.page }), r.fbclid)].visitors++;
+      }
+      for (const r of crows) {
+        const i = LANDING.findIndex((l) => l.isClick(r.detail)); const pg = pages[i];
+        if (pg) { pg.clicks++; if (r.capi_status === "sent") pg.metaSent++; if (r.capi_status === "failed") pg.metaFailed++; }
+        src[platformOf(r.utm_source, r.source || (r.detail === "whatsapp" ? "whatsapp" : ""), "")].clicks++;
+      }
+      for (const p of pages) p.rate = pct(p.clicks, p.visitors);
+      const sources = Object.values(src).filter((x) => x.visitors || x.clicks).map((x) => ({ ...x, rate: pct(x.clicks, x.visitors) }));
+      const clicks = crows.length;
+      return { pages, sources, visitors: vrows.length, clicks, rate: pct(clicks, vrows.length),
+        metaSent: crows.filter((r) => r.capi_status === "sent").length, metaFailed: crows.filter((r) => r.capi_status === "failed").length,
+        metaUntracked: crows.filter((r) => !r.capi_status).length,
+        untagged: (src.meta_unknown.visitors + src.meta_unknown.clicks) > 0 };
+    })();
+
     return {
+      landing,
       days, since, tz: TZ, kpi: k, prev: kp, rates, series, offers, campaigns, states, verticals,
       activity: act.slice(0, 15), setup, followUps, nowVisiting,
       totals: { leads: one("SELECT COUNT(*) n FROM ins_leads").n || 0 },

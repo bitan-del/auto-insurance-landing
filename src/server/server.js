@@ -10351,7 +10351,7 @@ const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, 
 // Leads (name/email/phone/address/start date with TCPA consent) and Data Privacy / Do Not Call requests.
 const leads = createLeads({ db, isAuthed, send, config });
 // Partner offer pages per industry + tracked /out/<offer> redirects.
-const offers = createOffers({ db, isAuthed, send });
+const offers = createOffers({ db, isAuthed, send, config });
 // Admin Home for the affiliate funnel: visitors -> form -> leads -> partner clicks (affiliate-home.js).
 const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, send });
 // Jev compare: which creative / which video will bring more leads. Gemini (full video + sound) and Jev (frames) side by side (jev-compare.js, gemini-video.js).
@@ -32938,7 +32938,7 @@ function homeHtml(j){
     step("dark","Completed leads",k.leads,p.leads,hPct(ra.finishRate)+" of form starts · "+hPct(ra.leadRate)+" of visitors",
       '<span class="b-sub ah-rate" title="Completed forms Meta accepted through the Conversions API (server-side Lead event)">'+hNum(k.metaSent)+' of '+hNum(k.leads)+' sent to Meta (Conversions API)'+(k.metaFailed?' · <b>'+hNum(k.metaFailed)+' failed</b>':'')+'</span>')+
     step("","Partner offer clicks",k.clicks,p.clicks,(ra.clicksPerLead==null?"—":ra.clicksPerLead)+" clicks per lead");
-  return head+tiles+homeTrendHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+homeSetupHtml(j)+homeShortcutsHtml(j);
+  return head+tiles+homeLandingHtml(j)+homeTrendHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+homeSetupHtml(j)+homeShortcutsHtml(j);
 }
 function homeTrendHtml(j){
   var s=j.series||[]; if(!s.length) return "";
@@ -32954,6 +32954,25 @@ function homeTrendHtml(j){
   return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Leads and partner clicks per day</span>'+
     '<span class="ah-key"><i class="l"></i>Leads '+hNum(tl)+'<i class="c"></i>Partner clicks '+hNum(tc)+'</span></div>'+
     '<div class="ah-chart">'+bars+'</div></div>';
+}
+/* Landing pages (/compare-auto-insurance, /your-quotes): visitors -> partner clicks, split by Facebook / Instagram /
+   WhatsApp / other, and how many of those clicks Meta received server-side (Conversions API OfferClick). */
+function homeLandingHtml(j){
+  var L=j.landing; if(!L) return "";
+  var pages='<table class="ah-t"><thead><tr><th>Landing page</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n" title="Clicks Meta accepted through the Conversions API (server-side OfferClick)">Sent to Meta</th></tr></thead><tbody>'+
+    (L.pages||[]).map(function(p){ return '<tr><td><b>'+esc(p.label)+'</b><br><span class="amuted">'+esc(p.path)+'</span></td><td class="n">'+hNum(p.visitors)+'</td><td class="n"><b>'+hNum(p.clicks)+'</b></td><td class="n">'+hPct(p.rate)+'</td>'+
+      '<td class="n">'+hNum(p.metaSent)+(p.metaFailed?' <b style="color:#c0392b">· '+hNum(p.metaFailed)+' failed</b>':'')+'</td></tr>'; }).join("")+
+    '<tr><td><b>All landing pages</b></td><td class="n"><b>'+hNum(L.visitors)+'</b></td><td class="n"><b>'+hNum(L.clicks)+'</b></td><td class="n"><b>'+hPct(L.rate)+'</b></td><td class="n"><b>'+hNum(L.metaSent)+'</b></td></tr></tbody></table>';
+  var srcs=(L.sources||[]);
+  var sources=srcs.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Came from</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th></tr></thead><tbody>'+
+    srcs.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b></td><td class="n">'+hNum(x.visitors)+'</td><td class="n"><b>'+hNum(x.clicks)+'</b></td><td class="n">'+hPct(x.rate)+'</td></tr>'; }).join("")+'</tbody></table>')
+    :'<span class="b-sub">No landing page visits in this period yet.</span>';
+  var notes=[];
+  if(L.metaUntracked) notes.push(hNum(L.metaUntracked)+' click'+(L.metaUntracked===1?' was':'s were')+' made before server-side tracking was added, so Meta only saw them through the browser pixel.');
+  if(L.metaFailed) notes.push('<b>'+hNum(L.metaFailed)+' click'+(L.metaFailed===1?' was':'s were')+' refused by Meta</b>: check the Conversions API token.');
+  if(L.untagged) notes.push('Some Meta traffic has no placement tag, so it can&#39;t be split into Facebook and Instagram. Add <code>utm_source={{site_source_name}}</code> to the ad&#39;s URL parameters.');
+  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Landing page clicks</span><a class="ah-a" href="/admin/leads">All clicks →</a></div>'+
+    pages+sources+(notes.length?'<span class="b-sub" style="display:block;margin-top:10px">'+notes.join('<br>')+'</span>':'')+'</div>';
 }
 function homeOffersHtml(j){
   var o=j.offers||[];
