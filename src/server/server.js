@@ -32891,7 +32891,9 @@ function tileHtml(cls,lbl,kpi,sub){
    /api/admin/home (affiliate-home.js): visitors -> started a form -> completed leads -> partner offer clicks, the daily
    trend, which partner and which ad bring them, top states, live activity and a setup checklist. The old order tiles
    are gone from here; the old store tools still live under the "Old store tools" menu. */
-var HOME={days:7,data:null,at:0,busy:false};
+var HOME={days:7,data:null,at:0,busy:false,all:false};
+try{ HOME.all=localStorage.getItem("srf_home_all")==="1"; }catch(e){}
+function homeAll(v){ HOME.all=!!v; try{ localStorage.setItem("srf_home_all",v?"1":"0"); }catch(e){} renderHome(true); }
 try{ var hd0=Number(localStorage.getItem("srf_home_days")); if(hd0===1||hd0===7||hd0===30) HOME.days=hd0; }catch(e){}
 function homeDays(d){ HOME.days=d; try{ localStorage.setItem("srf_home_days",String(d)); }catch(e){} renderHome(true); }
 async function renderHome(force){
@@ -32900,7 +32902,7 @@ async function renderHome(force){
   if(!force && HOME.data && Date.now()-HOME.at<30000){ return; }
   HOME.busy=true;
   try{
-    var r=await fetch(API+"/api/admin/home?days="+HOME.days,{credentials:"same-origin"});
+    var r=await fetch(API+"/api/admin/home?days="+HOME.days+(HOME.all?"&all=1":""),{credentials:"same-origin"});
     if(r.status===401){ location.href="/admin/login"; return; }
     var j=await r.json();
     if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
@@ -32929,8 +32931,10 @@ function homeHtml(j){
   var prevTxt=j.days===1?"vs the 24 hours before":("vs the "+j.days+" days before");
   var head='<div class="b span4 ah-head"><div class="ah-title"><span class="b-lbl">SmartRateFind · affiliate funnel</span>'+
     '<span class="ah-h">'+hNum(k.leads)+' lead'+(k.leads===1?"":"s")+' and '+hNum(k.clicks)+' partner click'+(k.clicks===1?"":"s")+' in the '+span+'</span>'+
-    '<span class="b-sub"><i class="ah-live"></i>'+hNum(j.nowVisiting)+' on the site now · '+hNum((j.totals||{}).leads)+' leads all time · days counted in US Eastern time</span></div>'+
-    '<div class="ah-seg">'+[1,7,30].map(function(d){ return '<button class="'+(j.days===d?"on":"")+'" onclick="homeDays('+d+')">'+(d===1?"24 hours":d+" days")+'</button>'; }).join("")+'</div></div>';
+    '<span class="b-sub"><i class="ah-live"></i>'+hNum(j.nowVisiting)+' on the site now · '+hNum((j.totals||{}).leads)+' leads all time · days counted in US Eastern time</span>'+
+    (j.realOnly?'<span class="b-sub" style="margin-top:4px">Real traffic only: Meta (Facebook, Instagram, Audience Network) and WhatsApp. Left out: '+hNum((j.hidden||{}).team)+' from India · '+hNum((j.hidden||{}).direct)+' direct or untagged · '+hNum((j.hidden||{}).bots)+' bots · '+hNum((j.hidden||{}).test)+' tests (visits, forms and clicks).</span>':'<span class="b-sub" style="margin-top:4px"><b>Showing all traffic</b>, including India, tests and direct visits.</span>')+'</div>'+
+    '<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end"><div class="ah-seg">'+[1,7,30].map(function(d){ return '<button class="'+(j.days===d?"on":"")+'" onclick="homeDays('+d+')">'+(d===1?"24 hours":d+" days")+'</button>'; }).join("")+'</div>'+
+    '<div class="ah-seg"><button class="'+(j.realOnly?"on":"")+'" onclick="homeAll(false)">Real traffic</button><button class="'+(j.realOnly?"":"on")+'" onclick="homeAll(true)">All traffic</button></div></div></div>';
   var step=function(cls,lbl,n,pv,sub,extra){ return '<div class="b '+cls+'"><span class="b-lbl">'+lbl+'</span><span class="b-kpi">'+hNum(n)+'</span><span class="b-sub">'+hDelta(n,pv)+' '+prevTxt+'</span><span class="b-sub ah-rate">'+sub+'</span>'+(extra||'')+'</div>'; };
   var tiles=
     step("","Visitors",k.visitors,p.visitors,"people who opened a page")+

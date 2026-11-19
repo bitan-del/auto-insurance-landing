@@ -66,25 +66,46 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
   const all = (sql, ...a) => { try { return db.prepare(sql).all(...a); } catch { return []; } };
   const one = (sql, ...a) => { try { return db.prepare(sql).get(...a) || {}; } catch { return {}; } };
 
-  function period(since, until) {
-    const visits = all("SELECT first_seen at, ua, utm_campaign FROM visits WHERE first_seen >= ? AND first_seen < ?", since, until)
-      .filter((r) => !BOT.test(r.ua || ""));
-    const drafts = all("SELECT created_at at, vertical, completed, utm_campaign, utm_content FROM ins_lead_drafts WHERE created_at >= ? AND created_at < ?", since, until);
-    const leads = all("SELECT created_at at, vertical, state, utm_source, utm_campaign, utm_content, session_id, capi_status FROM ins_leads WHERE created_at >= ? AND created_at < ?", since, until);
+  /* Real traffic only (owner, 2026-11-20): every Home number counts Meta (Facebook, Instagram, Audience Network)
+     and WhatsApp traffic, and leaves out India (the team), test tags, bots and direct/untagged hits. A row's
+     country comes from its visit (by session id). ?all=1 shows everything, for checking. */
+  const geoOf = (sid, cache) => {
+    if (!sid) return "";
+    if (cache.has(sid)) return cache.get(sid);
+    const g = one("SELECT geo_country g FROM visits WHERE session_id = ?", sid).g || "";
+    cache.set(sid, g); return g;
+  };
+  function isReal(r, plat, geo, hid) {
+    if (BOT.test(r.ua || "")) { hid.bots++; return false; }
+    if (TEST_TAG.test(r.utm_source || "") || TEST_TAG.test(r.click_id || "")) { hid.test++; return false; }
+    if (TEAM_COUNTRY.test(geo || "")) { hid.team++; return false; }
+    if (plat === "other") { hid.direct++; return false; }
+    return true;
+  }
+  function period(since, until, everything) {
+    const cache = new Map(), hid = { team: 0, test: 0, direct: 0, bots: 0 };
+    const f = (rows, platOf) => everything ? rows : rows.filter((r) => isReal(r, platOf(r), r.geo_country !== undefined ? r.geo_country : geoOf(r.session_id, cache), hid));
+    const visits = f(all("SELECT first_seen at, session_id, ua, utm_campaign, utm_source, utm_medium, fbclid, page, referrer, geo_country FROM visits WHERE first_seen >= ? AND first_seen < ?", since, until)
+      .filter((r) => everything ? !BOT.test(r.ua || "") : true),
+      (r) => platformOf(r.utm_source, classifySource(r), r.fbclid));
+    const bySource = (r) => platformOf(r.utm_source, r.source || "", "");
+    const drafts = f(all("SELECT created_at at, session_id, click_id, vertical, completed, utm_source, utm_campaign, utm_content, ua, source FROM ins_lead_drafts WHERE created_at >= ? AND created_at < ?", since, until), bySource);
+    const leads = f(all("SELECT created_at at, vertical, state, utm_source, utm_campaign, utm_content, session_id, click_id, ua, source, capi_status FROM ins_leads WHERE created_at >= ? AND created_at < ?", since, until), bySource);
     const oclicks = has("ins_offer_clicks")
-      ? all("SELECT created_at at, offer_id, vertical, session_id, utm_campaign, utm_content FROM ins_offer_clicks WHERE created_at >= ? AND created_at < ?", since, until) : [];
+      ? f(all("SELECT created_at at, offer_id, vertical, session_id, click_id, utm_source, utm_campaign, utm_content, ua, source FROM ins_offer_clicks WHERE created_at >= ? AND created_at < ?", since, until), bySource) : [];
     const direct = has("clickouts")
-      ? all("SELECT created_at at, session_id, utm_campaign, utm_content FROM clickouts WHERE outcome = 'sent' AND created_at >= ? AND created_at < ?", since, until) : [];
+      ? f(all("SELECT created_at at, session_id, click_id, utm_source, utm_medium, utm_campaign, utm_content, fbclid, ua FROM clickouts WHERE outcome = 'sent' AND created_at >= ? AND created_at < ?", since, until),
+        (r) => platformOf(r.utm_source, classifySource(r), r.fbclid)) : [];
     const clicks = oclicks.concat(direct.map((r) => ({ ...r, offer_id: "_direct", vertical: "auto-insurance" })));
     const clickers = new Set(clicks.map((r) => r.session_id).filter(Boolean)).size || clicks.length;
-    return { visits, drafts, leads, clicks, clickers };
+    return { visits, drafts, leads, clicks, clickers, hidden: hid };
   }
 
-  function build(days) {
+  function build(days, everything = false) {
     const now = Date.now(), span = days * 86400000;
     const since = new Date(now - span).toISOString(), until = new Date(now + 60000).toISOString();
     const prevSince = new Date(now - 2 * span).toISOString();
-    const cur = period(since, until), prev = period(prevSince, since);
+    const cur = period(since, until, everything), prev = period(prevSince, since, everything);
 
     const kpi = (p) => ({
       visitors: p.visits.length, started: p.drafts.length, leads: p.leads.length,
@@ -103,7 +124,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     // daily series (Eastern days), at least the last 14 days so the 1-day view still has a trend
     const seriesDays = Math.max(days, 14);
     const sSince = new Date(now - seriesDays * 86400000).toISOString();
-    const s = days >= 14 ? cur : period(sSince, until);
+    const s = days >= 14 ? cur : period(sSince, until, everything);
     const keys = [];
     for (let i = seriesDays - 1; i >= 0; i--) keys.push(dayKey(new Date(now - i * 86400000).toISOString()));
     const uniq = [...new Set(keys)];
@@ -222,7 +243,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     })();
 
     return {
-      landing,
+      landing, realOnly: !everything, hidden: cur.hidden,
       days, since, tz: TZ, kpi: k, prev: kp, rates, series, offers, campaigns, states, verticals,
       activity: act.slice(0, 15), setup, followUps, nowVisiting,
       totals: { leads: one("SELECT COUNT(*) n FROM ins_leads").n || 0 },
@@ -236,7 +257,8 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
     const d = Number(new URLSearchParams(url.split("?")[1] || "").get("days"));
     const days = [1, 7, 30].includes(d) ? d : 7;
-    try { send(res, 200, build(days), { "Cache-Control": "no-store" }); }
+    const everything = new URLSearchParams(url.split("?")[1] || "").get("all") === "1";
+    try { send(res, 200, build(days, everything), { "Cache-Control": "no-store" }); }
     catch (e) { console.error("[home] build failed:", e.message); send(res, 500, { error: "Couldn't build the home numbers: " + e.message }); }
     return true;
   }
