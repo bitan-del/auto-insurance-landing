@@ -7763,11 +7763,13 @@ function withMetaPixel(h, where) {
   if (!/^[0-9]{6,20}$/.test(pid) || PIXEL_SKIP.test(String(where || "")) || h.indexOf("fbevents.js") >= 0) return h;
   const low = h.toLowerCase();
   if (low.indexOf("<html") < 0 && low.indexOf("<body") < 0) return h;          // a fragment, not a page
+  // same opt-out rule as the main pages' own pixel: nothing loads for /do-not-sell or Global Privacy Control
   const tag = "<!-- Meta Pixel Code (server.js withMetaPixel) -->\n<script>\n"
+    + "if(!(navigator.globalPrivacyControl===true||/(?:^|;\\s*)trg_optout=1/.test(document.cookie))){\n"
     + "!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};"
     + "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;"
     + "s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');\n"
-    + "fbq('init','" + pid + "');fbq('track','PageView');\n</script>\n"
+    + "fbq('init','" + pid + "');fbq('track','PageView');\n}\n</script>\n"
     + '<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=' + pid + '&ev=PageView&noscript=1"></noscript>\n'
     + "<!-- End Meta Pixel Code -->\n";
   const at = low.indexOf("</head>");
