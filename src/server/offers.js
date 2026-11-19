@@ -105,7 +105,16 @@ export function createOffers({ db, isAuthed, send }) {
     }
     /* /compare-auto-insurance and /your-quotes: the buttons go straight to the landing-page partner link
        (LANDING_OFFER; the page asks its one question itself, so there is no form gate here). Records the click. */
-    if (method === "GET" && (path === "/go/compare" || path === "/go/compare/")) {
+    /* The landing pages fetch this on load, then send the visitor straight to the partner link on tap (no stop
+       at /go/compare) and pre-open connections to the hosts that link redirects through. */
+    if (method === "GET" && path === "/api/landing-offer") {
+      const o = offerById(LANDING_OFFER) || offerById("compare");
+      const ok = o && /^https:\/\//.test(o.url);
+      send(res, 200, ok ? { url: o.url, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "public, max-age=300" });
+      return true;
+    }
+    // GET: the redirect (fallback when the page couldn't load the link). POST ?beacon=1: record only (sendBeacon on tap).
+    if ((method === "GET" || method === "POST") && (path === "/go/compare" || path === "/go/compare/")) {
       const o = offerById(LANDING_OFFER) || offerById("compare");
       if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/auto-insurance" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
@@ -119,6 +128,7 @@ export function createOffers({ db, isAuthed, send }) {
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
         setSource(safeId(q.get("cid")), o.id, q, req, detail);
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
+      if (method === "POST" || q.get("beacon") === "1") { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return true; }
       res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
       return true;

@@ -13,6 +13,25 @@
   <link rel="apple-touch-icon" href="/assets/brand/favicon-192.png?v=5">
   <!-- warm up the connections the age buttons use, so the redirect starts at once -->
   <link rel="preconnect" href="https://fbt.smartratefind.com"><link rel="dns-prefetch" href="https://fbt.smartratefind.com">
+  <!-- Fast click-out: load the partner link on page load, pre-open connections to every host it redirects
+       through, then on tap record the click in the background (sendBeacon) and go straight to the partner. -->
+  <script>window.SRF_GO=(function(){
+    var L=null,opt=navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);
+    function hint(h){try{var l=document.createElement("link");l.rel="preconnect";l.href="https://"+h;document.head.appendChild(l);}catch(e){}}
+    try{fetch("/api/landing-offer").then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
+    function ck(n){var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+n+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}
+    return function(params){
+      var qs=params.toString();
+      if(!L){location.assign("/go/compare?"+qs);return;}
+      var sent=false;try{sent=navigator.sendBeacon&&navigator.sendBeacon("/go/compare?beacon=1&"+qs);}catch(e){}
+      if(!sent){try{fetch("/go/compare?beacon=1&"+qs,{method:"POST",keepalive:true}).catch(function(){});}catch(e){}}
+      var u=L.url;
+      if(!opt){try{var x=new URL(u),fbp=ck("_fbp"),fbc=ck("_fbc");
+        if(/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp))x.searchParams.set("fbp",fbp);
+        if(/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc))x.searchParams.set("fbc",fbc);u=x.toString();}catch(e){}}
+      location.assign(u);
+    };
+  })();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <style>
@@ -199,7 +218,7 @@
         var u=new URLSearchParams({age:age,cid:cid,sid:window.NH_SID||""});
         KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
         try{if(window.fbq&&!fbOptedOut())fbq("trackCustom","OfferClick",{content_name:"compare_age_clickout",age_range:age},{eventID:cid});}catch(e){}
-        location.assign("/go/compare?"+u.toString());   // no waiting: the pixel call above is already queued
+        window.SRF_GO(u);   // no waiting: the pixel call above is already queued
       });
     });
     // coming back with the browser's back button: buttons work again

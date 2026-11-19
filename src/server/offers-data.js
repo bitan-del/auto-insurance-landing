@@ -14,6 +14,8 @@ export const VERTICALS = {
     disclosure: "Rates, coverage and savings are set by each insurer or partner and depend on your driving profile, vehicle and location. SmartRateFind is not an insurance company or agent.",
     offers: [
       { id: "fastinsurerates", name: "FastInsureRates", url: "https://fbt.smartratefind.com/exOndy1s", cta: "Compare Free Quotes",
+        // hosts the tracking link redirects through (checked 2026-11-19); landing pages pre-open connections to them
+        warm: ["wetlandaerowillow.com", "no2ci5lis.com", "www.fastinsurerates.com"],
         monogram: "FR", badge: "Comparison site",
         tagline: "Answer a few quick questions and compare quotes from several insurers. Free, and you never have to buy.",
         features: ["One short form, then quotes from several insurers", "Free to compare, no obligation", "You buy from the insurer you pick, if any"],
