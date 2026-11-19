@@ -103,7 +103,8 @@ export function createOffers({ db, isAuthed, send }) {
           offer_id: o.id, vertical: o.vertical, click_id: safeId(q.get("cid")), session_id: safeId(q.get("sid")),
           utm_source: clip(q.get("utm_source")), utm_campaign: clip(q.get("utm_campaign"), 200), utm_content: clip(q.get("utm_content"), 200),
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
-        if (age) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run("age " + age, safeId(q.get("cid")), o.id);
+        const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : "";   // /your-quotes sends from=whatsapp
+        if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Last-step page for people who already chatted with us on WhatsApp: one button -> /go/compare
+       (server records the click as "whatsapp" and sends them to our Compare.com partner link).
+       Nothing personal is read from the URL or stored here. Kept out of search results. -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>Your Quotes Are Ready · SmartRateFind</title>
+  <meta name="description" content="One last step: see your car insurance quotes.">
+  <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
+  <link rel="apple-touch-icon" href="/assets/brand/favicon-192.png?v=5">
+  <link rel="preconnect" href="https://fbt.smartratefind.com"><link rel="dns-prefetch" href="https://fbt.smartratefind.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <style>
+    :root{--navy:#15142A;--navy-2:#1E1C4A;--lav:#A89FFF;--lav-d:#5B4CF0;--go:#1FB860;--go-d:#138A45;--ink:#15142A;--muted:#5b5677;--line:#E6E5F2}
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.5;
+      background:radial-gradient(600px 360px at 50% -5%,rgba(139,128,255,.35),transparent 70%),linear-gradient(180deg,var(--navy) 0%,var(--navy-2) 100%);
+      display:flex;flex-direction:column;min-height:100vh}
+    main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px 16px 28px}
+    .logo{display:block;height:22px;width:auto;margin:0 auto 22px}
+    .card{width:100%;max-width:440px;background:#fff;border-radius:28px;padding:26px 22px 22px;box-shadow:0 30px 70px rgba(5,0,30,.45);text-align:center}
+
+    /* step tracker: the visitor is on the last step */
+    .track{display:flex;align-items:flex-start;justify-content:center;gap:0;margin:0 0 22px;padding:0;list-style:none}
+    .track li{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#8a86a3;position:relative}
+    .track li:not(:last-child)::after{content:"";position:absolute;top:15px;left:calc(50% + 18px);right:calc(-50% + 18px);height:3px;border-radius:3px;background:var(--go)}
+    .dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px}
+    .done .dot{background:var(--go);color:#fff}
+    .done{color:#2d2a45}
+    .now .dot{background:#fff;color:var(--lav-d);border:3px solid var(--lav-d);box-shadow:0 0 0 5px rgba(91,76,240,.15)}
+    .now{color:var(--lav-d)}
+    .dot svg{width:16px;height:16px}
+
+    .wa{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#138A45;background:#E7F8EE;border-radius:99px;padding:6px 12px}
+    .wa svg{width:16px;height:16px}
+    h1{margin:12px 0 6px;font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:800}
+    .sub{margin:0 0 20px;color:var(--muted);font-size:15.5px}
+
+    /* "matching" moment, then the button */
+    .match{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px;font-size:14px;font-weight:700;color:#3f3b5c;min-height:22px}
+    .spin{width:18px;height:18px;border-radius:50%;border:3px solid #E3E0FF;border-top-color:var(--lav-d);animation:sp .8s linear infinite}
+    @keyframes sp{to{transform:rotate(360deg)}}
+    .match.ok .spin{display:none}
+    .match .tick{display:none;width:20px;height:20px;color:var(--go)}
+    .match.ok .tick{display:block}
+    .bar{height:6px;border-radius:6px;background:#EEEDF7;overflow:hidden;margin:-6px 0 18px}
+    .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--lav-d),var(--go));border-radius:6px;transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
+
+    .cta{appearance:none;border:0;cursor:pointer;width:100%;font:inherit;font-weight:800;font-size:19px;color:#fff;border-radius:18px;padding:18px 16px;
+      display:flex;align-items:center;justify-content:center;gap:10px;
+      background:linear-gradient(180deg,#27CC6C,var(--go));box-shadow:0 5px 0 var(--go-d),0 14px 28px rgba(31,184,96,.3);transition:transform .12s,box-shadow .12s,filter .12s}
+    .cta svg{width:20px;height:20px}
+    .cta:hover{filter:brightness(1.06);transform:translateY(-2px)}
+    .cta:active{transform:translateY(3px);box-shadow:0 1px 0 var(--go-d)}
+    .cta[disabled]{opacity:.7;cursor:default;transform:none}
+    .cta.pulse{animation:pu 1.8s ease-in-out 1.7s 3}
+    @keyframes pu{0%,100%{box-shadow:0 5px 0 var(--go-d),0 14px 28px rgba(31,184,96,.3)}50%{box-shadow:0 5px 0 var(--go-d),0 0 0 10px rgba(31,184,96,.18)}}
+    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:14px 0 0;padding:0;list-style:none;font-size:13px;font-weight:700;color:#2d2a45}
+    .ticks li{display:inline-flex;align-items:center;gap:5px}
+    .ticks svg{width:16px;height:16px;color:var(--go)}
+    .fine{margin:16px auto 0;max-width:440px;font-size:11.5px;color:#BDB9DA;text-align:center}
+    .fine a{color:#E6E4F7}
+    footer{padding:0 16px 22px;text-align:center;font-size:11.5px;color:#9b97bd}
+    footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-bottom:6px}
+    footer a{color:#C9C6E3;text-decoration:none}
+  </style>
+  <script>function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}</script>
+</head>
+<body>
+  <main>
+    <img class="logo" src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="200" height="22">
+    <div class="card">
+      <ol class="track" aria-label="Progress">
+        <li class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Chat</li>
+        <li class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Your details</li>
+        <li class="now" aria-current="step"><span class="dot">3</span>Your quotes</li>
+      </ol>
+
+      <span class="wa"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3.9 2.5c.1.2 1.6 2.5 4 3.5 1.5.6 2.1.7 2.8.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.6-.3z"/></svg>Thanks for chatting with us</span>
+      <h1>One last step</h1>
+      <p class="sub">See your car insurance quotes and check if you can pay less.</p>
+
+      <div class="match" id="match" aria-live="polite"><span class="spin" aria-hidden="true"></span>
+        <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6"/></svg>
+        <span id="mtext">Getting your quotes page ready…</span></div>
+      <div class="bar"><i id="bar"></i></div>
+
+      <button type="button" class="cta pulse" id="go">See my quotes
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <ul class="ticks">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Free</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No obligation</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
+      </ul>
+    </div>
+    <p class="fine">All details about our partners and how we work are in our Privacy Policy. <a href="/privacy#partners-disclosure">Click here to read</a>.</p>
+  </main>
+  <footer>
+    <nav aria-label="Footer"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/contact">Contact</a></nav>
+    &copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318
+  </footer>
+
+  <!-- Visit tracker (shares nh_sid with the other landing pages; utm_source defaults to whatsapp) -->
+  <script>(function(){try{
+    var sid="";try{sid=localStorage.getItem("nh_sid")||localStorage.getItem("nh_sid_p")||"";}catch(e){}
+    if(!sid){sid="nh_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+    try{localStorage.setItem("nh_sid",sid);}catch(e){}
+    window.NH_SID=sid;
+    var q=new URLSearchParams(location.search),maxScroll=0;
+    function send(ev,b){var body=JSON.stringify({sessionId:sid,event:ev,scroll:maxScroll,page:location.pathname,referrer:document.referrer||"",ua:navigator.userAgent,screen:{w:screen.width,h:screen.height,dpr:window.devicePixelRatio||1},utm_source:q.get("utm_source")||"whatsapp",utm_medium:q.get("utm_medium")||"chat",utm_campaign:q.get("utm_campaign")||"",utm_term:q.get("utm_term")||"",utm_content:q.get("utm_content")||"",fbclid:q.get("fbclid")||"",gclid:"",msclkid:""});
+      try{if(b&&navigator.sendBeacon)navigator.sendBeacon("/api/track",new Blob([body],{type:"application/json"}));else fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});}catch(e){}}
+    send("pageview");
+    setInterval(function(){if(document.visibilityState==="visible")send("heartbeat");},25000);
+    window.addEventListener("pagehide",function(){send("exit",true);});
+  }catch(e){}})();</script>
+
+  <script>(function(){
+    document.getElementById("yr").textContent=String(new Date().getFullYear());
+    // a short "matching" moment so the page feels like the next step of the chat
+    var bar=document.getElementById("bar"),m=document.getElementById("match"),t=document.getElementById("mtext");
+    requestAnimationFrame(function(){bar.style.width="100%";});
+    setTimeout(function(){m.classList.add("ok");t.textContent="Your quotes page is ready";},1600);
+    var q=new URLSearchParams(location.search),KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"];
+    document.getElementById("go").addEventListener("click",function(){
+      var b=this,cid="wa_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      b.disabled=true;b.firstChild.nodeValue="Opening your quotes… ";
+      var u=new URLSearchParams({from:"whatsapp",cid:cid,sid:window.NH_SID||"",utm_source:q.get("utm_source")||"whatsapp"});
+      KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
+      try{if(window.fbq&&!fbOptedOut())fbq("trackCustom","OfferClick",{content_name:"whatsapp_quotes_clickout"},{eventID:cid});}catch(e){}
+      location.assign("/go/compare?"+u.toString());
+    });
+    window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
+  })();</script>
+</body>
+</html>

@@ -10330,6 +10330,9 @@ const PAGES = {
   // one-question ad landing page (age range -> Compare.com partner link via /go/compare)
   "/compare-auto-insurance": "compare-auto-insurance.html",
   "/compare-auto-insurance/": "compare-auto-insurance.html",
+  // last step for people who already chatted with us on WhatsApp (one button -> Compare.com via /go/compare)
+  "/your-quotes": "your-quotes.html",
+  "/your-quotes/": "your-quotes.html",
 };
 
 /* Test-net sim's live paper trading: read-only calls on the real creatives, graded later. See adpaper.js. */
