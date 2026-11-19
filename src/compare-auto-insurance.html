@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Ad landing page: one question (age range) -> /go/compare (server records the click and sends the
-       visitor to our Compare.com partner link). Kept out of search results. -->
+       visitor to our partner link). Kept out of search results. -->
   <meta name="robots" content="noindex, nofollow">
   <title>See If You Can Pay Less for Car Insurance · SmartRateFind</title>
   <meta name="description" content="Tap your age range and compare car insurance rates in your area. Free, no obligation.">
@@ -101,7 +101,7 @@
     @media (max-width:400px){ .chip{display:none} }
   </style>
   <script>
-    /* Meta events. The partner click is "OfferClick" (not a Lead): the lead happens on Compare.com.
+    /* Meta events. The partner click is "OfferClick" (not a Lead): the lead happens on the partner's site.
        Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
     function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
   </script>
@@ -150,7 +150,7 @@
       <h2>How it works</h2>
       <div class="steps">
         <div><b>Tap your age</b><span>Pick yours at the top of this page.</span></div>
-        <div><b>Answer a few more</b><span>About your car and driving, on our partner Compare.com.</span></div>
+        <div><b>Answer a few more</b><span>About your car and driving, on our partner FastInsureRates.</span></div>
         <div><b>Compare and decide</b><span>See your quotes side by side and pick the best one.</span></div>
       </div>
     </div>
@@ -162,7 +162,7 @@
         <img src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="200" height="22">
         <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       </div>
-      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to Compare.com, our partner, where you answer the rest of the questions and see quotes. SmartRateFind is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner. Quotes and rates are provided by the insurers. For US residents aged 18 or older who currently have car insurance.</p>
+      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to FastInsureRates, our partner, where you answer the rest of the questions and see quotes. SmartRateFind is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner. Quotes and rates are provided by the insurers. For US residents aged 18 or older who currently have car insurance.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
@@ -185,7 +185,7 @@
     window.addEventListener("pagehide",function(){send("exit",true);});
   }catch(e){}})();</script>
 
-  <!-- Age range -> /go/compare (records the click with the age, then the Compare.com partner link) -->
+  <!-- Age range -> /go/compare (records the click with the age, then the partner link) -->
   <script>(function(){
     var now=new Date();
     document.getElementById("yr").textContent=String(now.getFullYear());

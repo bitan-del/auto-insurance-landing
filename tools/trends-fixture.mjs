@@ -193,3 +193,25 @@ test("final page: offer links, carriers, networks and call numbers are read", as
   const own = analyzePage('<a href="https://www.progressive.com/x">Progressive</a>', new URL("https://www.progressive.com/"));
   assert.deepEqual(own.brands, [], "a carrier naming itself is not a partner");
 });
+
+test("lead source: WhatsApp vs Meta ads vs other", async () => {
+  const { classifySource, sourceFor } = await import("../src/server/lead-source.js");
+  assert.equal(classifySource({ utm_source: "whatsapp" }), "whatsapp");
+  assert.equal(classifySource({ utm_source: "WA" }), "whatsapp");
+  assert.equal(classifySource({ detail: "whatsapp" }), "whatsapp");
+  assert.equal(classifySource({ page: "https://smartratefind.com/your-quotes?x=1" }), "whatsapp");
+  assert.equal(classifySource({ referrer: "https://wa.me/" }), "whatsapp");
+  assert.equal(classifySource({ utm_source: "whatsapp", fbclid: "abc" }), "whatsapp", "explicit WhatsApp tag wins");
+  assert.equal(classifySource({ fbclid: "IwAR123" }), "meta");
+  assert.equal(classifySource({ fbc: "fb.1.1700000000000.IwAR123" }), "meta");
+  assert.equal(classifySource({ utm_source: "facebook" }), "meta");
+  assert.equal(classifySource({ utm_source: "ig" }), "meta");
+  assert.equal(classifySource({ referrer: "https://www.facebook.com/" }), "other", "organic social without an ad click is not an ad");
+  assert.equal(classifySource({ utm_source: "google" }), "other");
+  assert.equal(classifySource({}), "other");
+  // first touch from the visit fills in what the row lacks; the page address is read too
+  const fake = { prepare: () => ({ get: (sid) => (sid === "s1" ? { utm_source: "", fbclid: "IwAR9", referrer: "", page: "/auto-insurance" } : undefined) }) };
+  assert.equal(sourceFor(fake, { session_id: "s1" }), "meta");
+  assert.equal(sourceFor(fake, { session_id: "s2", page: "https://smartratefind.com/auto-insurance?utm_source=whatsapp" }), "whatsapp");
+  assert.equal(sourceFor(fake, { session_id: "s2" }), "other");
+});

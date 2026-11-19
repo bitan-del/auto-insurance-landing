@@ -11,6 +11,7 @@ import crypto from "node:crypto";
 import { VERTICALS, offerById } from "./offers-data.js";
 import { completedVerticals, isOptedOut } from "./leads.js";
 import { readCookie } from "./capi.js";
+import { sourceFor } from "./lead-source.js";
 
 // Offers are shown only after that industry's form is done (cookie srf_ok). Visitors who opted out of
 // selling/sharing (or send GPC) skip the form: CCPA forbids treating them worse for using that right.
@@ -31,6 +32,8 @@ function withMetaIds(dest, req) {
     return u.toString();
   } catch { return dest; }
 }
+// The partner the landing pages (/compare-auto-insurance, /your-quotes) send people to. An id from offers-data.js.
+const LANDING_OFFER = "fastinsurerates";
 const clip = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const safeId = (v) => (/^[A-Za-z0-9_-]{1,80}$/.test(String(v || "")) ? String(v) : "");
 
@@ -39,7 +42,15 @@ export function createOffers({ db, isAuthed, send }) {
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, offer_id TEXT, vertical TEXT, click_id TEXT, session_id TEXT,
     utm_source TEXT, utm_campaign TEXT, utm_content TEXT, ip TEXT, ua TEXT)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_insoffer_at ON ins_offer_clicks(created_at)");
-  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN detail TEXT"); } catch {}   // e.g. the age range picked on /compare-auto-insurance
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN detail TEXT"); } catch {}
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN source TEXT"); } catch {}   // whatsapp | meta | other (lead-source.js)
+  // where a partner click came from: the click's own tags, the Meta click cookie, then the visit's first touch
+  const setSource = (cid, offerId, q, req, detail) => {
+    if (!cid) return;
+    try { db.prepare("UPDATE ins_offer_clicks SET source = ? WHERE click_id = ? AND offer_id = ?").run(
+      sourceFor(db, { utm_source: q.get("utm_source"), utm_medium: q.get("utm_medium"), fbclid: q.get("fbclid"), fbc: readCookie(req, "_fbc"),
+        session_id: q.get("sid"), detail, referrer: req.headers.referer }), cid, offerId); } catch {}
+  };   // e.g. the age range picked on /compare-auto-insurance
   const qClick = db.prepare(`INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id,
     utm_source, utm_campaign, utm_content, ip, ua) VALUES (:id, :created_at, :offer_id, :vertical, :click_id, :session_id,
     :utm_source, :utm_campaign, :utm_content, :ip, :ua)`);
@@ -86,15 +97,16 @@ export function createOffers({ db, isAuthed, send }) {
           offer_id: o.id, vertical: o.vertical, click_id: safeId(q.get("cid")), session_id: safeId(q.get("sid")),
           utm_source: clip(q.get("utm_source")), utm_campaign: clip(q.get("utm_campaign"), 200), utm_content: clip(q.get("utm_content"), 200),
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
+        setSource(safeId(q.get("cid")), o.id, q, req, "");
       } catch (e) { console.error("[offers] click record failed:", e.message); }
       res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
       return true;
     }
-    /* /compare-auto-insurance: the age-range buttons go straight to the Compare.com partner link (that
-       landing page asks its one question itself, so there is no form gate here). Records the click. */
+    /* /compare-auto-insurance and /your-quotes: the buttons go straight to the landing-page partner link
+       (LANDING_OFFER; the page asks its one question itself, so there is no form gate here). Records the click. */
     if (method === "GET" && (path === "/go/compare" || path === "/go/compare/")) {
-      const o = offerById("compare");
+      const o = offerById(LANDING_OFFER) || offerById("compare");
       if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/auto-insurance" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
       const age = ["18-34", "35-44", "45-54", "55-64", "65+"].includes(q.get("age")) ? q.get("age") : "";
@@ -105,6 +117,7 @@ export function createOffers({ db, isAuthed, send }) {
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
         const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : "";   // /your-quotes sends from=whatsapp
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
+        setSource(safeId(q.get("cid")), o.id, q, req, detail);
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();

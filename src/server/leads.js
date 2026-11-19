@@ -17,6 +17,7 @@
 import { withHeader } from "./panel-header.js";
 import crypto from "node:crypto";
 import { readCookie, sendCapiEvent } from "./capi.js";
+import { sourceFor, backfillSources } from "./lead-source.js";
 
 export const RETENTION_DAYS = 730;   // 24 months, as stated in the Privacy Policy
 
@@ -77,7 +78,7 @@ export function createLeads({ db, isAuthed, send, config }) {
     consent_version TEXT, consent_text TEXT, consent_at TEXT, ip TEXT, ua TEXT, page TEXT,
     utm_source TEXT, utm_campaign TEXT, utm_content TEXT,
     dnc INTEGER DEFAULT 0, optout INTEGER DEFAULT 0)`);
-  for (const col of ["vertical TEXT", "answers TEXT", "capi_status TEXT", "capi_error TEXT"]) { try { db.exec("ALTER TABLE ins_leads ADD COLUMN " + col); } catch {} }
+  for (const col of ["vertical TEXT", "answers TEXT", "capi_status TEXT", "capi_error TEXT", "source TEXT"]) { try { db.exec("ALTER TABLE ins_leads ADD COLUMN " + col); } catch {} }
   db.exec("CREATE INDEX IF NOT EXISTS idx_insleads_at ON ins_leads(created_at)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_insleads_email ON ins_leads(email)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_insleads_phone ON ins_leads(phone)");
@@ -88,6 +89,7 @@ export function createLeads({ db, isAuthed, send, config }) {
     first_name TEXT, last_name TEXT, email TEXT, phone TEXT, address1 TEXT, address2 TEXT, city TEXT, state TEXT, zip TEXT,
     insured TEXT, start_when TEXT, answers TEXT, utm_source TEXT, utm_campaign TEXT, utm_content TEXT, ip TEXT, ua TEXT)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_insdrafts_upd ON ins_lead_drafts(updated_at)");
+  try { db.exec("ALTER TABLE ins_lead_drafts ADD COLUMN source TEXT"); } catch {}   // whatsapp | meta | other (lead-source.js)
   db.exec(`CREATE TABLE IF NOT EXISTS ins_privacy_requests (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, types TEXT, last_name TEXT, email TEXT, phone TEXT,
     matched INTEGER DEFAULT 0, ip TEXT, ua TEXT, status TEXT DEFAULT 'received')`);
@@ -134,7 +136,7 @@ export function createLeads({ db, isAuthed, send, config }) {
 
   function leadsList() {
     return db.prepare(`SELECT created_at, vertical, answers, first_name, last_name, email, phone, address1, address2, city, state, zip, insured,
-      start_when, start_date, consent_version, utm_source, utm_campaign, utm_content, dnc, optout
+      start_when, start_date, consent_version, utm_source, utm_campaign, utm_content, dnc, optout, source
       FROM ins_leads ORDER BY created_at DESC LIMIT 500`).all();
   }
   function counts() {
@@ -177,11 +179,12 @@ export function createLeads({ db, isAuthed, send, config }) {
         answers: JSON.stringify(answers), utm_source: clip(b.utm_source, 120), utm_campaign: clip(b.utm_campaign, 200),
         utm_content: clip(b.utm_content, 200), ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300),
       };
+      row.source = sourceFor(db, { utm_source: row.utm_source, session_id: row.session_id, page: req.headers.referer, fbc: readCookie(req, "_fbc") });
       try {
         db.prepare(`INSERT INTO ins_lead_drafts (draft_id, created_at, updated_at, vertical, last_step, steps_done, session_id, click_id,
-          first_name, last_name, email, phone, address1, address2, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, utm_content, ip, ua)
+          first_name, last_name, email, phone, address1, address2, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, utm_content, ip, ua, source)
           VALUES (:draft_id, :now, :now, :vertical, :last_step, :steps_done, :session_id, :click_id, :first_name, :last_name, :email, :phone,
-          :address1, :address2, :city, :state, :zip, :insured, :start_when, :answers, :utm_source, :utm_campaign, :utm_content, :ip, :ua)
+          :address1, :address2, :city, :state, :zip, :insured, :start_when, :answers, :utm_source, :utm_campaign, :utm_content, :ip, :ua, :source)
           ON CONFLICT(draft_id) DO UPDATE SET updated_at=:now, last_step=:last_step,
             steps_done=MAX(steps_done, :steps_done),
             first_name=COALESCE(NULLIF(:first_name,''), first_name), last_name=COALESCE(NULLIF(:last_name,''), last_name),
@@ -235,6 +238,8 @@ export function createLeads({ db, isAuthed, send, config }) {
           utm_source: clip(b.utm_source, 120), utm_campaign: clip(b.utm_campaign, 200), utm_content: clip(b.utm_content, 200),
           vertical, answers: JSON.stringify(answers),
         });
+        db.prepare("UPDATE ins_leads SET source = ? WHERE id = ?").run(sourceFor(db, { utm_source: b.utm_source, session_id: clip(b.sid, 80),
+          page: req.headers.referer, fbc: readCookie(req, "_fbc") }), leadId);
         if (/^dr_[A-Za-z0-9_-]{8,40}$/.test(b.draft_id || "")) db.prepare("UPDATE ins_lead_drafts SET completed = 1, updated_at = ? WHERE draft_id = ?").run(now, b.draft_id);
       } catch (e) { console.error("[leads] insert failed:", e.message); send(res, 500, { ok: false }); return true; }
       // remember (in this browser) which industries' forms are done, so their offer pages open
@@ -303,25 +308,35 @@ export function createLeads({ db, isAuthed, send, config }) {
     }
     if (method === "GET" && path === "/api/admin/leads") {
       if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
+      backfillSources(db, "ins_leads", "id", ["utm_source", "session_id", "page"]);
+      backfillSources(db, "ins_lead_drafts", "draft_id", ["utm_source", "session_id"]);
+      try { backfillSources(db, "ins_offer_clicks", "id", ["utm_source", "session_id", "detail"]); } catch {}
       const requests = db.prepare("SELECT created_at, types, last_name, email, phone, matched, status FROM ins_privacy_requests ORDER BY created_at DESC LIMIT 200").all();
       const drafts = db.prepare(`SELECT created_at, updated_at, vertical, last_step, steps_done, first_name, last_name, email, phone,
-        address1, city, state, zip, insured, start_when, answers, utm_source, utm_campaign FROM ins_lead_drafts
+        address1, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, source FROM ins_lead_drafts
         WHERE completed = 0 ORDER BY updated_at DESC LIMIT 500`).all();
       const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
       const funnel = db.prepare(`SELECT vertical, COUNT(*) started, SUM(completed) completed,
         SUM(email <> '') with_email, SUM(phone <> '') with_phone FROM ins_lead_drafts WHERE created_at >= ? GROUP BY vertical`).all(since30);
       let clicks = [], clicksBy = [];
       try {
-        clicks = db.prepare(`SELECT created_at, vertical, offer_id, utm_source, utm_campaign FROM ins_offer_clicks ORDER BY created_at DESC LIMIT 200`).all();
+        clicks = db.prepare(`SELECT created_at, vertical, offer_id, utm_source, utm_campaign, detail, source FROM ins_offer_clicks ORDER BY created_at DESC LIMIT 200`).all();
         clicksBy = db.prepare(`SELECT vertical, offer_id, COUNT(*) clicks FROM ins_offer_clicks WHERE created_at >= ? GROUP BY vertical, offer_id ORDER BY clicks DESC`).all(since30);
       } catch {}
-      send(res, 200, { counts: counts(), leads: leadsList(), drafts, funnel, clicks, clicksBy, requests, retentionDays: RETENTION_DAYS }, { "Cache-Control": "no-store" });
+      // where leads come from (WhatsApp vs Meta ads vs other), last 30 days
+      const by = (sql) => { const o = { whatsapp: 0, meta: 0, other: 0 }; try { for (const r of db.prepare(sql).all(since30)) o[r.source in o ? r.source : "other"] += r.n; } catch {} return o; };
+      const sources = {
+        leads: by("SELECT COALESCE(source,'other') source, COUNT(*) n FROM ins_leads WHERE created_at >= ? GROUP BY 1"),
+        drafts: by("SELECT COALESCE(source,'other') source, COUNT(*) n FROM ins_lead_drafts WHERE completed = 0 AND created_at >= ? GROUP BY 1"),
+        clicks: by("SELECT COALESCE(source,'other') source, COUNT(*) n FROM ins_offer_clicks WHERE created_at >= ? GROUP BY 1"),
+      };
+      send(res, 200, { counts: counts(), leads: leadsList(), drafts, funnel, clicks, clicksBy, requests, sources, retentionDays: RETENTION_DAYS }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "GET" && path === "/api/admin/drafts.csv") {
       if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
       const rows = db.prepare(`SELECT created_at, updated_at, vertical, last_step, steps_done, completed, first_name, last_name, email, phone,
-        address1, address2, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, utm_content FROM ins_lead_drafts ORDER BY updated_at DESC`).all();
+        address1, address2, city, state, zip, insured, start_when, answers, source, utm_source, utm_campaign, utm_content FROM ins_lead_drafts ORDER BY updated_at DESC`).all();
       const cols = rows.length ? Object.keys(rows[0]) : ["created_at"];
       res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store",
         "Content-Disposition": `attachment; filename="smartratefind-partial-forms-${new Date().toISOString().slice(0, 10)}.csv"` });
@@ -331,7 +346,7 @@ export function createLeads({ db, isAuthed, send, config }) {
     if (method === "GET" && path === "/api/admin/leads.csv") {
       if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
       const rows = db.prepare(`SELECT created_at, vertical, answers, first_name, last_name, email, phone, address1, address2, city, state, zip, insured,
-        start_when, start_date, consent_version, consent_at, ip, utm_source, utm_campaign, utm_content, dnc, optout
+        start_when, start_date, consent_version, consent_at, ip, source, utm_source, utm_campaign, utm_content, dnc, optout
         FROM ins_leads ORDER BY created_at DESC`).all();
       const cols = rows.length ? Object.keys(rows[0]) : ["created_at"];
       const out = [cols.join(",")].concat(rows.map((r) => cols.map((c) => csvCell(r[c])).join(","))).join("\n");
@@ -368,10 +383,20 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
   .tag{display:inline-block;padding:1px 7px;font-size:11px;border-radius:99px;background:#eee;margin-right:4px}
   .tag.ok{background:#e3f4e8;color:#1d7a3a}.tag.no{background:#fff4e5;color:#7a4a00}.tag.bad{background:#fbe9e5;color:#b4452b}
   .muted{color:#888}.hint{font-size:12px;color:#666;margin:-4px 0 12px}
+  .src{display:inline-block;padding:1px 8px;font-size:11px;font-weight:700;border-radius:99px;white-space:nowrap}
+  .src-whatsapp{background:#e3f7ea;color:#127a3b}.src-meta{background:#e6edfd;color:#1c4fbf}.src-other{background:#eee;color:#555}
+  .sf{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+  .sf button{border:1px solid #ccc;background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .sf button.on{background:#111;color:#fff;border-color:#111}
+  #srcTbl td.n b{font-size:16px}
 </style></head><body>
 <!--FERUM_HEADER-->
 <main>
   <div class="kpis" id="kpis"></div>
+  <section class="card"><h2>Where leads come from · 30 days</h2>
+    <p class="hint"><b>WhatsApp</b>: reached us from a WhatsApp chat (links tagged utm_source=whatsapp, or the /your-quotes page). <b>Meta ads</b>: clicked a Facebook or Instagram ad straight to our pages. <b>Other</b>: everything else.</p>
+    <div class="tbl"><table id="srcTbl"></table></div>
+    <div class="sf" id="sf" style="margin-top:12px"></div></section>
   <section class="card"><h2>Form funnel by industry · 30 days</h2><div class="tbl"><table id="funnel"></table></div></section>
   <section class="card"><h2>Partial forms (not finished) <a href="/api/admin/drafts.csv">Download CSV</a></h2>
     <p class="hint">Saved step by step as people fill the forms. <b>No consent was given</b>: use these for email follow-up only, never calls or texts. Opted-out visitors are never saved.</p>
@@ -400,7 +425,19 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
     rows.forEach(function(r){var tr=document.createElement("tr");fill(tr,r);el.appendChild(tr);});}
   function kpi(l,v){var d=document.createElement("div");d.className="kpi";var b=document.createElement("b");b.textContent=v;var s=document.createElement("span");s.textContent=l;d.appendChild(b);d.appendChild(s);return d;}
   function t(x){return x?new Date(x).toLocaleString():"—";}
+  var SRC={whatsapp:"WhatsApp",meta:"Meta ads",other:"Other"},SF="",LAST=null;
+  function src(tr,s){var td=document.createElement("td");var b=document.createElement("span");s=SRC[s]?s:"other";b.className="src src-"+s;b.textContent=SRC[s];td.appendChild(b);tr.appendChild(td);}
+  function only(rows){return SF?rows.filter(function(r){return (SRC[r.source]?r.source:"other")===SF;}):rows;}
   function render(d){
+    LAST=d;
+    var S=d.sources||{leads:{},drafts:{},clicks:{}};
+    table($("srcTbl"),["","WhatsApp","Meta ads","Other","Total"],[["Completed leads",S.leads],["Partial forms",S.drafts],["Partner clicks",S.clicks]],function(tr,r){
+      cell(tr,r[0]);var tot=(r[1].whatsapp||0)+(r[1].meta||0)+(r[1].other||0);
+      ["whatsapp","meta","other"].forEach(function(s){var td=cell(tr,"","n");var b=document.createElement("b");b.textContent=String(r[1][s]||0);td.textContent="";td.appendChild(b);
+        if(tot){var sp=document.createElement("span");sp.className="muted";sp.textContent=" "+Math.round((r[1][s]||0)/tot*100)+"%";td.appendChild(sp);}});
+      cell(tr,tot,"n");});
+    var sf=$("sf");sf.textContent="";[["","All sources"],["whatsapp","Only WhatsApp"],["meta","Only Meta ads"],["other","Only other"]].forEach(function(x){
+      var b=document.createElement("button");b.type="button";b.textContent=x[1];if(SF===x[0])b.className="on";b.onclick=function(){SF=x[0];render(LAST);};sf.appendChild(b);});
     var k=$("kpis");k.textContent="";
     var started=d.funnel.reduce(function(a,r){return a+r.started;},0);
     k.appendChild(kpi("Completed leads today",d.counts.today));k.appendChild(kpi("Completed · 30 days",d.counts.d30));
@@ -410,19 +447,19 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
     table($("funnel"),["Industry","Started","Gave email","Gave phone","Completed","Completion"],d.funnel,function(tr,r){
       cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.started,"n");cell(tr,r.with_email,"n");cell(tr,r.with_phone,"n");cell(tr,r.completed,"n");
       cell(tr,r.started?Math.round(r.completed/r.started*100)+"%":"—","n");});
-    table($("drafts"),["Last update","Industry","Reached step","Name","Email","Phone","ZIP","Address","Answers","Source","Campaign",""],d.drafts,function(tr,r){
-      cell(tr,t(r.updated_at));cell(tr,LBL[r.vertical]||r.vertical);cell(tr,(r.last_step||"").replace(/^q_/,"")+" ("+r.steps_done+")");
+    table($("drafts"),["Last update","Came from","Industry","Reached step","Name","Email","Phone","ZIP","Address","Answers","Source","Campaign",""],only(d.drafts),function(tr,r){
+      cell(tr,t(r.updated_at));src(tr,r.source);cell(tr,LBL[r.vertical]||r.vertical);cell(tr,(r.last_step||"").replace(/^q_/,"")+" ("+r.steps_done+")");
       cell(tr,[r.first_name,r.last_name].filter(Boolean).join(" "));cell(tr,r.email);cell(tr,r.phone);cell(tr,r.zip);
       cell(tr,[r.address1,r.city,r.state].filter(Boolean).join(", "));cell(tr,ans(r.answers,r));cell(tr,r.utm_source);cell(tr,r.utm_campaign);
       tag(tr,"No consent · email only","no");});
-    table($("leads"),["Time","Industry","Name","Email","Phone","ZIP","Address","Answers","Source","Campaign","Status"],d.leads,function(tr,r){
-      cell(tr,t(r.created_at));cell(tr,LBL[r.vertical||"auto-insurance"]||r.vertical);cell(tr,r.first_name+" "+r.last_name);cell(tr,r.email);cell(tr,r.phone);cell(tr,r.zip);
+    table($("leads"),["Time","Came from","Industry","Name","Email","Phone","ZIP","Address","Answers","Source","Campaign","Status"],only(d.leads),function(tr,r){
+      cell(tr,t(r.created_at));src(tr,r.source);cell(tr,LBL[r.vertical||"auto-insurance"]||r.vertical);cell(tr,r.first_name+" "+r.last_name);cell(tr,r.email);cell(tr,r.phone);cell(tr,r.zip);
       cell(tr,[r.address1,r.address2,r.city,r.state].filter(Boolean).join(", "));cell(tr,ans(r.answers,r));cell(tr,r.utm_source);cell(tr,r.utm_campaign);
       var td=tag(tr,"Consent ✓ ("+r.consent_version+")","ok");
       if(r.dnc){var a=document.createElement("span");a.className="tag bad";a.textContent="Do Not Call";td.appendChild(a);}
       if(r.optout){var b=document.createElement("span");b.className="tag bad";b.textContent="Opted out";td.appendChild(b);}});
     table($("clicksBy"),["Industry","Partner offer","Clicks"],d.clicksBy,function(tr,r){cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.offer_id);cell(tr,r.clicks,"n");});
-    table($("clicks"),["Time","Industry","Partner offer","Source","Campaign"],d.clicks,function(tr,r){cell(tr,t(r.created_at));cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.offer_id);cell(tr,r.utm_source);cell(tr,r.utm_campaign);});
+    table($("clicks"),["Time","Came from","Industry","Partner offer","Detail","Source","Campaign"],only(d.clicks),function(tr,r){cell(tr,t(r.created_at));src(tr,r.source);cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.offer_id);cell(tr,r.detail);cell(tr,r.utm_source);cell(tr,r.utm_campaign);});
     table($("reqs"),["Time","Requests","Last name","Email","Phone","Matched leads"],d.requests,function(tr,r){
       cell(tr,t(r.created_at));cell(tr,r.types.replace("access","send my data").replace("optout","do not sell").replace("dnc","do not call"));
       cell(tr,r.last_name);cell(tr,r.email);cell(tr,r.phone);cell(tr,r.matched,"n");});

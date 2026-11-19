@@ -13,6 +13,11 @@ export const VERTICALS = {
     intro: "The same cover can differ by hundreds of dollars a year between carriers. Each partner below shows its own quotes. It's free to compare and you don't have to buy anything.",
     disclosure: "Rates, coverage and savings are set by each insurer or partner and depend on your driving profile, vehicle and location. SmartRateFind is not an insurance company or agent.",
     offers: [
+      { id: "fastinsurerates", name: "FastInsureRates", url: "https://fbt.smartratefind.com/exOndy1s", cta: "Compare Free Quotes",
+        monogram: "FR", badge: "Comparison site",
+        tagline: "Answer a few quick questions and compare quotes from several insurers. Free, and you never have to buy.",
+        features: ["One short form, then quotes from several insurers", "Free to compare, no obligation", "You buy from the insurer you pick, if any"],
+        fine: "You continue on FastInsureRates' site. Quotes, coverage and eligibility are set by each insurer." },
       { id: "policyplug", name: "Policy Plug", url: "https://fbt.smartratefind.com/lewjCh9v", cta: "Compare Free Quotes",
         logo: "policyplug.png", tagline: "Free to compare · No obligation · Takes about 2 minutes" },
       { id: "libertymutual", name: "Liberty Mutual Car Insurance", url: "https://fbt.smartratefind.com/7HYwSLAi", cta: "Check My Rate",
@@ -21,7 +26,8 @@ export const VERTICALS = {
           "Customers who switched and reported savings saved $700 on average, according to Liberty Mutual",
           "Underwritten by Liberty Mutual Insurance Company"],
         fine: "Savings figure is Liberty Mutual's own national average for customers who switched and reported savings; individual savings vary." },
-      { id: "compare", name: "Compare.com", url: "https://fbt.smartratefind.com/nfZUi8x7", cta: "Compare Free Quotes",
+      { id: "compare", name: "Compare.com", url: "https://fbt.smartratefind.com/nfZUi8x7", paused: true,   // tracking link dead since 2026-11 (redirects to a parked domain)
+        cta: "Compare Free Quotes",
         logo: "compare-com.png", tagline: "Comparing quotes is free, and you are never required to buy a policy.",
         features: ["One form, then quotes from several insurers",
           "Shopping for a quote does not affect your credit score, according to Compare.com",
