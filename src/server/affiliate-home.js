@@ -203,7 +203,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       const paths = LANDING.map((l) => l.path);
       const vall = all(`SELECT session_id, page, ua, utm_source, utm_medium, fbclid, referrer, geo_country FROM visits WHERE first_seen >= ? AND first_seen < ? AND (${paths.map(() => "page LIKE ?").join(" OR ")})`,
         since, until, ...paths.map((p) => p + "%"));
-      const call = has("ins_offer_clicks") ? all(`SELECT c.click_id, c.detail, c.utm_source, c.source, c.capi_status, c.ua, v.geo_country
+      const call = has("ins_offer_clicks") ? all(`SELECT c.created_at, c.click_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.capi_status, c.ua, v.geo_country, v.geo_region, v.device
         FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
         WHERE c.created_at >= ? AND c.created_at < ? AND (c.detail LIKE 'age %' OR c.detail = 'whatsapp')`, since, until) : [];
       const hidden = { team: 0, test: 0, direct: 0, bots: 0 };
@@ -228,7 +228,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       for (const r of call) {
         const plat = platformOf(r.utm_source, r.source || (r.detail === "whatsapp" ? "whatsapp" : ""), "");
         if (!keep(r, plat)) continue;
-        crows.push(r); src[plat].clicks++;
+        crows.push({ ...r, plat }); src[plat].clicks++;
         const pg = pages[LANDING.findIndex((l) => l.isClick(r.detail))];
         if (pg) { pg.clicks++; if (r.capi_status === "sent") pg.metaSent++; if (r.capi_status === "failed") pg.metaFailed++; }
       }
@@ -239,6 +239,12 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
         metaSent: crows.filter((r) => r.capi_status === "sent").length, metaFailed: crows.filter((r) => r.capi_status === "failed").length,
         metaUntracked: crows.filter((r) => !r.capi_status).length,
         hidden: { visits: hiddenVisits, clicks: hidden },
+        // each real click, newest first: when, which page, which platform, the age picked, where, sent to Meta?
+        recent: crows.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 25).map((r) => ({
+          at: r.created_at, page: r.detail === "whatsapp" ? "/your-quotes" : "/compare-auto-insurance",
+          platform: (PLATFORMS.find((x) => x[0] === r.plat) || [, r.plat])[1], age: /^age /.test(r.detail || "") ? r.detail.slice(4) : "",
+          campaign: r.utm_campaign || "", where: [r.geo_region, r.geo_country].filter(Boolean).join(", "),
+          device: r.device || (/Mobile|Android|iPhone/i.test(r.ua || "") ? "mobile" : "desktop"), meta: r.capi_status || "" })),
         untagged: (src.meta_unknown.visitors + src.meta_unknown.clicks) > 0 };
     })();
 

@@ -32978,8 +32978,14 @@ function homeLandingHtml(j){
   if(L.metaUntracked) notes.push(hNum(L.metaUntracked)+' click'+(L.metaUntracked===1?' was':'s were')+' made before server-side tracking was added, so Meta only saw them through the browser pixel.');
   if(L.metaFailed) notes.push('<b>'+hNum(L.metaFailed)+' click'+(L.metaFailed===1?' was':'s were')+' refused by Meta</b>: check the Conversions API token.');
   if(L.untagged) notes.push('Some Meta traffic has no placement tag, so it can&#39;t be split into Facebook and Instagram. Add <code>utm_source={{site_source_name}}</code> to the ad&#39;s URL parameters.');
+  var rc=L.recent||[];
+  var metaTxt=function(m){ return m==="sent"?'<span style="color:#1a8f4c;font-weight:700">✓ Sent</span>':m==="failed"?'<b style="color:#c0392b">Failed</b>':m==="skipped"?'<span class="amuted" title="Not sent: the visitor opted out (privacy signal) or the Conversions API isn&#39;t set up">Not sent</span>':'<span class="amuted" title="Clicked before server-side tracking was added; Meta only saw it through the browser pixel">Pixel only</span>'; };
+  var recent=rc.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Click (US Eastern)</th><th>Platform</th><th class="ah-ind">Page · age</th><th class="ah-ind">Where</th><th class="n">Meta (server)</th></tr></thead><tbody>'+
+    rc.map(function(x){ var t=new Date(x.at); var when=t.toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+      return '<tr><td>'+esc(when)+'</td><td><b>'+esc(x.platform)+'</b>'+(x.campaign?'<br><span class="amuted">'+esc(x.campaign)+'</span>':'')+'</td><td class="ah-ind">'+esc(x.page==="/your-quotes"?"WhatsApp last step":"Compare page")+(x.age?' · '+esc(x.age):'')+'</td>'+
+        '<td class="ah-ind">'+esc(x.where||"—")+'<br><span class="amuted">'+esc(x.device||"")+'</span></td><td class="n">'+metaTxt(x.meta)+'</td></tr>'; }).join("")+'</tbody></table>'):'';
   return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Landing page clicks</span><a class="ah-a" href="/admin/leads">All clicks →</a></div>'+
-    pages+sources+(notes.length?'<span class="b-sub" style="display:block;margin-top:10px">'+notes.join('<br>')+'</span>':'')+'</div>';
+    pages+sources+(rc.length?'<div class="ah-row" style="margin-top:16px"><span class="b-lbl">Each click</span></div>'+recent:'')+(notes.length?'<span class="b-sub" style="display:block;margin-top:10px">'+notes.join('<br>')+'</span>':'')+'</div>';
 }
 function homeOffersHtml(j){
   var o=j.offers||[];
