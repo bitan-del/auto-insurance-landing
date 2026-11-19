@@ -15,10 +15,14 @@ const LANDING = [
   { path: "/compare-auto-insurance", label: "Compare page (age buttons)", isClick: (d) => /^age /.test(d || "") },
   { path: "/your-quotes", label: "WhatsApp last step (/your-quotes)", isClick: (d) => d === "whatsapp" },
 ];
+/* Owner, 2026-11-20: the landing panel counts only paid / WhatsApp traffic. Direct and untagged hits, India (the
+   team's own visits) and test clicks are left out, and the panel says how many were hidden. */
 const PLATFORMS = [
-  ["facebook", "Facebook"], ["instagram", "Instagram"], ["meta_other", "Meta, other placements"],
-  ["meta_unknown", "Meta ads, placement not tagged"], ["whatsapp", "WhatsApp"], ["other", "Other / direct"],
+  ["facebook", "Facebook"], ["instagram", "Instagram"], ["audience_network", "Audience Network"], ["meta_other", "Meta, other placements"],
+  ["meta_unknown", "Meta ads, placement not tagged"], ["whatsapp", "WhatsApp"],
 ];
+const TEAM_COUNTRY = /^(india|in)$/i;
+const TEST_TAG = /test/i;
 /* Facebook vs Instagram needs the ad link's utm_source ({{site_source_name}} gives fb / ig / an / msg);
    a Meta click with only fbclid can't be split, so it is counted as "placement not tagged". */
 function platformOf(utmSource, source, fbclid) {
@@ -26,7 +30,8 @@ function platformOf(utmSource, source, fbclid) {
   if (source === "whatsapp" || /whatsapp/.test(us) || us === "wa") return "whatsapp";
   if (/^(fb|facebook|facebook_ads|fb_ads|messenger|msg)$/.test(us)) return "facebook";
   if (/^(ig|instagram|instagram_ads|ig_ads)$/.test(us)) return "instagram";
-  if (/^(an|meta|meta_ads|threads|audience_network)$/.test(us)) return "meta_other";
+  if (/^(an|audience_network)$/.test(us)) return "audience_network";
+  if (/^(meta|meta_ads|threads)$/.test(us)) return "meta_other";
   if (source === "meta" || String(fbclid || "").trim()) return "meta_unknown";
   return "other";
 }
@@ -175,20 +180,36 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     // landing pages: visitors -> partner clicks, by where they came from, and what Meta received server-side
     const landing = (() => {
       const paths = LANDING.map((l) => l.path);
-      const vrows = all(`SELECT page, ua, utm_source, utm_medium, fbclid, referrer FROM visits WHERE first_seen >= ? AND first_seen < ? AND (${paths.map(() => "page LIKE ?").join(" OR ")})`,
-        since, until, ...paths.map((p) => p + "%")).filter((r) => !BOT.test(r.ua || ""));
-      const crows = has("ins_offer_clicks") ? all(`SELECT detail, utm_source, source, capi_status FROM ins_offer_clicks
-        WHERE created_at >= ? AND created_at < ? AND (detail LIKE 'age %' OR detail = 'whatsapp')`, since, until) : [];
+      const vall = all(`SELECT session_id, page, ua, utm_source, utm_medium, fbclid, referrer, geo_country FROM visits WHERE first_seen >= ? AND first_seen < ? AND (${paths.map(() => "page LIKE ?").join(" OR ")})`,
+        since, until, ...paths.map((p) => p + "%"));
+      const call = has("ins_offer_clicks") ? all(`SELECT c.click_id, c.detail, c.utm_source, c.source, c.capi_status, c.ua, v.geo_country
+        FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
+        WHERE c.created_at >= ? AND c.created_at < ? AND (c.detail LIKE 'age %' OR c.detail = 'whatsapp')`, since, until) : [];
+      const hidden = { team: 0, test: 0, direct: 0, bots: 0 };
+      // keep only Meta / WhatsApp traffic; count what is left out and why
+      const keep = (r, plat) => {
+        if (BOT.test(r.ua || "")) { hidden.bots++; return false; }
+        if (TEST_TAG.test(r.utm_source || "") || TEST_TAG.test(r.click_id || "")) { hidden.test++; return false; }
+        if (TEAM_COUNTRY.test(r.geo_country || "")) { hidden.team++; return false; }
+        if (plat === "other") { hidden.direct++; return false; }
+        return true;
+      };
       const src = {}; for (const [key, label] of PLATFORMS) src[key] = { key, label, visitors: 0, clicks: 0 };
       const pages = LANDING.map((l) => ({ path: l.path, label: l.label, visitors: 0, clicks: 0, metaSent: 0, metaFailed: 0 }));
-      for (const r of vrows) {
+      const vrows = [], crows = [];
+      for (const r of vall) {
+        const plat = platformOf(r.utm_source, classifySource({ ...r, page: r.page }), r.fbclid);
+        if (!keep(r, plat)) continue;
+        vrows.push(r); src[plat].visitors++;
         const pg = pages.find((p) => String(r.page || "").startsWith(p.path)); if (pg) pg.visitors++;
-        src[platformOf(r.utm_source, classifySource({ ...r, page: r.page }), r.fbclid)].visitors++;
       }
-      for (const r of crows) {
-        const i = LANDING.findIndex((l) => l.isClick(r.detail)); const pg = pages[i];
+      const hiddenVisits = { ...hidden }; for (const k in hidden) hidden[k] = 0;
+      for (const r of call) {
+        const plat = platformOf(r.utm_source, r.source || (r.detail === "whatsapp" ? "whatsapp" : ""), "");
+        if (!keep(r, plat)) continue;
+        crows.push(r); src[plat].clicks++;
+        const pg = pages[LANDING.findIndex((l) => l.isClick(r.detail))];
         if (pg) { pg.clicks++; if (r.capi_status === "sent") pg.metaSent++; if (r.capi_status === "failed") pg.metaFailed++; }
-        src[platformOf(r.utm_source, r.source || (r.detail === "whatsapp" ? "whatsapp" : ""), "")].clicks++;
       }
       for (const p of pages) p.rate = pct(p.clicks, p.visitors);
       const sources = Object.values(src).filter((x) => x.visitors || x.clicks).map((x) => ({ ...x, rate: pct(x.clicks, x.visitors) }));
@@ -196,6 +217,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       return { pages, sources, visitors: vrows.length, clicks, rate: pct(clicks, vrows.length),
         metaSent: crows.filter((r) => r.capi_status === "sent").length, metaFailed: crows.filter((r) => r.capi_status === "failed").length,
         metaUntracked: crows.filter((r) => !r.capi_status).length,
+        hidden: { visits: hiddenVisits, clicks: hidden },
         untagged: (src.meta_unknown.visitors + src.meta_unknown.clicks) > 0 };
     })();
 

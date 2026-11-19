@@ -32968,6 +32968,9 @@ function homeLandingHtml(j){
     srcs.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b></td><td class="n">'+hNum(x.visitors)+'</td><td class="n"><b>'+hNum(x.clicks)+'</b></td><td class="n">'+hPct(x.rate)+'</td></tr>'; }).join("")+'</tbody></table>')
     :'<span class="b-sub">No landing page visits in this period yet.</span>';
   var notes=[];
+  var hv=(L.hidden||{}).visits||{}, hc=(L.hidden||{}).clicks||{};
+  var hidTxt=[["direct","direct or untagged"],["team","from India"],["test","test"],["bots","bots"]].map(function(x){ var v=hv[x[0]]||0, c=hc[x[0]]||0; return (v||c)?(hNum(v)+' visits / '+hNum(c)+' clicks '+x[1]):""; }).filter(Boolean);
+  notes.push('Only Meta (Facebook, Instagram, Audience Network) and WhatsApp traffic is counted here.'+(hidTxt.length?' Left out: '+hidTxt.join(' · ')+'.':''));
   if(L.metaUntracked) notes.push(hNum(L.metaUntracked)+' click'+(L.metaUntracked===1?' was':'s were')+' made before server-side tracking was added, so Meta only saw them through the browser pixel.');
   if(L.metaFailed) notes.push('<b>'+hNum(L.metaFailed)+' click'+(L.metaFailed===1?' was':'s were')+' refused by Meta</b>: check the Conversions API token.');
   if(L.untagged) notes.push('Some Meta traffic has no placement tag, so it can&#39;t be split into Facebook and Instagram. Add <code>utm_source={{site_source_name}}</code> to the ad&#39;s URL parameters.');
