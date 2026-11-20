@@ -32,6 +32,12 @@ function withMetaIds(dest, req) {
     return u.toString();
   } catch { return dest; }
 }
+/* Our click id rides on the partner link as s1 and sub1 (checked 2026-11-20: Spunkstats passes both through to
+   the network's redirect), so the network's conversion postback can name the exact click. */
+function withClickId(dest, cid) {
+  try { const u = new URL(dest); if (!cid || !TRACKER_HOSTS.has(u.host)) return dest; u.searchParams.set("s1", cid); u.searchParams.set("sub1", cid); return u.toString(); }
+  catch { return dest; }
+}
 // The partner the landing pages (/compare-auto-insurance, /your-quotes) send people to. An id from offers-data.js.
 const LANDING_OFFER = "fastinsurerates";
 /* Owner's partner requirement (2026-11-19): a visitor who clicked "Do Not Sell or Share" (cookie trg_optout=1)
@@ -56,7 +62,7 @@ function sendLock(res) {
 const clip = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const safeId = (v) => (/^[A-Za-z0-9_-]{1,80}$/.test(String(v || "")) ? String(v) : "");
 
-export function createOffers({ db, isAuthed, send, config = {} }) {
+export function createOffers({ db, isAuthed, send, config = {}, getSetting = () => "", setSetting = () => {} }) {
   db.exec(`CREATE TABLE IF NOT EXISTS ins_offer_clicks (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, offer_id TEXT, vertical TEXT, click_id TEXT, session_id TEXT,
     utm_source TEXT, utm_campaign TEXT, utm_content TEXT, ip TEXT, ua TEXT)`);
@@ -65,7 +71,25 @@ export function createOffers({ db, isAuthed, send, config = {} }) {
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN source TEXT"); } catch {}
   // landing-page clicks also go to Meta server-side (Conversions API "OfferClick", same event id as the browser pixel,
   // so Meta counts it once); capi_status = sent | failed | skipped, so the admin can see what Meta received
-  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN capi_status TEXT"); } catch {}   // whatsapp | meta | other (lead-source.js)
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN capi_status TEXT"); } catch {}
+  /* Conversions reported back by the affiliate network (Spunkstats postback). One row per conversion;
+     click_id is ours (from s1/sub1 on the partner link) when the network sends it back. */
+  db.exec(`CREATE TABLE IF NOT EXISTS ins_conversions (
+    id TEXT PRIMARY KEY, at TEXT NOT NULL, dedupe TEXT UNIQUE, click_id TEXT, network_click_id TEXT, status TEXT,
+    payout REAL, currency TEXT, offer TEXT, raw TEXT, ip TEXT)`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_insconv_at ON ins_conversions(at)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_insconv_click ON ins_conversions(click_id)");
+  const postbackKey = () => {
+    let k = getSetting("postback_key");
+    if (!k) { k = crypto.randomBytes(18).toString("base64url"); setSetting("postback_key", k); }
+    return k;
+  };
+  const statusOf = (v) => {
+    const x = String(v || "").toLowerCase().trim();
+    if (!x || /^(1|approved?|accepted|paid|confirmed|valid|success|converted|sale|lead)$/.test(x)) return "approved";
+    if (/^(0|rejected?|reversed?|declined|invalid|fraud|chargeback|cancel(l)?ed|refunded|scrub(bed)?)$/.test(x)) return "rejected";
+    return "pending";
+  };   // whatsapp | meta | other (lead-source.js)
   // where a partner click came from: the click's own tags, the Meta click cookie, then the visit's first touch
   const setSource = (cid, offerId, q, req, detail) => {
     if (!cid) return;
@@ -123,7 +147,7 @@ export function createOffers({ db, isAuthed, send, config = {} }) {
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
         setSource(safeId(q.get("cid")), o.id, q, req, "");
       } catch (e) { console.error("[offers] click record failed:", e.message); }
-      res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
+      res.writeHead(302, { Location: withClickId(withMetaIds(o.url, req), safeId(q.get("cid"))), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
       return true;
     }
@@ -168,8 +192,55 @@ export function createOffers({ db, isAuthed, send, config = {} }) {
         }
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       if (method === "POST" || q.get("beacon") === "1") { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return true; }
-      res.writeHead(302, { Location: withMetaIds(o.url, req), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
+      res.writeHead(302, { Location: withClickId(withMetaIds(o.url, req), safeId(q.get("cid"))), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
+      return true;
+    }
+    /* Affiliate network postback: Spunkstats (or the network) calls this when a click converts.
+       GET or POST /api/postback/conversion?key=<secret>&click_id=<our s1>&payout=<amount>&status=<approved|rejected|...>&txid=<their id>
+       Accepts the common names for each field. Always answers 200 "ok" for a valid key, so the network doesn't retry forever. */
+    if ((method === "GET" || method === "POST") && (path === "/api/postback/conversion" || path === "/api/postback/conversion/")) {
+      const q = new URL(url, "http://x").searchParams;
+      if (method === "POST") {
+        const body = await new Promise((r) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 20000) req.destroy(); }); req.on("end", () => r(d)); req.on("error", () => r("")); });
+        try { const j = JSON.parse(body); for (const [k, v] of Object.entries(j || {})) if (!q.has(k)) q.set(k, String(v)); }
+        catch { for (const [k, v] of new URLSearchParams(body)) if (!q.has(k)) q.set(k, v); }
+      }
+      const given = q.get("key") || q.get("secret") || q.get("token") || "";
+      const want = postbackKey();
+      if (!given || given.length !== want.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(want))) {
+        res.writeHead(403, { "Content-Type": "text/plain" }); res.end("bad key"); return true;
+      }
+      const pick = (...names) => { for (const n of names) { const v = q.get(n); if (v && !/^[#{].*[#}]$/.test(v)) return clip(v, 200); } return ""; };   // skip unfilled macros like {s1} or #s1#
+      const ours = pick("click_id", "clickid", "cid", "s1", "sub1", "subid", "sub_id", "aff_sub", "aff_click_id");
+      // ours only if it is a click we actually recorded
+      let clickId = "";
+      if (/^[A-Za-z0-9_-]{2,80}$/.test(ours)) {
+        try { if (db.prepare("SELECT 1 FROM ins_offer_clicks WHERE click_id = ? LIMIT 1").get(ours)) clickId = ours; } catch {}
+        if (!clickId) { try { if (db.prepare("SELECT 1 FROM clickouts WHERE click_id = ? LIMIT 1").get(ours)) clickId = ours; } catch {} }
+      }
+      const netId = pick("txid", "transaction_id", "conversion_id", "network_click_id", "s2", "spk", "lead_id", "id");
+      const status = statusOf(pick("status", "conversion_status", "state"));
+      const payoutRaw = pick("payout", "amount", "revenue", "price", "commission", "value");
+      const payout = Number(String(payoutRaw).replace(/[^0-9.\-]/g, "")) || 0;
+      const dedupe = (netId || clickId || crypto.randomBytes(8).toString("hex")) + ":" + status;
+      const raw = {}; for (const [k, v] of q) if (!/^(key|secret|token)$/.test(k)) raw[k] = clip(v, 200);
+      try {
+        db.prepare(`INSERT INTO ins_conversions (id, at, dedupe, click_id, network_click_id, status, payout, currency, offer, raw, ip)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(dedupe) DO UPDATE SET payout = excluded.payout, raw = excluded.raw`)
+          .run("cv_" + crypto.randomBytes(9).toString("base64url"), new Date().toISOString(), dedupe, clickId, netId, status, payout,
+            clip(pick("currency") || "USD", 8).toUpperCase(), pick("offer", "offer_id", "campaign"), JSON.stringify(raw).slice(0, 4000), clip(ip, 64));
+        console.log(`[postback] conversion ${status} payout=${payout} click=${clickId || "(not ours)"}`);
+      } catch (e) { console.error("[postback] save failed:", e.message); }
+      res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" }); res.end("ok");
+      return true;
+    }
+    if (method === "GET" && path === "/api/admin/postback") {
+      if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
+      const base = "https://" + String(req.headers.host || "smartratefind.com") + "/api/postback/conversion?key=" + postbackKey();
+      send(res, 200, { url: base, examples: {
+        curly: base + "&click_id={s1}&payout={payout}&status={status}&txid={transaction_id}",
+        cake: base + "&click_id=#s1#&payout=#price#&txid=#tid#" } }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "GET" && path === "/api/admin/offer-clicks") {

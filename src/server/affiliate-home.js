@@ -206,6 +206,10 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       const call = has("ins_offer_clicks") ? all(`SELECT c.created_at, c.click_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.capi_status, c.ua, v.geo_country, v.geo_region, v.device
         FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
         WHERE c.created_at >= ? AND c.created_at < ? AND (c.detail LIKE 'age %' OR c.detail = 'whatsapp')`, since, until) : [];
+      // conversions the network reported back (postback), keyed by our click id; approved/pending count, rejected don't
+      const conv = {};
+      if (has("ins_conversions")) for (const c of all("SELECT click_id, status, payout FROM ins_conversions WHERE click_id <> '' AND status <> 'rejected'"))
+        (conv[c.click_id] = conv[c.click_id] || { n: 0, payout: 0, status: c.status }).n++, conv[c.click_id].payout += Number(c.payout || 0);
       const hidden = { team: 0, test: 0, direct: 0, bots: 0 };
       // keep only Meta / WhatsApp traffic; count what is left out and why
       const keep = (r, plat) => {
@@ -215,8 +219,8 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
         if (plat === "other") { hidden.direct++; return false; }
         return true;
       };
-      const src = {}; for (const [key, label] of PLATFORMS) src[key] = { key, label, visitors: 0, clicks: 0 };
-      const pages = LANDING.map((l) => ({ path: l.path, label: l.label, visitors: 0, clicks: 0, metaSent: 0, metaFailed: 0 }));
+      const src = {}; for (const [key, label] of PLATFORMS) src[key] = { key, label, visitors: 0, clicks: 0, conversions: 0, payout: 0 };
+      const pages = LANDING.map((l) => ({ path: l.path, label: l.label, visitors: 0, clicks: 0, metaSent: 0, metaFailed: 0, conversions: 0, payout: 0 }));
       const vrows = [], crows = [];
       for (const r of vall) {
         const plat = platformOf(r.utm_source, classifySource({ ...r, page: r.page }), r.fbclid);
@@ -228,14 +232,21 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       for (const r of call) {
         const plat = platformOf(r.utm_source, r.source || (r.detail === "whatsapp" ? "whatsapp" : ""), "");
         if (!keep(r, plat)) continue;
-        crows.push({ ...r, plat }); src[plat].clicks++;
+        const cv = conv[r.click_id];
+        crows.push({ ...r, plat, cv }); src[plat].clicks++;
+        if (cv) { src[plat].conversions += cv.n; src[plat].payout += cv.payout; }
         const pg = pages[LANDING.findIndex((l) => l.isClick(r.detail))];
-        if (pg) { pg.clicks++; if (r.capi_status === "sent") pg.metaSent++; if (r.capi_status === "failed") pg.metaFailed++; }
+        if (pg) { pg.clicks++; if (r.capi_status === "sent") pg.metaSent++; if (r.capi_status === "failed") pg.metaFailed++; if (cv) { pg.conversions += cv.n; pg.payout += cv.payout; } }
       }
       for (const p of pages) p.rate = pct(p.clicks, p.visitors);
-      const sources = Object.values(src).filter((x) => x.visitors || x.clicks).map((x) => ({ ...x, rate: pct(x.clicks, x.visitors) }));
+      const sources = Object.values(src).filter((x) => x.visitors || x.clicks).map((x) => ({ ...x, payout: Math.round(x.payout * 100) / 100, rate: pct(x.clicks, x.visitors) }));
       const clicks = crows.length;
-      return { pages, sources, visitors: vrows.length, clicks, rate: pct(clicks, vrows.length),
+      const conversions = crows.reduce((n, r) => n + (r.cv ? r.cv.n : 0), 0), payout = crows.reduce((n, r) => n + (r.cv ? r.cv.payout : 0), 0);
+      // conversions in this window the network couldn't tie to one of our clicks (no s1 sent back), and everything ever received
+      const convAll = has("ins_conversions") ? one("SELECT COUNT(*) n, SUM(status <> 'rejected') ok, SUM(CASE WHEN status <> 'rejected' THEN payout ELSE 0 END) p, MAX(at) last FROM ins_conversions") : {};
+      const convUnmatched = has("ins_conversions") ? one("SELECT COUNT(*) n, SUM(payout) p FROM ins_conversions WHERE at >= ? AND at < ? AND click_id = '' AND status <> 'rejected'", since, until) : {};
+      return { pages, sources, visitors: vrows.length, clicks, rate: pct(clicks, vrows.length), conversions, payout: Math.round(payout * 100) / 100,
+        postback: { everReceived: convAll.n || 0, lastAt: convAll.last || "", unmatched: convUnmatched.n || 0, unmatchedPayout: Math.round((convUnmatched.p || 0) * 100) / 100 },
         metaSent: crows.filter((r) => r.capi_status === "sent").length, metaFailed: crows.filter((r) => r.capi_status === "failed").length,
         metaUntracked: crows.filter((r) => !r.capi_status).length,
         hidden: { visits: hiddenVisits, clicks: hidden },
@@ -244,7 +255,8 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
           at: r.created_at, page: r.detail === "whatsapp" ? "/your-quotes" : "/compare-auto-insurance",
           platform: (PLATFORMS.find((x) => x[0] === r.plat) || [, r.plat])[1], age: /^age /.test(r.detail || "") ? r.detail.slice(4) : "",
           campaign: r.utm_campaign || "", where: [r.geo_region, r.geo_country].filter(Boolean).join(", "),
-          device: r.device || (/Mobile|Android|iPhone/i.test(r.ua || "") ? "mobile" : "desktop"), meta: r.capi_status || "" })),
+          device: r.device || (/Mobile|Android|iPhone/i.test(r.ua || "") ? "mobile" : "desktop"), meta: r.capi_status || "",
+          converted: r.cv ? { n: r.cv.n, payout: Math.round(r.cv.payout * 100) / 100, status: r.cv.status } : null })),
         untagged: (src.meta_unknown.visitors + src.meta_unknown.clicks) > 0 };
     })();
 

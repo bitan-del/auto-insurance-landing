@@ -43,6 +43,7 @@
       var sent=false;try{sent=navigator.sendBeacon&&navigator.sendBeacon("/go/compare?beacon=1&"+qs);}catch(e){}
       if(!sent){try{fetch("/go/compare?beacon=1&"+qs,{method:"POST",keepalive:true}).catch(function(){});}catch(e){}}
       var u=L.url;
+      try{var cidv=params.get("cid");if(cidv){var y=new URL(u);y.searchParams.set("s1",cidv);y.searchParams.set("sub1",cidv);u=y.toString();}}catch(e){}   // our click id for the network's conversion postback
       if(!opt){try{var x=new URL(u),fbp=ck("_fbp"),fbc=ck("_fbc");
         if(/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp))x.searchParams.set("fbp",fbp);
         if(/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc))x.searchParams.set("fbc",fbc);u=x.toString();}catch(e){}}

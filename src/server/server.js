@@ -10352,7 +10352,7 @@ const clickouts = createClickouts({ db, getSetting, setSetting, config, appUrl, 
 // Leads (name/email/phone/address/start date with TCPA consent) and Data Privacy / Do Not Call requests.
 const leads = createLeads({ db, isAuthed, send, config });
 // Partner offer pages per industry + tracked /out/<offer> redirects.
-const offers = createOffers({ db, isAuthed, send, config });
+const offers = createOffers({ db, isAuthed, send, config, getSetting, setSetting });
 // Admin Home for the affiliate funnel: visitors -> form -> leads -> partner clicks (affiliate-home.js).
 const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, send });
 // Jev compare: which creative / which video will bring more leads. Gemini (full video + sound) and Jev (frames) side by side (jev-compare.js, gemini-video.js).
@@ -32967,29 +32967,50 @@ function homeTrendHtml(j){
    WhatsApp / other, and how many of those clicks Meta received server-side (Conversions API OfferClick). */
 function homeLandingHtml(j){
   var L=j.landing; if(!L) return "";
-  var pages='<table class="ah-t"><thead><tr><th>Landing page</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n" title="Clicks Meta accepted through the Conversions API (server-side OfferClick)">Sent to Meta</th></tr></thead><tbody>'+
+  var usd=function(n){ return "$"+Number(n||0).toFixed(2); };
+  var pages='<table class="ah-t"><thead><tr><th>Landing page</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n" title="Conversions the affiliate network reported back (postback), approved or pending">Conversions</th><th class="n">Payout</th><th class="n" title="Clicks Meta accepted through the Conversions API (server-side OfferClick)">Sent to Meta</th></tr></thead><tbody>'+
     (L.pages||[]).map(function(p){ return '<tr><td><b>'+esc(p.label)+'</b><br><span class="amuted">'+esc(p.path)+'</span></td><td class="n">'+hNum(p.visitors)+'</td><td class="n"><b>'+hNum(p.clicks)+'</b></td><td class="n">'+hPct(p.rate)+'</td>'+
-      '<td class="n">'+hNum(p.metaSent)+(p.metaFailed?' <b style="color:#c0392b">· '+hNum(p.metaFailed)+' failed</b>':'')+'</td></tr>'; }).join("")+
-    '<tr><td><b>All landing pages</b></td><td class="n"><b>'+hNum(L.visitors)+'</b></td><td class="n"><b>'+hNum(L.clicks)+'</b></td><td class="n"><b>'+hPct(L.rate)+'</b></td><td class="n"><b>'+hNum(L.metaSent)+'</b></td></tr></tbody></table>';
+      '<td class="n"><b>'+hNum(p.conversions)+'</b></td><td class="n">'+usd(p.payout)+'</td><td class="n">'+hNum(p.metaSent)+(p.metaFailed?' <b style="color:#c0392b">· '+hNum(p.metaFailed)+' failed</b>':'')+'</td></tr>'; }).join("")+
+    '<tr><td><b>All landing pages</b></td><td class="n"><b>'+hNum(L.visitors)+'</b></td><td class="n"><b>'+hNum(L.clicks)+'</b></td><td class="n"><b>'+hPct(L.rate)+'</b></td><td class="n"><b>'+hNum(L.conversions)+'</b></td><td class="n"><b>'+usd(L.payout)+'</b></td><td class="n"><b>'+hNum(L.metaSent)+'</b></td></tr></tbody></table>';
   var srcs=(L.sources||[]);
-  var sources=srcs.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Came from</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th></tr></thead><tbody>'+
-    srcs.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b></td><td class="n">'+hNum(x.visitors)+'</td><td class="n"><b>'+hNum(x.clicks)+'</b></td><td class="n">'+hPct(x.rate)+'</td></tr>'; }).join("")+'</tbody></table>')
+  var sources=srcs.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Came from</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n">Conversions</th><th class="n">Payout</th></tr></thead><tbody>'+
+    srcs.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b></td><td class="n">'+hNum(x.visitors)+'</td><td class="n"><b>'+hNum(x.clicks)+'</b></td><td class="n">'+hPct(x.rate)+'</td><td class="n"><b>'+hNum(x.conversions)+'</b></td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+'</tbody></table>')
     :'<span class="b-sub">No landing page visits in this period yet.</span>';
   var notes=[];
   var hv=(L.hidden||{}).visits||{}, hc=(L.hidden||{}).clicks||{};
   var hidTxt=[["direct","direct or untagged"],["team","from India"],["test","test"],["bots","bots"]].map(function(x){ var v=hv[x[0]]||0, c=hc[x[0]]||0; return (v||c)?(hNum(v)+' visits / '+hNum(c)+' clicks '+x[1]):""; }).filter(Boolean);
   notes.push('Only Meta (Facebook, Instagram, Audience Network) and WhatsApp traffic is counted here.'+(hidTxt.length?' Left out: '+hidTxt.join(' · ')+'.':''));
+  var pb=L.postback||{};
+  if(!pb.everReceived) notes.push('<b>No conversions have been reported back yet.</b> <a class="ah-a" onclick="homePostback()">Set up the conversion postback in Spunkstats →</a>');
+  else notes.push('Last conversion report from the network: '+esc(hAgo(pb.lastAt))+'.'+(pb.unmatched?' '+hNum(pb.unmatched)+' conversion'+(pb.unmatched===1?'':'s')+' ('+usd(pb.unmatchedPayout)+') came back without our click id, so they aren&#39;t tied to a platform: check the postback sends <code>click_id</code>.':'')+' <a class="ah-a" onclick="homePostback()">Postback link</a>');
   if(L.metaUntracked) notes.push(hNum(L.metaUntracked)+' click'+(L.metaUntracked===1?' was':'s were')+' made before server-side tracking was added, so Meta only saw them through the browser pixel.');
   if(L.metaFailed) notes.push('<b>'+hNum(L.metaFailed)+' click'+(L.metaFailed===1?' was':'s were')+' refused by Meta</b>: check the Conversions API token.');
   if(L.untagged) notes.push('Some Meta traffic has no placement tag, so it can&#39;t be split into Facebook and Instagram. Add <code>utm_source={{site_source_name}}</code> to the ad&#39;s URL parameters.');
   var rc=L.recent||[];
   var metaTxt=function(m){ return m==="sent"?'<span style="color:#1a8f4c;font-weight:700">✓ Sent</span>':m==="failed"?'<b style="color:#c0392b">Failed</b>':m==="skipped"?'<span class="amuted" title="Not sent: the visitor opted out (privacy signal) or the Conversions API isn&#39;t set up">Not sent</span>':'<span class="amuted" title="Clicked before server-side tracking was added; Meta only saw it through the browser pixel">Pixel only</span>'; };
-  var recent=rc.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Click (US Eastern)</th><th>Platform</th><th class="ah-ind">Page · age</th><th class="ah-ind">Where</th><th class="n">Meta (server)</th></tr></thead><tbody>'+
+  var recent=rc.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Click (US Eastern)</th><th>Platform</th><th class="ah-ind">Page · age</th><th class="ah-ind">Where</th><th class="n">Meta (server)</th><th class="n">Converted</th></tr></thead><tbody>'+
     rc.map(function(x){ var t=new Date(x.at); var when=t.toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
       return '<tr><td>'+esc(when)+'</td><td><b>'+esc(x.platform)+'</b>'+(x.campaign?'<br><span class="amuted">'+esc(x.campaign)+'</span>':'')+'</td><td class="ah-ind">'+esc(x.page==="/your-quotes"?"WhatsApp last step":"Compare page")+(x.age?' · '+esc(x.age):'')+'</td>'+
-        '<td class="ah-ind">'+esc(x.where||"—")+'<br><span class="amuted">'+esc(x.device||"")+'</span></td><td class="n">'+metaTxt(x.meta)+'</td></tr>'; }).join("")+'</tbody></table>'):'';
+        '<td class="ah-ind">'+esc(x.where||"—")+'<br><span class="amuted">'+esc(x.device||"")+'</span></td><td class="n">'+metaTxt(x.meta)+'</td>'+
+        '<td class="n">'+(x.converted?'<span style="color:#1a8f4c;font-weight:700">✓ '+usd(x.converted.payout)+'</span>'+(x.converted.status==="pending"?'<br><span class="amuted">pending</span>':''):'<span class="amuted">—</span>')+'</td></tr>'; }).join("")+'</tbody></table>'):'';
   return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Landing page clicks</span><a class="ah-a" href="/admin/leads">All clicks →</a></div>'+
     pages+sources+(rc.length?'<div class="ah-row" style="margin-top:16px"><span class="b-lbl">Each click</span></div>'+recent:'')+(notes.length?'<span class="b-sub" style="display:block;margin-top:10px">'+notes.join('<br>')+'</span>':'')+'</div>';
+}
+async function homePostback(){
+  try{
+    var j=await (await fetch(API+"/api/admin/postback",{credentials:"same-origin"})).json();
+    var box=document.createElement("div");
+    box.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
+    box.innerHTML='<div style="background:#fff;border-radius:16px;max-width:720px;width:100%;padding:22px 24px;font-size:.88rem;line-height:1.55">'+
+      '<h3 style="margin:0 0 6px">Conversion postback (Spunkstats)</h3>'+
+      '<p style="margin:0 0 10px;color:#555">Paste this into Spunkstats as the <b>postback / S2S URL</b> for your offers. Every partner link from your landing pages carries our click id in <code>s1</code> (and <code>sub1</code>), so put Spunkstats&#39; token for s1 in <code>click_id</code>, its payout token in <code>payout</code>, and its status token in <code>status</code>.</p>'+
+      '<label style="font-weight:700;font-size:.78rem">If Spunkstats uses {curly} tokens</label><textarea readonly style="width:100%;height:64px;font:12px monospace;margin:4px 0 10px">'+esc(j.examples.curly)+'</textarea>'+
+      '<label style="font-weight:700;font-size:.78rem">If it uses #hash# tokens (CAKE style)</label><textarea readonly style="width:100%;height:64px;font:12px monospace;margin:4px 0 10px">'+esc(j.examples.cake)+'</textarea>'+
+      '<p style="margin:0;color:#555">Keep this link private: the <code>key</code> in it is what lets a report in. Ask Spunkstats support which token names they use if neither format matches.</p>'+
+      '<div style="text-align:right;margin-top:14px"><button class="btn-primary" type="button">Close</button></div></div>';
+    box.onclick=function(e){ if(e.target===box||e.target.tagName==="BUTTON") box.remove(); };
+    document.body.appendChild(box);
+  }catch(e){ alert("Couldn't load the postback link: "+(e.message||e)); }
 }
 function homeOffersHtml(j){
   var o=j.offers||[];
