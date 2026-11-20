@@ -1,5 +1,5 @@
 /* Admin Home for the affiliate business (owner, 2026-11-14: "this site was made for an e-commerce product, now we sell
- * affiliate offers for car insurance — give us a better home"). One read: GET /api/admin/home?days=1|7|30.
+ * affiliate offers for car insurance — give us a better home"). One read: GET /api/admin/home?range=today|yesterday|7|30|custom (&from=&to=, YYYY-MM-DD Eastern; days=1|7|30 still works).
  *
  * The funnel it reports is the real one this site runs:
  *   visitors (visits) -> started a form (ins_lead_drafts) -> completed lead (ins_leads) -> clicked a partner offer
@@ -43,6 +43,48 @@ const dayKey = (iso) => {
   try { return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)); }
   catch { return String(iso).slice(0, 10); }
 };
+/* Date ranges (owner, 2026-11-20: "show today, yesterday and custom instead of 24 hours"). Days are US Eastern. */
+const nyOffset = (t) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - Math.floor(t / 1000) * 1000;
+};
+const nyMidnight = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); const g = Date.UTC(y, m - 1, d); return g - nyOffset(g - nyOffset(g)); };
+const addDay = (ymd, n) => { const [y, m, d] = ymd.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+const prettyDay = (ymd) => new Date(ymd + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+function resolveRange(q, now) {
+  const today = dayKey(new Date(now).toISOString()), live = now + 60000;
+  let range = q.get("range") || String(q.get("days") || "7");
+  if (range === "custom") {
+    let from = q.get("from") || "", to = q.get("to") || "";
+    if (!YMD.test(from) || !YMD.test(to)) range = "7";
+    else {
+      if (to > today) to = today;
+      if (from > to) [from, to] = [to, from];
+      if (nyMidnight(to) - nyMidnight(from) > 366 * 86400000) from = addDay(to, -366);
+      const since = nyMidnight(from), until = Math.min(nyMidnight(addDay(to, 1)), live);
+      const n = Math.round((nyMidnight(addDay(to, 1)) - since) / 86400000);
+      const prevSince = nyMidnight(addDay(from, -n));
+      const one = from === to;
+      return { range, from, to, days: n, since, until, prevSince, prevUntil: since,
+        title: one ? "on " + prettyDay(from) : "from " + prettyDay(from) + " to " + prettyDay(to),
+        prevLabel: one ? "vs the day before" : "vs the " + n + " days before" };
+    }
+  }
+  if (range === "today" || range === "yesterday") {
+    const day = range === "today" ? today : addDay(today, -1);
+    const since = nyMidnight(day), until = range === "today" ? live : nyMidnight(today);
+    const prevSince = nyMidnight(addDay(day, -1));
+    return { range, from: day, to: day, days: 1, since, until, prevSince,
+      prevUntil: range === "today" ? prevSince + (now - since) : since,
+      title: range, prevLabel: range === "today" ? "vs yesterday by this time" : "vs the day before" };
+  }
+  const d = [1, 7, 30].includes(Number(range)) ? Number(range) : 7, span = d * 86400000;
+  return { range: String(d), from: dayKey(new Date(now - span).toISOString()), to: today, days: d, since: now - span, until: live,
+    prevSince: now - 2 * span, prevUntil: now - span,
+    title: d === 1 ? "in the last 24 hours" : "in the last " + d + " days", prevLabel: d === 1 ? "vs the 24 hours before" : "vs the " + d + " days before" };
+}
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
 const mask = (first, last) => {
   const f = String(first || "").trim(), l = String(last || "").trim();
@@ -101,11 +143,12 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     return { visits, drafts, leads, clicks, clickers, hidden: hid };
   }
 
-  function build(days, everything = false) {
-    const now = Date.now(), span = days * 86400000;
-    const since = new Date(now - span).toISOString(), until = new Date(now + 60000).toISOString();
-    const prevSince = new Date(now - 2 * span).toISOString();
-    const cur = period(since, until, everything), prev = period(prevSince, since, everything);
+  function build(spec, everything = false) {
+    const now = Date.now();
+    const R = typeof spec === "object" && spec ? spec : resolveRange(new URLSearchParams({ days: String(spec || 7) }), now);
+    const days = R.days, iso = (t) => new Date(t).toISOString();
+    const since = iso(R.since), until = iso(R.until), prevSince = iso(R.prevSince), prevUntil = iso(R.prevUntil);
+    const cur = period(since, until, everything), prev = period(prevSince, prevUntil, everything);
 
     /* Empty reports (no click id, no network id, no payout: a postback link opened by hand) never count.
        Completed form fills = forms people finished on the PARTNER's site, as the network reports them back through
@@ -138,7 +181,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
         return { n: r.length, payout: Math.round(r.reduce((t, x) => t + Number(x.payout || 0), 0) * 100) / 100, byLink };
       };
     })();
-    const fCur = fillsIn(since, until), fPrev = fillsIn(prevSince, since);
+    const fCur = fillsIn(since, until), fPrev = fillsIn(prevSince, prevUntil);
 
     const kpi = (p) => ({
       formFills: (p === cur ? fCur : fPrev).n, fillPayout: (p === cur ? fCur : fPrev).payout,
@@ -158,10 +201,11 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
 
     // daily series (Eastern days), at least the last 14 days so the 1-day view still has a trend
     const seriesDays = Math.max(days, 14);
-    const sSince = new Date(now - seriesDays * 86400000).toISOString();
+    const sEnd = Math.min(R.until, now) - 1;
+    const sSince = new Date(sEnd - seriesDays * 86400000 + 1).toISOString();
     const s = days >= 14 ? cur : period(sSince, until, everything);
     const keys = [];
-    for (let i = seriesDays - 1; i >= 0; i--) keys.push(dayKey(new Date(now - i * 86400000).toISOString()));
+    for (let i = seriesDays - 1; i >= 0; i--) keys.push(dayKey(new Date(sEnd - i * 86400000).toISOString()));
     const uniq = [...new Set(keys)];
     const bucket = (rows) => { const m = {}; for (const r of rows) { const d = dayKey(r.at); m[d] = (m[d] || 0) + 1; } return m; };
     const bv = bucket(s.visits), bl = bucket(s.leads), bc = bucket(s.clicks), bs = bucket(s.drafts);
@@ -303,7 +347,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
 
     return {
       landing, realOnly: !everything, hidden: cur.hidden,
-      days, since, tz: TZ, kpi: k, prev: kp, rates, series, offers, campaigns, states, verticals,
+      days, since, until, tz: TZ, range: R.range, from: R.from, to: R.to, title: R.title, prevLabel: R.prevLabel, kpi: k, prev: kp, rates, series, offers, campaigns, states, verticals,
       activity: act.slice(0, 15), setup, followUps, nowVisiting,
       totals: { leads: one("SELECT COUNT(*) n FROM ins_leads").n || 0 },
       generatedAt: new Date().toISOString(),
@@ -314,10 +358,9 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     const path = url.split("?")[0];
     if (method !== "GET" || path !== "/api/admin/home") return false;
     if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
-    const d = Number(new URLSearchParams(url.split("?")[1] || "").get("days"));
-    const days = [1, 7, 30].includes(d) ? d : 7;
-    const everything = new URLSearchParams(url.split("?")[1] || "").get("all") === "1";
-    try { send(res, 200, build(days, everything), { "Cache-Control": "no-store" }); }
+    const q = new URLSearchParams(url.split("?")[1] || "");
+    const everything = q.get("all") === "1";
+    try { send(res, 200, build(resolveRange(q, Date.now()), everything), { "Cache-Control": "no-store" }); }
     catch (e) { console.error("[home] build failed:", e.message); send(res, 500, { error: "Couldn't build the home numbers: " + e.message }); }
     return true;
   }

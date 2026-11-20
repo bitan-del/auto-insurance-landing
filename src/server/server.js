@@ -32895,18 +32895,30 @@ function tileHtml(cls,lbl,kpi,sub){
    /api/admin/home (affiliate-home.js): visitors -> started a form -> completed leads -> partner offer clicks, the daily
    trend, which partner and which ad bring them, top states, live activity and a setup checklist. The old order tiles
    are gone from here; the old store tools still live under the "Old store tools" menu. */
-var HOME={days:7,data:null,at:0,busy:false,all:false};
+var HOME={range:"today",from:"",to:"",data:null,at:0,busy:false,all:false};
 try{ HOME.all=localStorage.getItem("srf_home_all")==="1"; }catch(e){}
 function homeAll(v){ HOME.all=!!v; try{ localStorage.setItem("srf_home_all",v?"1":"0"); }catch(e){} renderHome(true); }
-try{ var hd0=Number(localStorage.getItem("srf_home_days")); if(hd0===1||hd0===7||hd0===30) HOME.days=hd0; }catch(e){}
-function homeDays(d){ HOME.days=d; try{ localStorage.setItem("srf_home_days",String(d)); }catch(e){} renderHome(true); }
+/* Owner, 2026-11-20: Today / Yesterday / 7 days / 30 days / Custom (US Eastern days) instead of "24 hours". */
+try{ var hr0=localStorage.getItem("srf_home_range"); if(/^(today|yesterday|7|30|custom)$/.test(hr0||"")) HOME.range=hr0;
+  HOME.from=localStorage.getItem("srf_home_from")||""; HOME.to=localStorage.getItem("srf_home_to")||""; if(HOME.range==="custom"&&!(HOME.from&&HOME.to)) HOME.range="today"; }catch(e){}
+function homeRange(r){ HOME.range=r; try{ localStorage.setItem("srf_home_range",r); }catch(e){}
+  if(r==="custom"){ HOME.customOpen=true; if(HOME.data) document.getElementById("homeBento").innerHTML=homeHtml(HOME.data); return; }
+  HOME.customOpen=false; renderHome(true); }
+function homeCustom(){
+  var f=(document.getElementById("homeFrom")||{}).value||"", t=(document.getElementById("homeTo")||{}).value||"";
+  if(!f||!t){ alert("Pick both a start and an end date."); return; }
+  if(f>t){ var x=f; f=t; t=x; }
+  HOME.range="custom"; HOME.from=f; HOME.to=t; HOME.customOpen=false;
+  try{ localStorage.setItem("srf_home_range","custom"); localStorage.setItem("srf_home_from",f); localStorage.setItem("srf_home_to",t); }catch(e){}
+  renderHome(true);
+}
 async function renderHome(force){
   var el=document.getElementById("homeBento"); if(!el) return;
   if(HOME.busy) return;
   if(!force && HOME.data && Date.now()-HOME.at<30000){ return; }
   HOME.busy=true;
   try{
-    var r=await fetch(API+"/api/admin/home?days="+HOME.days+(HOME.all?"&all=1":""),{credentials:"same-origin"});
+    var r=await fetch(API+"/api/admin/home?range="+encodeURIComponent(HOME.range)+(HOME.range==="custom"?"&from="+encodeURIComponent(HOME.from)+"&to="+encodeURIComponent(HOME.to):"")+(HOME.all?"&all=1":""),{credentials:"same-origin"});
     if(r.status===401){ location.href="/admin/login"; return; }
     var j=await r.json();
     if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
@@ -32916,6 +32928,7 @@ async function renderHome(force){
     if(!HOME.data) el.innerHTML='<div class="b span4"><span class="b-lbl">Couldn&#39;t load the overview</span><span class="b-sub">'+esc(e.message||String(e))+'</span></div>';
   }finally{ HOME.busy=false; }
 }
+function hDay(ymd){ try{ return new Date(ymd+"T12:00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"}); }catch(e){ return ymd; } }
 function hNum(n){ return (n==null)?"—":Number(n).toLocaleString("en-US"); }
 function hPct(n){ return (n==null)?"—":(n+"%"); }
 function hDelta(cur,prev){
@@ -32931,13 +32944,18 @@ function hAgo(iso){
 }
 function homeHtml(j){
   var k=j.kpi||{}, p=j.prev||{}, ra=j.rates||{};
-  var span=j.days===1?"last 24 hours":("last "+j.days+" days");
-  var prevTxt=j.days===1?"vs the 24 hours before":("vs the "+j.days+" days before");
+  var prevTxt=j.prevLabel||"vs the period before";
+  var rangeBtns=[["today","Today"],["yesterday","Yesterday"],["7","7 days"],["30","30 days"],["custom",j.range==="custom"&&j.from?(j.from===j.to?hDay(j.from):hDay(j.from)+" – "+hDay(j.to)):"Custom"]];
+  var curR=HOME.customOpen?"custom":j.range, todayNy=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(new Date());
+  var customBox=HOME.customOpen?'<div class="ah-custom" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'+
+    '<input type="date" id="homeFrom" max="'+todayNy+'" value="'+esc(HOME.from||j.from||todayNy)+'" style="font:inherit;font-size:.8rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">'+
+    '<span class="b-sub">to</span><input type="date" id="homeTo" max="'+todayNy+'" value="'+esc(HOME.to||j.to||todayNy)+'" style="font:inherit;font-size:.8rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">'+
+    '<button onclick="homeCustom()" style="border:0;background:var(--ink);color:#fff;padding:7px 13px;border-radius:8px;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer">Apply</button></div>':'';
   var head='<div class="b span4 ah-head"><div class="ah-title"><span class="b-lbl">SmartRateFind · affiliate funnel</span>'+
-    '<span class="ah-h">'+hNum(k.formFills)+' completed form fill'+(k.formFills===1?"":"s")+' and '+hNum(k.clicks)+' partner click'+(k.clicks===1?"":"s")+' in the '+span+'</span>'+
+    '<span class="ah-h">'+hNum(k.formFills)+' completed form fill'+(k.formFills===1?"":"s")+' and '+hNum(k.clicks)+' partner click'+(k.clicks===1?"":"s")+' '+esc(j.title||"")+'</span>'+
     '<span class="b-sub"><i class="ah-live"></i>'+hNum(j.nowVisiting)+' on the site now · '+hNum((j.totals||{}).leads)+' leads all time · days counted in US Eastern time</span>'+
     (j.realOnly?'<span class="b-sub" style="margin-top:4px">Real traffic only: Meta (Facebook, Instagram, Audience Network) and WhatsApp. Left out: '+hNum((j.hidden||{}).team)+' from India · '+hNum((j.hidden||{}).direct)+' direct or untagged · '+hNum((j.hidden||{}).bots)+' bots · '+hNum((j.hidden||{}).test)+' tests (visits, forms and clicks).</span>':'<span class="b-sub" style="margin-top:4px"><b>Showing all traffic</b>, including India, tests and direct visits.</span>')+'</div>'+
-    '<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end"><div class="ah-seg">'+[1,7,30].map(function(d){ return '<button class="'+(j.days===d?"on":"")+'" onclick="homeDays('+d+')">'+(d===1?"24 hours":d+" days")+'</button>'; }).join("")+'</div>'+
+    '<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end"><div class="ah-seg">'+rangeBtns.map(function(b){ return '<button class="'+(curR===b[0]?"on":"")+'" onclick="homeRange(&quot;'+b[0]+'&quot;)">'+esc(b[1])+'</button>'; }).join("")+'</div>'+customBox+
     '<div class="ah-seg"><button class="'+(j.realOnly?"on":"")+'" onclick="homeAll(false)">Real traffic</button><button class="'+(j.realOnly?"":"on")+'" onclick="homeAll(true)">All traffic</button></div></div></div>';
   var step=function(cls,lbl,n,pv,sub,extra){ return '<div class="b '+cls+'"><span class="b-lbl">'+lbl+'</span><span class="b-kpi">'+hNum(n)+'</span><span class="b-sub">'+hDelta(n,pv)+' '+prevTxt+'</span><span class="b-sub ah-rate">'+sub+'</span>'+(extra||'')+'</div>'; };
   var tiles=
