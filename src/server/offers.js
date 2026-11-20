@@ -114,6 +114,74 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     };
   }
 
+  /* Spunkstats conversion API (TrafficManager): pulls the affiliate conversion log every 10 minutes instead of
+     waiting for a postback (the organisation doesn't allow postbacks). Docs: dashboard.spunkstats.net/en/help/api/offerConversions.
+     Auth is two headers, x-user-id and x-api-key, saved from admin (the key is never sent back to the browser).
+     Each conversion is saved once by its Spunkstats id; a later pull updates its status (Pending -> Approved / Canceled)
+     and payout. Our click id rides on the partner link as subid, so it ties the conversion to the click. */
+  const SPK_BASE = process.env.SPK_API_BASE || "https://dashboard.spunkstats.net/api/v1";
+  const spk = { lastAt: "", lastOk: null, lastError: "", lastNew: 0, lastSeen: 0, running: false };
+  const nyIso = (v) => {   // "2026-11-19 10:48:17" in New York time -> UTC ISO
+    const m = /^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)/.exec(String(v || ""));
+    if (!m) return new Date().toISOString();
+    const asUtc = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric",
+      month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(asUtc)).map((x) => [x.type, x.value]));
+    const shown = Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    return new Date(asUtc + (asUtc - shown)).toISOString();
+  };
+  const ourClick = (v) => {
+    const id = String(v || "");
+    if (!/^[A-Za-z0-9_-]{2,80}$/.test(id)) return "";
+    try { if (db.prepare("SELECT 1 FROM ins_offer_clicks WHERE click_id = ? LIMIT 1").get(id)) return id; } catch {}
+    try { if (db.prepare("SELECT 1 FROM clickouts WHERE click_id = ? LIMIT 1").get(id)) return id; } catch {}
+    return "";
+  };
+  async function spkSync(days = 3) {
+    const uid = getSetting("spk_user_id"), key = getSetting("spk_api_key");
+    if (!uid || !key) return { ok: false, error: "not_connected" };
+    if (spk.running) return { ok: false, error: "busy" };
+    spk.running = true;
+    try {
+      const now = Math.floor(Date.now() / 1000), start = now - Math.min(Math.max(days, 1), 90) * 86400;
+      const fields = "id,status,timestamp,click_date,clickid,payout,event,offer_id,offer_name,cc,subid,subid2";
+      const r = await fetch(`${SPK_BASE}/offerConversions/${start}/${now + 300}/?fields=${fields}&limit=10000`,
+        { headers: { "x-api-key": key, "x-user-id": uid, accept: "application/json" }, signal: AbortSignal.timeout(25000) });
+      const text = await r.text();
+      let rows; try { rows = JSON.parse(text); } catch { rows = null; }
+      if (!r.ok || !Array.isArray(rows)) throw new Error(`Spunkstats answered ${r.status}: ${String((rows && (rows.error || rows.message)) || text).slice(0, 160)}`);
+      const exists = db.prepare("SELECT 1 FROM ins_conversions WHERE dedupe = ?");
+      const up = db.prepare(`INSERT INTO ins_conversions (id, at, dedupe, click_id, network_click_id, status, payout, currency, offer, raw, ip)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'USD', ?, ?, 'spunkstats-api')
+        ON CONFLICT(dedupe) DO UPDATE SET status = excluded.status, payout = excluded.payout, raw = excluded.raw,
+          click_id = CASE WHEN COALESCE(ins_conversions.click_id, '') = '' THEN excluded.click_id ELSE ins_conversions.click_id END`);
+      let added = 0;
+      for (const c of rows) {
+        if (!c || c.id == null) continue;
+        const dedupe = "spk:" + String(c.id).slice(0, 80);
+        if (!exists.get(dedupe)) added++;
+        const st = /^approved$/i.test(c.status) ? "approved" : /^cancel/i.test(c.status) ? "rejected" : "pending";
+        up.run("cv_" + crypto.randomBytes(9).toString("base64url"), nyIso(c.timestamp), dedupe, ourClick(c.subid), clip(c.clickid, 80), st,
+          Number(c.payout) || 0, clip([c.offer_id, c.offer_name].filter(Boolean).join(" "), 200), JSON.stringify(c).slice(0, 4000));
+      }
+      Object.assign(spk, { lastAt: new Date().toISOString(), lastOk: true, lastError: "", lastNew: added, lastSeen: rows.length });
+      if (added) console.log(`[spunkstats] ${added} new conversion(s), ${rows.length} in the last ${days} day(s)`);
+      return { ok: true, seen: rows.length, added };
+    } catch (e) {
+      Object.assign(spk, { lastAt: new Date().toISOString(), lastOk: false, lastError: String(e.message || e).slice(0, 200) });
+      console.error("[spunkstats] sync failed:", spk.lastError);
+      return { ok: false, error: spk.lastError };
+    } finally { spk.running = false; }
+  }
+  // every 10 minutes (and once shortly after start, looking back 30 days so older conversions come in too)
+  if (!process.env.SPK_SYNC_OFF) {
+    setTimeout(() => { spkSync(30).catch(() => {}); }, 20000).unref?.();
+    setInterval(() => { spkSync(3).catch(() => {}); }, 10 * 60000).unref?.();
+  }
+  const spkStatus = () => ({ connected: !!(getSetting("spk_user_id") && getSetting("spk_api_key")), userId: getSetting("spk_user_id") || "",
+    lastAt: spk.lastAt, lastOk: spk.lastOk, lastError: spk.lastError, lastNew: spk.lastNew, lastSeen: spk.lastSeen,
+    total: (() => { try { return db.prepare("SELECT COUNT(*) n FROM ins_conversions WHERE dedupe LIKE 'spk:%'").get().n; } catch { return 0; } })() });
+
   async function handle(req, res, method, url, ip) {
     const path = url.split("?")[0];
     const qs = url.includes("?") ? url.slice(url.indexOf("?")) : "";
@@ -239,8 +307,21 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
       const base = "https://" + String(req.headers.host || "smartratefind.com") + "/api/postback/conversion?key=" + postbackKey();
       send(res, 200, { url: base, examples: {
-        curly: base + "&click_id={s1}&payout={payout}&status={status}&txid={transaction_id}",
-        cake: base + "&click_id=#s1#&payout=#price#&txid=#tid#" } }, { "Cache-Control": "no-store" });
+        curly: base + "&click_id={subid}&payout={payout}&status={status}&txid={transaction_id}",
+        cake: base + "&click_id=#subid#&payout=#price#&txid=#tid#" } }, { "Cache-Control": "no-store" });
+      return true;
+    }
+    // Spunkstats API connection: status, save user id + key, sync now (admin only; the key is write-only)
+    if (path === "/api/admin/spunkstats" && (method === "GET" || method === "POST")) {
+      if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
+      if (method === "GET") { send(res, 200, spkStatus(), { "Cache-Control": "no-store" }); return true; }
+      const body = await new Promise((r) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 5000) req.destroy(); }); req.on("end", () => r(d)); req.on("error", () => r("")); });
+      let b = {}; try { b = JSON.parse(body || "{}"); } catch {}
+      if (typeof b.userId === "string" && b.userId.trim()) setSetting("spk_user_id", b.userId.trim().slice(0, 80));
+      if (typeof b.apiKey === "string" && b.apiKey.trim()) setSetting("spk_api_key", b.apiKey.trim().slice(0, 200));
+      if (b.disconnect === true) { setSetting("spk_api_key", ""); }
+      const result = b.disconnect ? { ok: true } : await spkSync(Number(b.days) || 30);
+      send(res, 200, { ...spkStatus(), result }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "GET" && path === "/api/admin/offer-clicks") {

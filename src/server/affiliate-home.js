@@ -107,7 +107,33 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     const prevSince = new Date(now - 2 * span).toISOString();
     const cur = period(since, until, everything), prev = period(prevSince, since, everything);
 
+    /* Completed form fills = forms people finished on the PARTNER's site, as the network reports them back through
+       the conversion postback (approved or pending; rejected don't count). This is what we get attributed and paid on,
+       so it is the headline number. Counted by when the network reported it. In the Real-traffic view a fill whose
+       click was ours but not real traffic (team, test, bot, direct) is left out; one with no or unknown click id stays. */
+    const fillsIn = (() => {
+      if (!has("ins_conversions")) return () => ({ n: 0, payout: 0 });
+      const rows = all("SELECT at, click_id, payout FROM ins_conversions WHERE status <> 'rejected' AND at >= ? AND at < ?", prevSince, until);
+      const drop = new Set();
+      const ids = [...new Set(rows.map((r) => r.click_id).filter(Boolean))];
+      if (!everything && ids.length) {
+        const ph = ids.map(() => "?").join(",");
+        const known = new Set([
+          ...(has("ins_offer_clicks") ? all(`SELECT click_id FROM ins_offer_clicks WHERE click_id IN (${ph})`, ...ids) : []),
+          ...(has("clickouts") ? all(`SELECT click_id FROM clickouts WHERE click_id IN (${ph})`, ...ids) : []),
+        ].map((r) => r.click_id));
+        const real = new Set(period("1970-01-01T00:00:00.000Z", until, false).clicks.map((c) => c.click_id));
+        for (const id of known) if (!real.has(id)) drop.add(id);
+      }
+      return (s, u) => {
+        const r = rows.filter((x) => x.at >= s && x.at < u && !drop.has(x.click_id));
+        return { n: r.length, payout: Math.round(r.reduce((t, x) => t + Number(x.payout || 0), 0) * 100) / 100 };
+      };
+    })();
+    const fCur = fillsIn(since, until), fPrev = fillsIn(prevSince, since);
+
     const kpi = (p) => ({
+      formFills: (p === cur ? fCur : fPrev).n, fillPayout: (p === cur ? fCur : fPrev).payout,
       visitors: p.visits.length, started: p.drafts.length, leads: p.leads.length,
       clicks: p.clicks.length, clickers: p.clickers,
       // completed forms Meta's Conversions API accepted (server-side Lead), and ones it refused
@@ -119,6 +145,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       startRate: pct(k.started, k.visitors), finishRate: pct(k.leads, k.started),
       leadRate: pct(k.leads, k.visitors), clickRate: pct(Math.min(k.clickers, k.leads || k.clickers), k.leads),
       clicksPerLead: k.leads ? Math.round((k.clicks / k.leads) * 100) / 100 : null,
+      fillRate: pct(k.formFills, k.clicks),   // partner form fills per partner click
     };
 
     // daily series (Eastern days), at least the last 14 days so the 1-day view still has a trend

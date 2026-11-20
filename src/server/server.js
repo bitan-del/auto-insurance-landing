@@ -32934,7 +32934,7 @@ function homeHtml(j){
   var span=j.days===1?"last 24 hours":("last "+j.days+" days");
   var prevTxt=j.days===1?"vs the 24 hours before":("vs the "+j.days+" days before");
   var head='<div class="b span4 ah-head"><div class="ah-title"><span class="b-lbl">SmartRateFind · affiliate funnel</span>'+
-    '<span class="ah-h">'+hNum(k.leads)+' lead'+(k.leads===1?"":"s")+' and '+hNum(k.clicks)+' partner click'+(k.clicks===1?"":"s")+' in the '+span+'</span>'+
+    '<span class="ah-h">'+hNum(k.formFills)+' completed form fill'+(k.formFills===1?"":"s")+' and '+hNum(k.clicks)+' partner click'+(k.clicks===1?"":"s")+' in the '+span+'</span>'+
     '<span class="b-sub"><i class="ah-live"></i>'+hNum(j.nowVisiting)+' on the site now · '+hNum((j.totals||{}).leads)+' leads all time · days counted in US Eastern time</span>'+
     (j.realOnly?'<span class="b-sub" style="margin-top:4px">Real traffic only: Meta (Facebook, Instagram, Audience Network) and WhatsApp. Left out: '+hNum((j.hidden||{}).team)+' from India · '+hNum((j.hidden||{}).direct)+' direct or untagged · '+hNum((j.hidden||{}).bots)+' bots · '+hNum((j.hidden||{}).test)+' tests (visits, forms and clicks).</span>':'<span class="b-sub" style="margin-top:4px"><b>Showing all traffic</b>, including India, tests and direct visits.</span>')+'</div>'+
     '<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end"><div class="ah-seg">'+[1,7,30].map(function(d){ return '<button class="'+(j.days===d?"on":"")+'" onclick="homeDays('+d+')">'+(d===1?"24 hours":d+" days")+'</button>'; }).join("")+'</div>'+
@@ -32943,9 +32943,9 @@ function homeHtml(j){
   var tiles=
     step("","Visitors",k.visitors,p.visitors,"people who opened a page")+
     step("","Started a form",k.started,p.started,hPct(ra.startRate)+" of visitors")+
-    step("dark","Completed leads",k.leads,p.leads,hPct(ra.finishRate)+" of form starts · "+hPct(ra.leadRate)+" of visitors",
-      '<span class="b-sub ah-rate" title="Completed forms Meta accepted through the Conversions API (server-side Lead event)">'+hNum(k.metaSent)+' of '+hNum(k.leads)+' sent to Meta (Conversions API)'+(k.metaFailed?' · <b>'+hNum(k.metaFailed)+' failed</b>':'')+'</span>')+
-    step("","Partner offer clicks",k.clicks,p.clicks,(ra.clicksPerLead==null?"—":ra.clicksPerLead)+" clicks per lead");
+    step("dark","Completed form fills",k.formFills,p.formFills,(k.fillPayout?'<b>$'+Number(k.fillPayout).toFixed(2)+'</b> payout · ':'')+hPct(ra.fillRate)+" of partner clicks",
+      '<span class="b-sub ah-rate" title="Forms finished on the partner site, reported back by the network (Spunkstats postback). Our own quote form is counted separately.">Partner form, reported by Spunkstats · '+hNum(k.leads)+' on our own quote form</span>')+
+    step("","Partner offer clicks",k.clicks,p.clicks,"taps from our pages to the partner offer");
   return head+tiles+homeLandingHtml(j)+homeTrendHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+homeSetupHtml(j)+homeShortcutsHtml(j);
 }
 function homeTrendHtml(j){
@@ -32981,7 +32981,7 @@ function homeLandingHtml(j){
   var hidTxt=[["direct","direct or untagged"],["team","from India"],["test","test"],["bots","bots"]].map(function(x){ var v=hv[x[0]]||0, c=hc[x[0]]||0; return (v||c)?(hNum(v)+' visits / '+hNum(c)+' clicks '+x[1]):""; }).filter(Boolean);
   notes.push('Only Meta (Facebook, Instagram, Audience Network) and WhatsApp traffic is counted here.'+(hidTxt.length?' Left out: '+hidTxt.join(' · ')+'.':''));
   var pb=L.postback||{};
-  if(!pb.everReceived) notes.push('<b>No conversions have been reported back yet.</b> <a class="ah-a" onclick="homePostback()">Set up the conversion postback in Spunkstats →</a>');
+  if(!pb.everReceived) notes.push('<b>No conversions have come in from Spunkstats yet.</b> <a class="ah-a" onclick="homeSpk()">Spunkstats sync (API) →</a>');
   else notes.push('Last conversion report from the network: '+esc(hAgo(pb.lastAt))+'.'+(pb.unmatched?' '+hNum(pb.unmatched)+' conversion'+(pb.unmatched===1?'':'s')+' ('+usd(pb.unmatchedPayout)+') came back without our click id, so they aren&#39;t tied to a platform: check the postback sends <code>click_id</code>.':'')+' <a class="ah-a" onclick="homePostback()">Postback link</a>');
   if(L.metaUntracked) notes.push(hNum(L.metaUntracked)+' click'+(L.metaUntracked===1?' was':'s were')+' made before server-side tracking was added, so Meta only saw them through the browser pixel.');
   if(L.metaFailed) notes.push('<b>'+hNum(L.metaFailed)+' click'+(L.metaFailed===1?' was':'s were')+' refused by Meta</b>: check the Conversions API token.');
@@ -32993,8 +32993,49 @@ function homeLandingHtml(j){
       return '<tr><td>'+esc(when)+'</td><td><b>'+esc(x.platform)+'</b>'+(x.campaign?'<br><span class="amuted">'+esc(x.campaign)+'</span>':'')+'</td><td class="ah-ind">'+esc(x.page==="/your-quotes"?"WhatsApp last step":"Compare page")+(x.age?' · '+esc(x.age):'')+'</td>'+
         '<td class="ah-ind">'+esc(x.where||"—")+'<br><span class="amuted">'+esc(x.device||"")+'</span></td><td class="n">'+metaTxt(x.meta)+'</td>'+
         '<td class="n">'+(x.converted?'<span style="color:#1a8f4c;font-weight:700">✓ '+usd(x.converted.payout)+'</span>'+(x.converted.status==="pending"?'<br><span class="amuted">pending</span>':''):'<span class="amuted">—</span>')+'</td></tr>'; }).join("")+'</tbody></table>'):'';
-  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Landing page clicks</span><a class="ah-a" href="/admin/leads">All clicks →</a></div>'+
+  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Landing page clicks</span><span style="display:flex;gap:14px;align-items:center"><button type="button" class="btn-primary" style="padding:6px 12px;font-size:.8rem" onclick="homeSpk()">Spunkstats sync</button><a class="ah-a" href="/admin/leads">All clicks →</a></span></div>'+
     pages+sources+(rc.length?'<div class="ah-row" style="margin-top:16px"><span class="b-lbl">Each click</span></div>'+recent:'')+(notes.length?'<span class="b-sub" style="display:block;margin-top:10px">'+notes.join('<br>')+'</span>':'')+'</div>';
+}
+/* Spunkstats API sync: our server reads the Spunkstats conversion log every 10 minutes (offers.js spkSync).
+   The user pastes their Spunkstats user ID and API key here (Security & API page in Spunkstats); the key is never shown again. */
+async function homeSpk(){
+  var box=document.createElement("div");
+  box.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
+  document.body.appendChild(box);
+  var when=function(iso){ return iso?esc(hAgo(iso)):"never"; };
+  var draw=function(st,msg){
+    var res=st.result||null;
+    var state=!st.connected?'<b style="color:#b45309">Not connected yet</b>'
+      :st.lastOk===false?'<b style="color:#b91c1c">Last sync failed:</b> '+esc(st.lastError||"")
+      :st.lastOk?'<b style="color:#15803d">Connected</b> · last sync '+when(st.lastAt)+' · '+hNum(st.lastSeen)+' conversion'+(st.lastSeen===1?'':'s')+' in Spunkstats for that window, '+hNum(st.lastNew)+' new'
+      :'<b>Connected</b> · first sync running';
+    box.innerHTML='<div style="background:#fff;border-radius:16px;max-width:620px;width:100%;padding:22px 24px;font-size:.88rem;line-height:1.55">'+
+      '<h3 style="margin:0 0 6px">Spunkstats sync (API)</h3>'+
+      '<p style="margin:0 0 10px;color:#555">Every 10 minutes we read your Spunkstats conversion log and add each partner form fill here, matched to the click it came from (our click id travels as <code>subid</code>). Status changes (Pending → Approved / Canceled) update by themselves.</p>'+
+      '<p style="margin:0 0 12px">'+state+' · '+hNum(st.total)+' saved so far</p>'+
+      '<label style="font-weight:700;font-size:.78rem">Spunkstats user ID</label><input id="spkU" value="'+esc(st.userId||"")+'" placeholder="from Spunkstats → Meta (top right) → Security &amp; API" style="width:100%;padding:8px;margin:4px 0 10px;border:1px solid #ddd;border-radius:8px;font:13px monospace">'+
+      '<label style="font-weight:700;font-size:.78rem">Spunkstats API key</label><input id="spkK" type="password" autocomplete="off" placeholder="'+(st.connected?"saved — paste a new one only to replace it":"click Show on the Security &amp; API page, then paste it here")+'" style="width:100%;padding:8px;margin:4px 0 6px;border:1px solid #ddd;border-radius:8px;font:13px monospace">'+
+      '<p style="margin:0 0 12px;color:#777;font-size:.8rem">The key is stored on the server only and never shown again.</p>'+
+      (msg?'<p style="margin:0 0 10px">'+msg+'</p>':'')+
+      '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">'+
+        (st.connected?'<button type="button" id="spkSync" style="padding:8px 14px;border:1px solid #ddd;border-radius:10px;background:#fff;cursor:pointer">Sync now</button>':'')+
+        '<button type="button" id="spkSave" class="btn-primary">'+(st.connected?"Save":"Connect &amp; sync")+'</button>'+
+        '<button type="button" id="spkClose" style="padding:8px 14px;border:1px solid #ddd;border-radius:10px;background:#fff;cursor:pointer">Close</button></div></div>';
+    var post=async function(body){
+      box.querySelector("#spkSave").disabled=true;
+      try{
+        var r=await fetch(API+"/api/admin/spunkstats",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        var j=await r.json(); var rr=j.result||{};
+        draw(j, rr.ok?('<b style="color:#15803d">Synced:</b> '+hNum(rr.seen)+' in Spunkstats, '+hNum(rr.added)+' new.'):('<b style="color:#b91c1c">'+esc(rr.error==="not_connected"?"Add both the user ID and the API key.":(rr.error||"Failed"))+'</b>'));
+        if(rr.ok&&rr.added) try{renderHome(true);}catch(_e){}
+      }catch(e){ draw(st,'<b style="color:#b91c1c">'+esc(e.message)+'</b>'); }
+    };
+    box.querySelector("#spkSave").onclick=function(){ post({userId:box.querySelector("#spkU").value,apiKey:box.querySelector("#spkK").value,days:30}); };
+    var sy=box.querySelector("#spkSync"); if(sy) sy.onclick=function(){ post({days:30}); };
+    box.querySelector("#spkClose").onclick=function(){ box.remove(); };
+  };
+  try{ draw(await (await fetch(API+"/api/admin/spunkstats",{credentials:"same-origin"})).json()); }
+  catch(e){ box.innerHTML='<div style="background:#fff;border-radius:16px;padding:22px">Could not load: '+esc(e.message)+'</div>'; box.onclick=function(){box.remove();}; }
 }
 async function homePostback(){
   try{
@@ -33003,7 +33044,7 @@ async function homePostback(){
     box.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:center;justify-content:center;padding:16px";
     box.innerHTML='<div style="background:#fff;border-radius:16px;max-width:720px;width:100%;padding:22px 24px;font-size:.88rem;line-height:1.55">'+
       '<h3 style="margin:0 0 6px">Conversion postback (Spunkstats)</h3>'+
-      '<p style="margin:0 0 10px;color:#555">Paste this into Spunkstats as the <b>postback / S2S URL</b> for your offers. Every partner link from your landing pages carries our click id in <code>s1</code> (and <code>sub1</code>), so put Spunkstats&#39; token for s1 in <code>click_id</code>, its payout token in <code>payout</code>, and its status token in <code>status</code>.</p>'+
+      '<p style="margin:0 0 10px;color:#555">Paste this into Spunkstats as the <b>postback / S2S URL</b> for your offers. Copy the first link and paste it whole into the <b>Global postback</b> field in Spunkstats, then Save. Every partner link from your landing pages carries our click id as <code>subid</code> (also <code>s1</code> and <code>sub1</code>), so <code>click_id={subid}</code> is already set.</p>'+
       '<label style="font-weight:700;font-size:.78rem">If Spunkstats uses {curly} tokens</label><textarea readonly style="width:100%;height:64px;font:12px monospace;margin:4px 0 10px">'+esc(j.examples.curly)+'</textarea>'+
       '<label style="font-weight:700;font-size:.78rem">If it uses #hash# tokens (CAKE style)</label><textarea readonly style="width:100%;height:64px;font:12px monospace;margin:4px 0 10px">'+esc(j.examples.cake)+'</textarea>'+
       '<p style="margin:0;color:#555">Keep this link private: the <code>key</code> in it is what lets a report in. Ask Spunkstats support which token names they use if neither format matches.</p>'+
