@@ -18178,6 +18178,50 @@ const handleRequest = async (req, res) => {
   }
 
   // ----- ANALYTICS dashboard data (live visitors, funnel/CTR, date-wise, sources, locations) -----
+/* Affiliate numbers for Insights (owner, 2026-11-21: "the overview data is irrelevant, make it according to our
+   affiliate website"). The site no longer sells orders; it sends visitors to a partner offer and gets paid per
+   completed form. So per page and window: partner clicks (ins_offer_clicks), completed form fills and payout
+   (ins_conversions from the Spunkstats sync, rejected and empty reports left out), and how many clicks reached
+   Meta. Days are IST to match the rest of this tab. A click's page: the landing page its button belongs to
+   (age buttons = /compare-auto-insurance, WhatsApp step = /your-quotes), else the page of the visit that made it. */
+const AFF_BOT = /bot|crawl|spider|headless|lighthouse|python|curl|wget|facebookexternalhit|meta-externalagent|preview/i;
+function affiliateStats({ cutoff, endIso, prevCutoff, page, istDay, dayKeys }) {
+  const has = (t) => { try { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t); } catch { return false; } };
+  const empty = { clicks: 0, fills: 0, payout: 0, metaSent: 0 };
+  if (!has("ins_offer_clicks")) return { totals: empty, prev: empty, today: empty, series: [] };
+  const scoped = !!(page && page !== "all");
+  const pageOfClick = (c) => /^age /.test(c.detail || "") ? "/compare-auto-insurance" : c.detail === "whatsapp" ? "/your-quotes" : String(c.page || "").split("?")[0];
+  const inPage = (pg) => !scoped || pg === page || pg.startsWith(page + "/");
+  const clicksIn = (a, b) => db.prepare(`SELECT c.created_at at, c.click_id, c.detail, c.capi_status, c.ua, v.page
+      FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
+      WHERE c.created_at >= ? AND c.created_at < ?`).all(a, b)
+    .filter((c) => !AFF_BOT.test(c.ua || "") && inPage(pageOfClick(c)));
+  const cur = clicksIn(cutoff, endIso), prv = clicksIn(prevCutoff, cutoff);
+  const fillsIn = (a, b) => {
+    if (!has("ins_conversions")) return [];
+    const rows = db.prepare(`SELECT x.at, x.click_id, x.payout, c.detail, v.page FROM ins_conversions x
+        LEFT JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
+        LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
+        WHERE x.at >= ? AND x.at < ? AND x.status <> 'rejected'
+          AND NOT (COALESCE(x.click_id, '') = '' AND COALESCE(x.network_click_id, '') = '' AND COALESCE(x.payout, 0) = 0)`).all(a, b);
+    // a fill we can't tie to one of our clicks belongs to no page: counted only on "all pages"
+    return rows.filter((r) => scoped ? (r.detail != null || r.page != null) && inPage(pageOfClick(r)) : true);
+  };
+  const fCur = fillsIn(cutoff, endIso), fPrv = fillsIn(prevCutoff, cutoff);
+  const sum = (rows) => Math.round(rows.reduce((t, r) => t + Number(r.payout || 0), 0) * 100) / 100;
+  const agg = (cl, fl) => ({ clicks: cl.length, fills: fl.length, payout: sum(fl), metaSent: cl.filter((c) => c.capi_status === "sent").length });
+  const today = dayKeys[dayKeys.length - 1];
+  const byDay = {};
+  for (const d of dayKeys) byDay[d] = { date: d, clicks: 0, fills: 0, payout: 0 };
+  for (const c of cur) { const d = istDay(c.at); if (byDay[d]) byDay[d].clicks++; }
+  for (const f of fCur) { const d = istDay(f.at); if (byDay[d]) { byDay[d].fills++; byDay[d].payout = Math.round((byDay[d].payout + Number(f.payout || 0)) * 100) / 100; } }
+  return {
+    totals: agg(cur, fCur), prev: agg(prv, fPrv),
+    today: agg(cur.filter((c) => istDay(c.at) === today), fCur.filter((f) => istDay(f.at) === today)),
+    series: dayKeys.map((d) => byDay[d]),
+    unmatchedFills: scoped ? 0 : fCur.filter((f) => f.detail == null && f.page == null).length,
+  };
+}
   if (method === "GET" && url.startsWith("/api/admin/analytics")) {
     if (!requireAuth(req, res)) return;
     const p = new URL(url, "http://x").searchParams;
@@ -19042,6 +19086,10 @@ const handleRequest = async (req, res) => {
 
     const out = {
       days, range: { from: startDay, to: endDay, days, custom },
+      affiliate: (() => { try {
+        const dayKeys = []; for (let t = startMs; t < endMs; t += 86400000) dayKeys.push(istDay(new Date(t).toISOString()));
+        return affiliateStats({ cutoff, endIso, prevCutoff, page: pageParam, istDay, dayKeys });
+      } catch (e) { console.error("[analytics] affiliate:", e.message); return null; } })(),
       sourceAttribution: { version: ATTRIBUTION_VERSION, historicalRefreshPending: !sourceRollupRepair.done() },
       generatedAt: new Date(nowMs).toISOString(),
       live,
@@ -39342,14 +39390,20 @@ function kpiCard(label,valTxt,cur,prev,prevTxt,spark){
     '<div class="krow"><span>Previous period</span><b>'+prevTxt+'</b></div></div>';
 }
 // ---- interactive multi-series trend chart (hover tooltip + toggleable legend) ----
-var TREND_ON={visitors:true,orders:true,revenue:false,conv:false};
+var TREND_ON={visitors:true,orders:true,revenue:true,conv:false};
 function trendToggle(k){ TREND_ON[k]=!TREND_ON[k]; if(AD) renderTrendChart(AD); }
 function renderTrendChart(d){
   var host=document.getElementById("achart"); if(!host) return;
   var s=d.series||[];
   if(!s.length){ host.innerHTML='<span class="amuted">No data in this window yet.</span>'; return; }
   var col=chartColors();
-  var defs=[
+  var A=d.affiliate&&d.affiliate.series||null;
+  var defs=A?[
+    {k:"visitors",label:"Visitors",vals:s.map(function(x){return x.visitors||0;})},
+    {k:"orders",label:"Partner clicks",vals:s.map(function(x,i){return (A[i]&&A[i].clicks)||0;})},
+    {k:"revenue",label:"Form fills",vals:s.map(function(x,i){return (A[i]&&A[i].fills)||0;})},
+    {k:"conv",label:"Click rate %",vals:s.map(function(x,i){var c=(A[i]&&A[i].clicks)||0;return x.visitors?Math.round(c/x.visitors*1000)/10:0;})},
+  ]:[
     {k:"visitors",label:"Visitors",vals:s.map(function(x){return x.visitors||0;})},
     {k:"orders",label:"Orders",vals:s.map(function(x){return x.orders||0;})},
     {k:"revenue",label:"Revenue",vals:s.map(function(x){return x.revenue||0;})},
@@ -39390,7 +39444,7 @@ function renderTrendChart(d){
     var line=document.getElementById("tline"); if(line){ line.hidden=false; line.style.left=px+"px"; }
     var tip=document.getElementById("ttip"); if(!tip) return;
     var rows=defs.filter(function(df){return TREND_ON[df.k];}).map(function(df){
-      var v=df.vals[idx]; var txt=df.k==="revenue"?rupee(v):(df.k==="conv"?v+"%":v);
+      var v=df.vals[idx]; var txt=(df.k==="revenue"&&!A)?rupee(v):(df.k==="conv"?v+"%":v);
       return '<div class="ctr"><i style="background:'+col[df.k]+'"></i>'+df.label+'<b>'+txt+'</b></div>';
     }).join("");
     tip.innerHTML='<div class="ctd">'+s[idx].date+'</div>'+rows;
@@ -39404,6 +39458,37 @@ function renderTrendChart(d){
     var tip=document.getElementById("ttip"); if(tip) tip.hidden=true;
   };
 }
+/* AFFILIATE OVERVIEW (owner, 2026-11-21: "the data we are getting is irrelevant, make it according to our
+   affiliate website"). No orders or rupees here: the site earns when a visitor taps through to the partner
+   offer and finishes the partner's form, paid in dollars (Spunkstats). d.affiliate comes from affiliateStats(). */
+function usd(n){ n=Number(n)||0; return "$"+(Math.round(n*100)/100).toFixed(n%1?2:0); }
+function renderAffiliateKpis(d){
+  var a=d.affiliate, t=a.totals||{}, pv=a.prev||{}, td=a.today||{}, V=(d.totals||{}).visitors||0, pV=(d.prev||{}).visitors;
+  var col=chartColors(), sr=d.series||[], as=a.series||[];
+  var rate=function(x,y){ return y?Math.round(x/y*1000)/10:0; };
+  document.getElementById("akpis").innerHTML=
+    kpiCard("Visitors · last "+d.days+"d", V, V, pV, (pV!=null?pV:"—"), sparkSvg(sr.map(function(x){return x.visitors||0;}),col.visitors,"v"))+
+    kpiCard("Partner offer clicks", t.clicks, t.clicks, pv.clicks, pv.clicks, sparkSvg(as.map(function(x){return x.clicks||0;}),col.orders,"o"))+
+    kpiCard("Completed form fills", t.fills, t.fills, pv.fills, pv.fills, sparkSvg(as.map(function(x){return x.fills||0;}),col.revenue,"r"))+
+    kpiCard("Payout", usd(t.payout), t.payout, pv.payout, usd(pv.payout), sparkSvg(as.map(function(x){return x.payout||0;}),col.conv,"c"));
+  var tt=d.totals||{};
+  document.getElementById("acards").innerHTML=
+    astat(rate(t.clicks,V)+"%","Click rate","visitors who tapped through to the offer")+
+    astat(rate(t.fills,t.clicks)+"%","Fill rate","partner clicks that finished the form",t.fills?"g":"")+
+    astat(t.clicks?usd(t.payout/t.clicks):"—","Earned per click","payout ÷ partner clicks")+
+    astat(fmtDur(tt.avgTimeSec),"Avg time on site",(tt.avgScroll||0)+"% avg scroll")+
+    astat(t.metaSent+" / "+t.clicks,"Clicks sent to Meta","InitiateCheckout, server side")+
+    astat((td.clicks||0)+" · "+(td.fills||0),"Today: clicks · fills",usd(td.payout||0)+" payout","g");
+}
+function affiliateSegments(d){
+  var a=d.affiliate, t=a.totals||{}, V=(d.totals||{}).visitors||0;
+  var card=function(n,label,sub,cls){ return '<div class="segcard '+(cls||"cod")+'"><b>'+n+'</b><span>'+label+'</span><small>'+sub+'</small></div>'; };
+  return segHead("The partner funnel","visitors → partner clicks → completed form fills · "+usd(t.payout))+
+    card(V,"Visitors","people who opened "+(d.pageFilter?"this page":"a page"),"ostot")+
+    card(t.clicks,"Partner offer clicks",(V?Math.round(t.clicks/V*1000)/10:0)+"% of visitors tapped through")+
+    card(t.fills,"Completed form fills","forms finished on the partner site (Spunkstats)"+(a.unmatchedFills?" · "+a.unmatchedFills+" not tied to a click":""),"oscpr")+
+    card(usd(t.payout),"Payout",t.fills?usd(t.payout/t.fills)+" per form fill":"paid per completed form");
+}
 function renderAnalytics(d){
   AD=d;
   populatePageFilter(d);
@@ -39415,6 +39500,8 @@ function renderAnalytics(d){
   document.getElementById("liveCount").textContent=d.live.count;
   var t=d.totals, td=d.today, pv=d.prev||{};
   var col=chartColors(), sr=d.series||[];
+  if(d.affiliate){ renderAffiliateKpis(d); }
+  else {
   document.getElementById("akpis").innerHTML=
     kpiCard("Visitors · last "+d.days+"d", t.visitors, t.visitors, pv.visitors, (pv.visitors!=null?pv.visitors:"—"),
       sparkSvg(sr.map(function(x){return x.visitors||0;}),col.visitors,"v"))+
@@ -39432,6 +39519,7 @@ function renderAnalytics(d){
     astat(t.recovered||0,"Recovered",(t.recoveryRate||0)+"% · "+rupee(t.recoveredRevenue||0),(t.recovered?"g":""))+
     astat(td.orders,"Orders today",rupee(td.revenue),"g")+
     astat(td.visitors,"Visitors today","");
+  }
   (function(){ var k=document.getElementById("akpis"); if(k){ tilesIn(k); animateCounters(k); } })();
   renderTrendChart(d);
   var ospl=d.orderedSplit||null, osOut=ospl?((ospl.earlier||0)+(ospl.offsite||0)):0;
@@ -39442,6 +39530,10 @@ function renderAnalytics(d){
      "Ordered" is excluded from the worst-leak hunt on purpose: it counts orders, not sessions, so
      its step-over-step delta is not a drop-off (see the note it already carries). */
   var fnlRows=d.funnel||[];
+  if(d.affiliate){ (function(){ var at=d.affiliate.totals||{}, L=(d.totals||{}).visitors||0;
+    var st=[["Landed",L],["Tapped the partner offer",at.clicks||0],["Finished the partner form",at.fills||0]];
+    fnlRows=st.map(function(x,i){ return {label:x[0],count:x[1],pct:L?Math.round(x[1]/L*1000)/10:0,ctr:i&&st[i-1][1]?Math.round(x[1]/st[i-1][1]*1000)/10:0}; });
+    ospl=null; osOut=0; })(); }
   var drops=[];
   for(var fi=1;fi<fnlRows.length;fi++){
     if(fnlRows[fi].label==="Ordered") continue;
@@ -39678,6 +39770,7 @@ function segHead(title,note){
 function renderSegments(d){
   var el=document.getElementById("segbox"); if(!el) return;
   if(d.siteSales){ el.innerHTML=siteSegments(d); tilesIn(el); animateCounters(el); return; }
+  if(d.affiliate){ el.innerHTML=affiliateSegments(d); tilesIn(el); animateCounters(el); return; }
   var s=d.segments||{}, t=d.totals||{};
   var rec=t.recoveries||{}, sy=t.saidYes||{}, osv=d.orderSplitValue||{}, os=d.orderSplit||{};
   var TOT=t.ordersTotal||0;
@@ -40190,6 +40283,9 @@ function buildHeadline(d){
   var hMoney=ss?(ss.revenue?" · "+siteMoney(ss.currency,ss.revenue):""):(t.revenue?" · "+rupee(t.revenue):"");
   var s1="<b>"+esc(range)+"</b> · <b>"+esc(pageName)+"</b> — <b>"+V+"</b> visitor"+(V===1?"":"s")+
     ", <b>"+hOrders+"</b> order"+(hOrders===1?"":"s")+" ("+hConv+"% conversion)"+hMoney+".";
+  if(d.affiliate&&!ss){ var at=d.affiliate.totals||{};
+    s1="<b>"+esc(range)+"</b> · <b>"+esc(pageName)+"</b> — <b>"+V+"</b> visitor"+(V===1?"":"s")+
+      ", <b>"+at.clicks+"</b> partner click"+(at.clicks===1?"":"s")+" ("+(V?Math.round(at.clicks/V*1000)/10:0)+"% click rate), <b>"+at.fills+"</b> completed form fill"+(at.fills===1?"":"s")+(at.payout?" · "+usd(at.payout):"")+"."; }
   var bits=[];
   var src=(d.sources||[])[0]; if(src) bits.push("most from <b>"+esc(src.source)+"</b>");
   var tier=(d.tiers||[]).slice().sort(function(a,b){return b.count-a.count;})[0]; if(tier&&d.indiaVisits) bits.push("mostly <b>"+esc(TIER_LABEL[tier.tier]||tier.tier)+"</b>");
@@ -40201,6 +40297,31 @@ function buildHeadline(d){
   return s1+s2+bot;
 }
 /* ---------- actionable insights: what is leaking + where to scale ---------- */
+/* Advice for the affiliate funnel: visitor -> partner click -> completed partner form (paid per form). */
+function affiliateInsights(d,t,V,pct){
+  var a=d.affiliate.totals||{}, out=[], C=a.clicks||0, F=a.fills||0;
+  var bots=d.botVisits||0, botPct=pct(bots,V);
+  if(V>=8&&botPct>=20) out.push({sev:"crit",tag:"Junk traffic",title:botPct+"% of visitors are datacenter / bot IPs",
+    body:"<b>"+bots+" of "+V+"</b> sessions come from datacenters, not real drivers. <b>Action:</b> turn off Audience Network in Meta and judge the ads on mobile, residential visitors only."});
+  var cr=pct(C,V);
+  if(V>=20&&cr<15) out.push({sev:"crit",tag:"Click-through",title:"Only "+cr+"% of visitors tap through to the offer",
+    body:"<b>"+(V-C)+"</b> people landed and left without tapping. <b>Action:</b> make the page's first line repeat the ad's promise word for word, keep the age buttons above the fold, and check the page loads fast on a phone."});
+  var fr=pct(F,C);
+  if(C>=10&&fr<10) out.push({sev:"warn",tag:"Partner form",title:"Only "+fr+"% of partner clicks finish the form",
+    body:"<b>"+(C-F)+"</b> taps reached the partner but didn't complete it. <b>Action:</b> set expectations before the tap (&quot;about a minute, a few questions&quot;), keep Meta targeting to the allowed states, and check the partner form on a phone yourself."});
+  if(C>=5&&a.metaSent<C*0.8) out.push({sev:"warn",tag:"Meta tracking",title:"Only "+a.metaSent+" of "+C+" partner clicks reached Meta",
+    body:"Meta optimises on what it receives. <b>Action:</b> check Settings → Meta (pixel and Conversions API token); the click-outs list shows which clicks failed."});
+  if(d.affiliate.unmatchedFills) out.push({sev:"info",tag:"Attribution",title:d.affiliate.unmatchedFills+" form fill"+(d.affiliate.unmatchedFills===1?"":"s")+" not tied to one of our clicks",
+    body:"These came from people who opened the Spunkstats shortlink directly, skipping our page, so we can't see which ad or page sent them. <b>Action:</b> always link ads and WhatsApp messages to our landing page, never the shortlink."});
+  if(V>=8&&(t.avgScroll||0)<20) out.push({sev:"info",tag:"Bounce",title:"Visitors leave at the top, ~"+(t.avgScroll||0)+"% avg scroll",
+    body:"Most sessions never scroll. That's fine on a one-tap page if they tap. If the click rate is low too, the first screen isn't matching the ad. <b>Action:</b> test a new headline that mirrors the ad."});
+  if(C>=5&&a.payout>0) out.push({sev:"good",tag:"Break-even",title:"Each partner click earns "+usd(a.payout/C)+" on average",
+    body:"That is your break-even cost per partner click. Dividing by your click rate ("+cr+"%) gives a break-even cost per landing-page visit of about <b>"+usd(a.payout/Math.max(1,V))+"</b>. <b>Action:</b> in Meta, keep cost per InitiateCheckout under "+usd(a.payout/C)+" and scale the ads that do."});
+  var devs=(d.devices||[]).slice().sort(function(x,y){return y.count-x.count;}); var top=devs[0];
+  if(top&&V>=10&&pct(top.count,V)>=70) out.push({sev:"info",tag:"Device",title:pct(top.count,V)+"% of visitors are on "+top.device,
+    body:"<b>Action:</b> run the whole path (ad → page → partner form) on a real "+top.device+" device; any friction there costs almost every fill."});
+  return out;
+}
 function renderInsights(d){
   var el=document.getElementById("ainsights"); if(!el) return;
   var items=buildInsights(d);
@@ -40208,11 +40329,12 @@ function renderInsights(d){
     return '<div class="ins '+x.sev+'"><span class="ins-tag">'+x.tag+'</span>'+
       '<div class="ins-b"><div class="ins-h">'+x.title+'</div><div class="ins-x">'+x.body+'</div></div></div>';
   }).join("")+'</div>'
-  : '<span class="amuted">Not enough data yet for insights. They appear once visitors and orders accumulate in this range.</span>';
+  : '<span class="amuted">Not enough data yet for insights. They appear once visitors and partner clicks build up in this range.</span>';
 }
 function buildInsights(d){
   var t=d.totals||{}, out=[], V=t.visitors||0;
   var pct=function(n,dd){return dd?Math.round(n/dd*1000)/10:0;};
+  if(d.affiliate) return affiliateInsights(d,t,V,pct);
   // 1) bot / junk traffic
   var bots=d.botVisits||0, botPct=pct(bots,V);
   if(V>=8&&botPct>=20) out.push({sev:"crit",tag:"Junk traffic",title:botPct+"% of visitors are datacenter / bot IPs",
