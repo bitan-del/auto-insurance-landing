@@ -13,7 +13,7 @@ export const VERTICALS = {
     intro: "The same cover can differ by hundreds of dollars a year between carriers. Each partner below shows its own quotes. It's free to compare and you don't have to buy anything.",
     disclosure: "Rates, coverage and savings are set by each insurer or partner and depend on your driving profile, vehicle and location. SmartRateFind is not an insurance company or agent.",
     offers: [
-      { id: "fastinsurerates", name: "FastInsureRates", url: "https://fbt.smartratefind.com/exOndy1s", cta: "Compare Free Quotes",
+      { id: "fastinsurerates", name: "FastInsureRates", url: "https://fbt.smartratefind.com/m7DH9aKI", cta: "Compare Free Quotes",
         // hosts the tracking link redirects through (checked 2026-11-19); landing pages pre-open connections to them
         warm: ["wetlandaerowillow.com", "no2ci5lis.com", "www.fastinsurerates.com"],
         monogram: "FR", badge: "Comparison site",
