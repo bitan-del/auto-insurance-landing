@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Meta Ads — Ferum AI</title>
+<style>
+  :root{--ink:#0c0c0d;--muted:#6b6b75;--line:#ebebee;--bg:#f7f7f8;--card:#fff;--go:#1d7a44;--go-bg:#e8f5ee;--warn:#9a5b00;--warn-bg:#fff6e5;--bad:#b42318;--bad-bg:#fdecea;--blue:#1f5eff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  main{max-width:1480px;margin:0 auto;padding:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:16px}
+  .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .sp{flex:1}
+  h1{font-size:1.35rem;margin:0}
+  .muted{color:var(--muted)} .small{font-size:.8rem}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:.75rem;font-weight:700;background:#f1f1f3;color:#52525b;white-space:nowrap}
+  .pill.ok{background:var(--go-bg);color:var(--go)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.bad{background:var(--bad-bg);color:var(--bad)}
+  button,.btn{font:inherit;font-weight:600;font-size:.85rem;border:1px solid #dfdfe4;background:#fff;color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+  button:hover{background:#f6f6f7} button:disabled{opacity:.5;cursor:default}
+  button.primary{background:var(--ink);color:#fff;border-color:var(--ink)} button.primary:hover{background:#222}
+  button.danger{color:var(--bad);border-color:#f3c7c2} button.ghost{border-color:transparent;background:transparent}
+  select,input,textarea{font:inherit;border:1px solid #dfdfe4;border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink);width:100%}
+  textarea{min-height:80px;resize:vertical}
+  label.f{display:block;margin:12px 0 4px;font-size:.78rem;font-weight:700;color:#3f3f46}
+  .crumbs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:600}
+  .crumbs a{color:var(--blue);cursor:pointer;text-decoration:none} .crumbs span.sep{color:#b4b4bb}
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.84rem}
+  th{text-align:left;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafafb}
+  td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  td.n,th.n{text-align:right;white-space:nowrap}
+  tr:hover td{background:#fcfcfd}
+  .name a{font-weight:700;color:var(--ink);cursor:pointer;text-decoration:none} .name a:hover{text-decoration:underline}
+  .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#eee;display:block}
+  .tog{position:relative;width:38px;height:22px;border-radius:99px;background:#d4d4d8;border:0;padding:0;cursor:pointer;flex:none}
+  .tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+  .tog.on{background:#1f5eff} .tog.on::after{left:19px}
+  .menu{position:relative;display:inline-block}
+  .menu .dd{display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(16,24,40,.12);padding:6px;min-width:210px}
+  .menu.open .dd{display:block}
+  .dd button{display:block;width:100%;text-align:left;border:0;border-radius:8px;padding:8px 12px;background:transparent}
+  .dd button:hover{background:#f3f3f5}
+  .banner{padding:12px 14px;border-radius:12px;margin-bottom:14px;font-size:.88rem}
+  .banner.warn{background:var(--warn-bg);color:#6b4100} .banner.bad{background:var(--bad-bg);color:var(--bad)} .banner.ok{background:var(--go-bg);color:var(--go)}
+  .modal{position:fixed;inset:0;background:rgba(12,12,13,.45);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:40px 16px;overflow:auto}
+  .modal.open{display:flex}
+  .mbox{background:#fff;border-radius:18px;width:min(720px,100%);padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .mbox h2{margin:0 0 4px;font-size:1.15rem}
+  .mfoot{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:#f1f1f3;border-radius:99px;padding:4px 6px 4px 10px;font-size:.8rem;font-weight:600}
+  .chip button{border:0;background:#ddd;border-radius:50%;width:18px;height:18px;padding:0;line-height:18px;font-size:12px}
+  .sugg{border:1px solid var(--line);border-radius:10px;margin-top:4px;max-height:180px;overflow:auto;display:none}
+  .sugg div{padding:7px 10px;cursor:pointer} .sugg div:hover{background:#f3f3f5}
+  .checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 14px;margin-top:6px}
+  .checks label{display:flex;align-items:center;gap:8px;font-size:.84rem} .checks input{width:auto}
+  .plat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+  .diff{width:100%;border:1px solid var(--line);border-radius:12px;margin-top:10px;font-size:.85rem}
+  .diff td{padding:8px 10px} .diff td:first-child{color:var(--muted);width:32%}
+  .diff .old{color:#9b9ba3;text-decoration:line-through} .diff .new{font-weight:700}
+  .steps{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap} .steps span{font-size:.75rem;font-weight:700;padding:4px 10px;border-radius:99px;background:#f1f1f3;color:#71717a}
+  .steps span.on{background:var(--ink);color:#fff} .steps span.done{background:var(--go-bg);color:var(--go)}
+  .drop{border:2px dashed #d4d4d8;border-radius:12px;padding:16px;text-align:center;color:var(--muted);margin-top:6px}
+  .drop img{max-height:120px;border-radius:8px;display:block;margin:8px auto 0}
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+  .log td{font-size:.8rem;vertical-align:top} .log pre{margin:0;white-space:pre-wrap;font-size:.74rem;color:#52525b;max-width:360px}
+  @media (max-width:720px){main{padding:14px}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<!--FERUM_HEADER-->
+<main>
+  <div class="card">
+    <div class="row">
+      <div><h1>Meta Ads</h1><div class="muted small" id="acctLine">Loading your ad account…</div></div>
+      <div class="sp"></div>
+      <select id="preset" style="width:auto">
+        <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="last_7d" selected>Last 7 days</option>
+        <option value="last_14d">Last 14 days</option><option value="last_30d">Last 30 days</option><option value="maximum">All time</option>
+      </select>
+      <button onclick="openLog()">Change log</button>
+      <button onclick="reload()">Refresh</button>
+      <button class="primary" id="newBtn" onclick="newFlow()">+ New campaign</button>
+    </div>
+  </div>
+  <div id="banner"></div>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <div class="crumbs" id="crumbs"></div><div class="sp"></div>
+      <input id="filter" placeholder="Search by name" style="width:220px">
+      <select id="show" style="width:auto"><option value="active">Active &amp; paused</option><option value="all">Include archived</option></select>
+    </div>
+    <div class="tablewrap" id="table"><div class="empty">Loading…</div></div>
+  </div>
+</main>
+
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+
+<script>
+(function(){
+var ST={acct:null,assets:null,level:"campaigns",parent:"",trail:[],items:[],preset:"last_7d"};
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function money(n){ if(n==null||isNaN(n)) return "—"; var c=(ST.acct&&ST.acct.currency)||"USD"; try{return Number(n).toLocaleString("en-US",{style:"currency",currency:c,maximumFractionDigits:2});}catch(e){return c+" "+Number(n).toFixed(2);} }
+function num(n){ return n==null?"—":Number(n).toLocaleString("en-US"); }
+function pct(n){ return n==null?"—":Number(n).toFixed(2)+"%"; }
+function fmtDate(s){ if(!s) return "—"; var d=new Date(s); return isNaN(d)?"—":d.toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}); }
+function localInput(s){ if(!s) return ""; var d=new Date(s); if(isNaN(d)) return ""; var o=d.getTimezoneOffset(); return new Date(d.getTime()-o*60000).toISOString().slice(0,16); }
+async function api(path,opt){
+  var r=await fetch("/api/admin/meta/"+path,Object.assign({credentials:"same-origin"},opt||{}));
+  if(r.status===401){ location.href="/admin/login"; throw new Error("signed out"); }
+  var j=await r.json().catch(function(){return {ok:false,error:"Bad reply from the server"};});
+  if(!j.ok) throw new Error(j.error||"Failed");
+  return j;
+}
+function post(path,body){ return api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); }
+function banner(kind,html){ $("banner").innerHTML=html?'<div class="banner '+kind+'">'+html+'</div>':""; }
+function toast(msg,kind){ banner(kind||"ok",esc(msg)); clearTimeout(toast.t); toast.t=setTimeout(function(){ if(!ST.sticky) banner("",""); },6000); }
+
+/* ---------- account ---------- */
+async function boot(){
+  try{
+    var j=await api("account"); ST.acct=j.account;
+    var a=ST.acct;
+    $("acctLine").innerHTML=esc(a.name||a.id)+' · <span class="muted">'+esc(a.id)+'</span> · '+esc(a.currency)+' · '+esc(a.timezone_name||"")+
+      ' · '+(a.canEdit?'<span class="pill ok">Can make changes</span>':'<span class="pill warn">View only</span>');
+    if(!a.canEdit){ ST.sticky=true; banner("warn","This token can only <b>view</b>. To start, pause, edit or create ads, generate a new System-user token with the <b>ads_management</b> permission and paste it in <a href=\"/admin#tab=settings\">Settings → Connect Meta Ads</a>."); }
+    api("assets").then(function(x){ ST.assets=x; }).catch(function(){});
+    load();
+  }catch(e){
+    ST.sticky=true;
+    $("acctLine").textContent="Not connected";
+    banner("warn",esc(e.message)+' <a href="/admin#tab=settings">Open Settings →</a>');
+    $("table").innerHTML='<div class="empty">Connect your Meta ad account to see campaigns here.</div>';
+    $("newBtn").disabled=true;
+  }
+}
+window.reload=function(){ load(); };
+$("preset").onchange=function(){ ST.preset=this.value; load(); };
+$("filter").oninput=render; $("show").onchange=render;
+
+/* ---------- list ---------- */
+async function load(){
+  $("table").innerHTML='<div class="empty">Loading…</div>';
+  renderCrumbs();
+  try{
+    var j=await api("list?level="+ST.level+"&parent="+encodeURIComponent(ST.parent)+"&preset="+ST.preset);
+    ST.items=j.items; render();
+  }catch(e){ $("table").innerHTML='<div class="empty">'+esc(e.message)+'</div>'; }
+}
+function renderCrumbs(){
+  var h='<a onclick="goLevel(0)">All campaigns</a>';
+  ST.trail.forEach(function(t,i){ h+='<span class="sep">›</span>'+(i===ST.trail.length-1?'<b>'+esc(t.name)+'</b>':'<a onclick="goLevel('+(i+1)+')">'+esc(t.name)+'</a>'); });
+  $("crumbs").innerHTML=h;
+  $("newBtn").textContent=ST.level==="campaigns"?"+ New campaign":ST.level==="adsets"?"+ New ad set":"+ New ad";
+}
+window.goLevel=function(i){
+  ST.trail=ST.trail.slice(0,i);
+  if(i===0){ ST.level="campaigns"; ST.parent=""; } else if(i===1){ ST.level="adsets"; ST.parent=ST.trail[0].id; } else { ST.level="ads"; ST.parent=ST.trail[1].id; }
+  load();
+};
+window.drill=function(id){
+  var it=ST.items.find(function(x){return x.id===id;}); if(!it) return;
+  if(ST.level==="campaigns"){ ST.trail=[{id:id,name:it.name,item:it}]; ST.level="adsets"; ST.parent=id; }
+  else if(ST.level==="adsets"){ ST.trail=[ST.trail[0],{id:id,name:it.name,item:it}]; ST.level="ads"; ST.parent=id; }
+  load();
+};
+function delivery(it){
+  var e=it.effective||it.status;
+  var map={ACTIVE:["ok","Active"],PAUSED:["","Paused"],CAMPAIGN_PAUSED:["","Campaign off"],ADSET_PAUSED:["","Ad set off"],ARCHIVED:["","Archived"],
+    DISAPPROVED:["bad","Rejected"],WITH_ISSUES:["bad","Has issues"],PENDING_REVIEW:["warn","In review"],IN_PROCESS:["warn","Processing"],PREAPPROVED:["warn","Pre-approved"],PENDING_BILLING_INFO:["bad","Billing needed"]};
+  var m=map[e]||["",e.replace(/_/g," ").toLowerCase()];
+  return '<span class="pill '+m[0]+'">'+esc(m[1])+'</span>';
+}
+function budgetCell(it){
+  if(it.dailyBudget) return money(it.dailyBudget)+'<div class="muted small">daily</div>';
+  if(it.lifetimeBudget) return money(it.lifetimeBudget)+'<div class="muted small">lifetime</div>';
+  return '<span class="muted small">'+(ST.level==="adsets"?"campaign budget":ST.level==="ads"?"—":"ad set budgets")+'</span>';
+}
+function render(){
+  var f=($("filter").value||"").toLowerCase(), all=$("show").value==="all";
+  var rows=ST.items.filter(function(x){ return (all||x.effective!=="ARCHIVED") && (!f||String(x.name).toLowerCase().indexOf(f)>=0); });
+  if(!rows.length){ $("table").innerHTML='<div class="empty">'+(ST.items.length?"Nothing matches.":"No "+(ST.level==="campaigns"?"campaigns":ST.level==="adsets"?"ad sets":"ads")+" here yet.")+'</div>'; return; }
+  var tot={spend:0,impressions:0,linkClicks:0,results:0}; rows.forEach(function(x){ for(var k in tot) tot[k]+=x.stats[k]||0; });
+  var h='<table><thead><tr><th style="width:52px">On/off</th>'+(ST.level==="ads"?'<th></th>':'')+'<th>Name</th><th>Delivery</th>'+(ST.level!=="ads"?'<th class="n">Budget</th>':'')+
+    '<th class="n">Results</th><th class="n">Cost / result</th><th class="n">Spend</th><th class="n">Impressions</th><th class="n">Link clicks</th><th class="n">CTR</th><th class="n">CPC</th><th></th></tr></thead><tbody>';
+  rows.forEach(function(x){
+    var s=x.stats, on=x.status==="ACTIVE";
+    h+='<tr><td><button class="tog'+(on?" on":"")+'" title="'+(on?"Turn off":"Turn on")+'" onclick="toggle(\''+x.id+'\')" '+(x.effective==="ARCHIVED"?"disabled":"")+'></button></td>'+
+      (ST.level==="ads"?'<td>'+(x.creative&&x.creative.thumb?'<img class="thumb" src="'+esc(x.creative.thumb)+'" alt="">':'<div class="thumb"></div>')+'</td>':'')+
+      '<td class="name">'+(ST.level!=="ads"?'<a onclick="drill(\''+x.id+'\')">'+esc(x.name)+'</a>':'<b>'+esc(x.name)+'</b>')+
+        '<div class="muted small">'+esc(x.id)+(x.objective?' · '+esc(x.objective.replace("OUTCOME_","").toLowerCase()):'')+(x.optimization?' · '+esc(x.optimization.replace(/_/g," ").toLowerCase()):'')+
+        (x.creative&&x.creative.link?' · <a href="'+esc(x.creative.link)+'" target="_blank" rel="noopener" style="font-weight:500;color:var(--blue)">link</a>':'')+(x.preview?' · <a href="'+esc(x.preview)+'" target="_blank" rel="noopener" style="font-weight:500;color:var(--blue)">preview</a>':'')+'</div></td>'+
+      '<td>'+delivery(x)+'</td>'+(ST.level!=="ads"?'<td class="n">'+budgetCell(x)+'</td>':'')+
+      '<td class="n">'+num(s.results)+'</td><td class="n">'+(s.costPerResult==null?"—":money(s.costPerResult))+'</td><td class="n"><b>'+money(s.spend)+'</b></td>'+
+      '<td class="n">'+num(s.impressions)+'</td><td class="n">'+num(s.linkClicks)+'</td><td class="n">'+pct(s.ctr)+'</td><td class="n">'+(s.cpc?money(s.cpc):"—")+'</td>'+
+      '<td class="n"><div class="menu"><button class="ghost" onclick="menu(this)">⋯</button><div class="dd">'+actionsFor(x)+'</div></div></td></tr>';
+  });
+  h+='<tr><td></td>'+(ST.level==="ads"?'<td></td>':'')+'<td><b>Total ('+rows.length+')</b></td><td></td>'+(ST.level!=="ads"?'<td></td>':'')+'<td class="n"><b>'+num(tot.results)+'</b></td><td class="n">'+(tot.results?money(tot.spend/tot.results):"—")+'</td><td class="n"><b>'+money(tot.spend)+'</b></td><td class="n">'+num(tot.impressions)+'</td><td class="n">'+num(tot.linkClicks)+'</td><td></td><td></td><td></td></tr>';
+  $("table").innerHTML=h+'</tbody></table><div class="muted small" style="margin-top:8px">"Results" counts conversions Meta reports for the optimisation event (e.g. OfferClick custom conversion or Lead).</div>';
+}
+function actionsFor(x){
+  var b=function(fn,label,cls){ return '<button class="'+(cls||"")+'" onclick="'+fn+'(\''+x.id+'\')">'+label+'</button>'; };
+  var h=b("renameDlg","Rename");
+  if(ST.level!=="ads") h+=b("budgetDlg","Edit budget")+b("scheduleDlg","Schedule");
+  if(ST.level==="adsets") h+=b("targetDlg","Targeting &amp; placements");
+  h+=b("copyDlg","Duplicate");
+  if(x.effective!=="ARCHIVED") h+=b("archiveDlg","Archive");
+  h+=b("deleteDlg","Delete","danger");
+  return h;
+}
+window.menu=function(btn){ var m=btn.parentNode, open=m.classList.contains("open"); document.querySelectorAll(".menu.open").forEach(function(x){x.classList.remove("open");}); if(!open) m.classList.add("open"); };
+document.addEventListener("click",function(e){ if(!e.target.closest(".menu")) document.querySelectorAll(".menu.open").forEach(function(x){x.classList.remove("open");}); });
+function item(id){ return ST.items.find(function(x){return x.id===id;}); }
+function lvlName(){ return ST.level==="campaigns"?"campaign":ST.level==="adsets"?"ad set":"ad"; }
+
+/* ---------- modal + confirm ---------- */
+function modal(html){ $("mbox").innerHTML=html; $("modal").classList.add("open"); }
+window.closeModal=function(){ $("modal").classList.remove("open"); };
+$("modal").addEventListener("click",function(e){ if(e.target===this) closeModal(); });
+function diffTable(rows){ return '<table class="diff">'+rows.map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td>'+(r[1]!==undefined?'<span class="old">'+esc(r[1])+'</span> → ':'')+'<span class="new">'+esc(r[2])+'</span></td></tr>'; }).join("")+'</table>'; }
+/* show before -> after, run fn on confirm */
+function confirmBox(title,intro,rows,run,btnLabel,danger){
+  modal('<h2>'+esc(title)+'</h2><div class="muted">'+intro+'</div>'+(rows&&rows.length?diffTable(rows):'')+
+    '<div id="cErr"></div><div class="mfoot"><button onclick="closeModal()">Cancel</button><button class="'+(danger?"danger":"primary")+'" id="cGo">'+esc(btnLabel||"Confirm")+'</button></div>');
+  $("cGo").onclick=async function(){ this.disabled=true; this.textContent="Working…";
+    try{ var r=await run(); closeModal(); toast(typeof r==="string"?r:"Done."); load(); }
+    catch(e){ $("cErr").innerHTML='<div class="banner bad" style="margin-top:12px">'+esc(e.message)+'</div>'; this.disabled=false; this.textContent=btnLabel||"Confirm"; } };
+}
+window.toggle=function(id){
+  var x=item(id), on=x.status==="ACTIVE";
+  if(on) confirmBox("Turn off this "+lvlName()+"?",esc(x.name),[["Status","On","Off"]],function(){ return post("action",{id:id,action:"pause"}).then(function(){return "Turned off."}); },"Turn off");
+  else confirmBox("Turn on this "+lvlName()+"?",esc(x.name)+'<br><b>It can start spending right away</b>'+(x.dailyBudget?" (up to "+money(x.dailyBudget)+" a day)":"")+'.',[["Status","Off","On"]],
+    function(){ return post("action",{id:id,action:"start",confirm:true}).then(function(){return "Turned on.";}); },"Turn on");
+};
+window.renameDlg=function(id){
+  var x=item(id);
+  modal('<h2>Rename '+lvlName()+'</h2><label class="f">Name</label><input id="rn" value="'+esc(x.name)+'"><div id="cErr"></div><div class="mfoot"><button onclick="closeModal()">Cancel</button><button class="primary" id="rnGo">Save</button></div>');
+  $("rnGo").onclick=async function(){ var v=$("rn").value.trim(); if(!v) return; this.disabled=true;
+    try{ await post("action",{id:id,action:"rename",name:v}); closeModal(); toast("Renamed."); load(); }catch(e){ $("cErr").innerHTML='<div class="banner bad" style="margin-top:12px">'+esc(e.message)+'</div>'; this.disabled=false; } };
+};
+window.budgetDlg=function(id){
+  var x=item(id), kind=x.lifetimeBudget&&!x.dailyBudget?"lifetime":"daily", cur=kind==="daily"?x.dailyBudget:x.lifetimeBudget;
+  if(!cur){ toast("This "+lvlName()+" has no budget of its own — "+(ST.level==="adsets"?"the campaign sets it.":"each ad set sets it."),"warn"); return; }
+  modal('<h2>Edit '+kind+' budget</h2><div class="muted">'+esc(x.name)+'</div><label class="f">New '+kind+' budget ('+esc(ST.acct.currency)+')</label><input id="bd" type="number" min="1" step="0.01" value="'+cur+'">'+
+    '<div class="muted small" style="margin-top:6px">Current: '+money(cur)+'. Meta may take a few minutes to apply it.</div><div class="mfoot"><button onclick="closeModal()">Cancel</button><button class="primary" id="bdNext">Review</button></div>');
+  $("bdNext").onclick=function(){ var v=Number($("bd").value); if(!(v>0)) return;
+    confirmBox("Change the budget?",esc(x.name),[[kind==="daily"?"Daily budget":"Lifetime budget",money(cur),money(v)]],function(){ return post("action",{id:id,action:"budget",kind:kind,amount:v,confirm:true}).then(function(){return "Budget updated.";}); },"Change budget"); };
+};
+window.scheduleDlg=function(id){
+  var x=item(id);
+  modal('<h2>Schedule</h2><div class="muted">'+esc(x.name)+'</div><div class="grid2"><div><label class="f">Start</label><input id="s1" type="datetime-local" value="'+localInput(x.start)+'"></div>'+
+    '<div><label class="f">End <span class="muted">(leave empty to run continuously)</span></label><input id="s2" type="datetime-local" value="'+localInput(x.end)+'"></div></div>'+
+    '<div class="muted small" style="margin-top:6px">Times are in your computer\'s time zone.</div><div class="mfoot"><button onclick="closeModal()">Cancel</button><button class="primary" id="sNext">Review</button></div>');
+  $("sNext").onclick=function(){ var s=$("s1").value, e=$("s2").value;
+    confirmBox("Change the schedule?",esc(x.name),[["Start",fmtDate(x.start),s?fmtDate(s):fmtDate(x.start)],["End",x.end?fmtDate(x.end):"No end",e?fmtDate(e):"No end"]],
+      function(){ return post("action",{id:id,action:"schedule",start:s?new Date(s).toISOString():"",end:e?new Date(e).toISOString():"",confirm:true}).then(function(){return "Schedule updated.";}); },"Save schedule"); };
+};
+window.copyDlg=function(id){
+  var x=item(id);
+  confirmBox("Duplicate this "+lvlName()+"?",esc(x.name)+'<br>The copy includes everything inside it and is created <b>paused</b>, so it won\'t spend until you turn it on.',[],
+    function(){ return post("action",{id:id,action:"copy",deep:true,confirm:true}).then(function(r){ return "Copy created (paused)"+(r.after&&r.after.copied_id?": "+r.after.copied_id:"")+"."; }); },"Duplicate");
+};
+window.archiveDlg=function(id){
+  var x=item(id);
+  confirmBox("Archive this "+lvlName()+"?",esc(x.name)+"<br>It stops delivering and moves to the archive. Its results stay in reports.",[["Status",x.status,"ARCHIVED"]],
+    function(){ return post("action",{id:id,action:"archive"}).then(function(){return "Archived.";}); },"Archive");
+};
+window.deleteDlg=function(id){
+  var x=item(id);
+  confirmBox("Delete this "+lvlName()+"?",esc(x.name)+'<br><b>This can\'t be undone</b> in Meta. Archive instead if you may want it back.',[["Status",x.status,"DELETED"]],
+    function(){ return post("action",{id:id,action:"delete"}).then(function(){return "Deleted.";}); },"Delete for good",true);
+};
+
+/* ---------- targeting + placements ---------- */
+var POS={
+  facebook:[["feed","Feed"],["facebook_reels","Reels"],["story","Stories"],["marketplace","Marketplace"],["video_feeds","Video feeds"],["instream_video","In-stream video"],["search","Search results"],["right_hand_column","Right column"],["profile_feed","Profile feed"]],
+  instagram:[["stream","Feed"],["reels","Reels"],["story","Stories"],["explore","Explore"],["explore_home","Explore home"],["profile_feed","Profile feed"]],
+  audience_network:[["classic","Native, banner & interstitial"],["rewarded_video","Rewarded video"]],
+  messenger:[["messenger_home","Inbox"],["story","Stories"]]
+};
+var PLAT_LABEL={facebook:"Facebook",instagram:"Instagram",audience_network:"Audience Network",messenger:"Messenger"};
+function targetForm(t,prefix){
+  t=t||{countries:["US"],regions:[],excludedRegions:[],ageMin:18,ageMax:65,genders:[],placements:{auto:false,platforms:["facebook","instagram"]}};
+  var p=t.placements||{auto:true};
+  var h='<label class="f">Country</label><input id="'+prefix+'cty" value="'+esc((t.countries||[]).join(",")||"US")+'" placeholder="US">'+
+    '<div class="muted small">Leave as US, or pick states below to target only those.</div>'+
+    regionPicker(prefix+"inc","Only these states",t.regions||[])+regionPicker(prefix+"exc","Exclude these states",t.excludedRegions||[])+
+    '<div class="grid2"><div><label class="f">Age from</label><input id="'+prefix+'a1" type="number" min="18" max="65" value="'+(t.ageMin||18)+'"></div><div><label class="f">Age to (65 = 65+)</label><input id="'+prefix+'a2" type="number" min="18" max="65" value="'+(t.ageMax||65)+'"></div></div>'+
+    '<label class="f">Gender</label><select id="'+prefix+'g"><option value="">All</option><option value="1"'+((t.genders||[]).join()==="1"?" selected":"")+'>Men</option><option value="2"'+((t.genders||[]).join()==="2"?" selected":"")+'>Women</option></select>'+
+    '<div class="muted small" style="margin-top:6px">Special Ad Category campaigns (insurance, credit) must target all ages 18–65+ and all genders; Meta will refuse narrower settings.</div>'+
+    '<label class="f">Placements</label><label style="display:flex;gap:8px;align-items:center"><input type="radio" name="'+prefix+'pm" value="auto" style="width:auto"'+(p.auto?" checked":"")+'> Advantage+ (automatic, Meta picks)</label>'+
+    '<label style="display:flex;gap:8px;align-items:center;margin-top:4px"><input type="radio" name="'+prefix+'pm" value="manual" style="width:auto"'+(!p.auto?" checked":"")+'> Manual — choose below</label>';
+  Object.keys(POS).forEach(function(pl){
+    var onPlat=!p.auto&&(p.platforms||[]).indexOf(pl)>=0, chosen=p[pl+"_positions"]||[];
+    h+='<div class="plat"><label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="'+prefix+'pl_'+pl+'" style="width:auto"'+(onPlat?" checked":"")+'> '+PLAT_LABEL[pl]+'</label><div class="checks">'+
+      POS[pl].map(function(ps){ return '<label><input type="checkbox" data-pl="'+pl+'" data-pos="'+ps[0]+'" class="'+prefix+'pos"'+(chosen.length?(chosen.indexOf(ps[0])>=0?" checked":""):(onPlat?" checked":""))+'> '+ps[1]+'</label>'; }).join("")+'</div></div>';
+  });
+  return h;
+}
+function regionPicker(id,label,list){
+  return '<label class="f">'+label+'</label><input id="'+id+'_q" placeholder="Type a state name…" oninput="regionSearch(\''+id+'\')"><div class="sugg" id="'+id+'_s"></div>'+
+    '<div class="chips" id="'+id+'_c" data-items="'+esc(JSON.stringify(list||[]))+'">'+chipsHtml(id,list||[])+'</div>';
+}
+function chipsHtml(id,list){ return list.map(function(r,i){ return '<span class="chip">'+esc(r.name)+'<button type="button" onclick="chipDel(\''+id+'\','+i+')">×</button></span>'; }).join(""); }
+function chips(id){ try{ return JSON.parse($(id+"_c").getAttribute("data-items")||"[]"); }catch(e){ return []; } }
+function setChips(id,list){ var c=$(id+"_c"); c.setAttribute("data-items",JSON.stringify(list)); c.innerHTML=chipsHtml(id,list); }
+window.chipDel=function(id,i){ var l=chips(id); l.splice(i,1); setChips(id,l); };
+var rsT=null;
+window.regionSearch=function(id){
+  clearTimeout(rsT); var q=$(id+"_q").value.trim(), box=$(id+"_s");
+  if(q.length<2){ box.style.display="none"; return; }
+  rsT=setTimeout(async function(){
+    try{ var j=await api("regions?q="+encodeURIComponent(q)); box.innerHTML=j.items.map(function(r){ return '<div data-k="'+esc(r.key)+'" data-n="'+esc(r.name)+'">'+esc(r.name)+'</div>'; }).join("")||'<div class="muted">No match</div>'; box.style.display="block";
+      box.querySelectorAll("[data-k]").forEach(function(d){ d.onclick=function(){ var l=chips(id); if(!l.some(function(x){return x.key===d.dataset.k;})) l.push({key:d.dataset.k,name:d.dataset.n}); setChips(id,l); box.style.display="none"; $(id+"_q").value=""; }; }); }
+    catch(e){ box.innerHTML='<div class="muted">'+esc(e.message)+'</div>'; box.style.display="block"; }
+  },250);
+};
+function readTarget(prefix){
+  var g=$(prefix+"g").value, manual=(document.querySelector('input[name="'+prefix+'pm"]:checked')||{}).value==="manual";
+  var t={countries:$(prefix+"cty").value.toUpperCase().split(/[,\s]+/).filter(Boolean),regions:chips(prefix+"inc"),excludedRegions:chips(prefix+"exc"),
+    ageMin:Number($(prefix+"a1").value)||18,ageMax:Number($(prefix+"a2").value)||65,genders:g?[Number(g)]:[],placements:{auto:!manual,platforms:[]}};
+  if(manual){ Object.keys(POS).forEach(function(pl){ if($(prefix+"pl_"+pl).checked){ t.placements.platforms.push(pl);
+    t.placements[pl+"_positions"]=[].slice.call(document.querySelectorAll("."+prefix+'pos[data-pl="'+pl+'"]:checked')).map(function(x){return x.dataset.pos;}); } }); }
+  return t;
+}
+function placeText(p){ if(!p||p.auto) return "Advantage+ (automatic)"; return (p.platforms||[]).map(function(x){return PLAT_LABEL[x]||x;}).join(", ")||"none"; }
+function targetText(t){ return (t.regions&&t.regions.length?t.regions.map(function(r){return r.name;}).join(", "):(t.countries||[]).join(", "))+(t.excludedRegions&&t.excludedRegions.length?" (minus "+t.excludedRegions.map(function(r){return r.name;}).join(", ")+")":"")+" · "+t.ageMin+"–"+(t.ageMax>=65?"65+":t.ageMax)+" · "+(t.genders&&t.genders.length?(t.genders[0]===1?"men":"women"):"all genders"); }
+window.targetDlg=function(id){
+  var x=item(id), t=x.targeting;
+  modal('<h2>Targeting &amp; placements</h2><div class="muted">'+esc(x.name)+'</div>'+targetForm(t,"t_")+'<div class="mfoot"><button onclick="closeModal()">Cancel</button><button class="primary" id="tNext">Review</button></div>');
+  $("tNext").onclick=function(){ var n=readTarget("t_");
+    if(!n.placements.auto&&!n.placements.platforms.length){ alert("Pick at least one placement."); return; }
+    var rows=[["Audience",targetText(t),targetText(n)],["Placements",placeText(t.placements),placeText(n.placements)]].filter(function(r){ return r[1]!==r[2]; });
+    if(!rows.length){ alert("Nothing changed."); return; }
+    confirmBox("Change targeting?",esc(x.name),rows,
+      function(){ return post("action",{id:id,action:"targeting",changes:n,confirm:true}).then(function(){return "Targeting updated.";}); },"Save targeting"); };
+};
+
+/* ---------- change log ---------- */
+window.openLog=async function(){
+  modal('<h2>Change log</h2><div class="muted">Every change made from this page, newest first.</div><div id="logBody" class="tablewrap" style="margin-top:12px">Loading…</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>');
+  $("mbox").style.width="min(1000px,100%)";
+  try{ var j=await api("changes");
+    $("logBody").innerHTML=j.items.length?'<table class="log"><thead><tr><th>When</th><th>What</th><th>Item</th><th>Before</th><th>After</th><th>Result</th></tr></thead><tbody>'+
+      j.items.map(function(r){ return '<tr><td>'+esc(fmtDate(r.at))+'</td><td><b>'+esc(r.action.replace(/_/g," "))+'</b></td><td>'+esc(r.object_name||"")+'<div class="muted">'+esc(r.object_id||"")+'</div></td>'+
+        '<td><pre>'+esc(r.before==null?"":JSON.stringify(r.before,null,1))+'</pre></td><td><pre>'+esc(r.after==null?"":JSON.stringify(r.after,null,1))+'</pre></td><td>'+(r.ok?'<span class="pill ok">Done</span>':'<span class="pill bad">Failed</span><div class="small" style="color:var(--bad)">'+esc(r.error)+'</div>')+'</td></tr>'; }).join("")+'</tbody></table>':'<div class="empty">No changes yet.</div>';
+  }catch(e){ $("logBody").textContent=e.message; }
+};
+$("modal").addEventListener("transitionend",function(){});
+var _close=window.closeModal; window.closeModal=function(){ $("mbox").style.width=""; _close(); };
+
+/* ---------- new campaign / ad set / ad ---------- */
+var W=null;
+window.newFlow=function(){
+  if(!ST.acct) return;
+  if(!ST.assets){ toast("Loading pixels and pages… try again in a second.","warn"); api("assets").then(function(x){ST.assets=x;}); return; }
+  var start=ST.level==="campaigns"?0:ST.level==="adsets"?1:2;
+  W={start:start,step:start,campaignId:ST.level==="adsets"?ST.parent:(ST.level==="ads"?ST.trail[0].id:""),adsetId:ST.level==="ads"?ST.parent:"",data:{},media:{}};
+  wizard();
+};
+var STEP_NAMES=["Campaign","Ad set","Ad","Review"];
+function steps(){ return '<div class="steps">'+STEP_NAMES.map(function(n,i){ return i<W.start?"":'<span class="'+(i===W.step?"on":i<W.step?"done":"")+'">'+(i-W.start+1)+'. '+n+'</span>'; }).join("")+'</div>'; }
+function v(id){ var e=$(id); return e?e.value:""; }
+function wizard(){
+  var d=W.data, A=ST.assets||{pixels:[],conversions:[],pages:[]};
+  var h='<h2>'+(W.start===0?"New campaign":W.start===1?"New ad set":"New ad")+'</h2>'+steps();
+  if(W.step===0){
+    h+='<label class="f">Campaign name</label><input id="c_name" value="'+esc(d.c_name||"SRF – Compare – "+new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}))+'">'+
+      '<label class="f">Objective</label><select id="c_obj">'+[["OUTCOME_SALES","Sales — website conversions (OfferClick / Lead)"],["OUTCOME_LEADS","Leads"],["OUTCOME_TRAFFIC","Traffic — landing page visits"],["OUTCOME_ENGAGEMENT","Engagement"],["OUTCOME_AWARENESS","Awareness"]].map(function(o){ return '<option value="'+o[0]+'"'+((d.c_obj||"OUTCOME_SALES")===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select>'+
+      '<label class="f">Special Ad Category</label><select id="c_cat"><option value="FINANCIAL_PRODUCTS_SERVICES"'+(d.c_cat!=="NONE"?" selected":"")+'>Financial products &amp; services (insurance) — required for insurance ads</option><option value="NONE"'+(d.c_cat==="NONE"?" selected":"")+'>None</option></select>'+
+      '<label class="f">Budget</label><select id="c_bmode"><option value="adset"'+(d.c_bmode!=="cbo"?" selected":"")+'>Set on each ad set</option><option value="cbo"'+(d.c_bmode==="cbo"?" selected":"")+'>Campaign budget (Advantage+ campaign budget)</option></select>'+
+      '<div id="c_bwrap" style="display:'+(d.c_bmode==="cbo"?"block":"none")+'"><label class="f">Campaign daily budget ('+esc(ST.acct.currency)+')</label><input id="c_budget" type="number" min="1" step="0.01" value="'+esc(d.c_budget||"")+'"></div>';
+  } else if(W.step===1){
+    var pix=A.pixels||[], conv=A.conversions||[];
+    h+='<label class="f">Ad set name</label><input id="s_name" value="'+esc(d.s_name||"US – 18-65+ – FB+IG")+'">'+
+      (W.data.c_bmode==="cbo"?'':'<label class="f">Daily budget ('+esc(ST.acct.currency)+')</label><input id="s_budget" type="number" min="1" step="0.01" value="'+esc(d.s_budget||"20")+'">')+
+      '<label class="f">Optimise for</label><select id="s_opt">'+[["OFFSITE_CONVERSIONS","Website conversions"],["LANDING_PAGE_VIEWS","Landing page views"],["LINK_CLICKS","Link clicks"]].map(function(o){ return '<option value="'+o[0]+'"'+((d.s_opt||"OFFSITE_CONVERSIONS")===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select>'+
+      '<div id="s_convwrap"><div class="grid2"><div><label class="f">Pixel</label><select id="s_pixel">'+(pix.length?pix.map(function(p){ return '<option value="'+esc(p.id)+'"'+(d.s_pixel===p.id?" selected":"")+'>'+esc(p.name)+' ('+esc(p.id)+')</option>'; }).join(""):'<option value="">No pixel found on this ad account</option>')+'</select></div>'+
+      '<div><label class="f">Conversion event</label><select id="s_event"><option value="custom:OfferClick"'+((d.s_event||"custom:OfferClick")==="custom:OfferClick"?" selected":"")+'>OfferClick (landing page tap to partner)</option><option value="std:LEAD"'+(d.s_event==="std:LEAD"?" selected":"")+'>Lead (completed quote form)</option>'+
+        conv.map(function(c){ return '<option value="cc:'+esc(c.id)+'"'+(d.s_event==="cc:"+c.id?" selected":"")+'>Custom conversion: '+esc(c.name)+'</option>'; }).join("")+'</select></div></div>'+
+      '<div class="muted small" style="margin-top:4px">For OfferClick, a custom conversion on that event (Events Manager) is the most reliable choice once one exists.</div></div>'+
+      '<div class="grid2"><div><label class="f">Start</label><input id="s_start" type="datetime-local" value="'+esc(d.s_start||"")+'"></div><div><label class="f">End (optional)</label><input id="s_end" type="datetime-local" value="'+esc(d.s_end||"")+'"></div></div>'+
+      '<h3 style="margin:18px 0 0;font-size:1rem">Audience &amp; placements</h3>'+targetForm(d.s_target,"n_");
+  } else if(W.step===2){
+    var pages=A.pages||[];
+    h+='<label class="f">Ad name</label><input id="a_name" value="'+esc(d.a_name||"Compare – age buttons – v1")+'">'+
+      '<label class="f">Facebook page</label><select id="a_page">'+(pages.length?pages.map(function(p){ return '<option value="'+esc(p.id)+'" data-ig="'+esc(p.instagram?p.instagram.id:"")+'"'+(d.a_page===p.id?" selected":"")+'>'+esc(p.name)+(p.instagram?" · IG @"+esc(p.instagram.username||""):"")+'</option>'; }).join(""):'<option value="">No page available to this ad account</option>')+'</select>'+
+      '<label class="f">Image or video</label><div class="drop" id="a_drop">'+(W.media.hash?'Image ready ✓'+(W.media.preview?'<img src="'+W.media.preview+'">':''):W.media.videoId?'Video uploaded ✓ ('+esc(W.media.videoId)+')':'Choose a file (JPG/PNG up to 25 MB, MP4/MOV up to 95 MB)')+
+        '<div style="margin-top:8px"><input type="file" id="a_file" accept="image/*,video/*" style="width:auto"></div><div id="a_up" class="small"></div></div>'+
+      '<label class="f">Primary text</label><textarea id="a_text">'+esc(d.a_text||"Drivers are comparing car insurance rates in minutes. Tap your age to see what you could pay. Free, no obligation.")+'</textarea>'+
+      '<div class="grid2"><div><label class="f">Headline</label><input id="a_head" value="'+esc(d.a_head||"See If You Can Pay Less")+'"></div><div><label class="f">Description (optional)</label><input id="a_desc" value="'+esc(d.a_desc||"Free to compare · 2 minutes")+'"></div></div>'+
+      '<div class="grid2"><div><label class="f">Website link</label><input id="a_link" value="'+esc(d.a_link||"https://smartratefind.com/compare-auto-insurance")+'"></div>'+
+      '<div><label class="f">Button</label><select id="a_cta">'+[["LEARN_MORE","Learn more"],["GET_QUOTE","Get quote"],["APPLY_NOW","Apply now"],["SIGN_UP","Sign up"],["SHOP_NOW","Shop now"],["SEE_MORE","See more"]].map(function(o){ return '<option value="'+o[0]+'"'+((d.a_cta||"LEARN_MORE")===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select></div></div>'+
+      '<label class="f">URL tags <span class="muted">(added to the link so the admin knows Facebook vs Instagram vs Audience Network)</span></label><input id="a_tags" value="'+esc(d.a_tags!=null?d.a_tags:"utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}")+'">';
+  } else {
+    var rows=[];
+    if(W.start===0) rows.push(["Campaign",d.c_name+" · "+d.c_obj.replace("OUTCOME_","").toLowerCase()+(d.c_cat!=="NONE"?" · special ad category":"")+(d.c_bmode==="cbo"?" · "+money(Number(d.c_budget))+"/day":"")]);
+    if(W.start<=1) rows.push(["Ad set",d.s_name+(d.c_bmode==="cbo"&&W.start===0?"":" · "+money(Number(d.s_budget))+"/day")+" · "+d.s_opt.replace(/_/g," ").toLowerCase()+(d.s_opt==="OFFSITE_CONVERSIONS"?" ("+d.s_event.split(":")[1]+")":"")],["Audience",targetText(d.s_target)],["Placements",placeText(d.s_target.placements)]);
+    rows.push(["Ad",d.a_name+" · "+(W.media.videoId?"video":"image")],["Link",d.a_link],["Headline",d.a_head]);
+    h+='<div class="muted">Everything is created <b>paused</b>. Nothing spends until you turn it on.</div>'+diffTable(rows.map(function(r){return [r[0],undefined,r[1]];}))+'<div id="wLog" class="small" style="margin-top:10px"></div>';
+  }
+  h+='<div id="wErr"></div><div class="mfoot"><button onclick="closeModal()">Cancel</button>'+(W.step>W.start?'<button onclick="wBack()">Back</button>':'')+
+    (W.step<3?'<button class="primary" onclick="wNext()">Next</button>':'<button class="primary" id="wGo" onclick="wCreate()">Create (paused)</button>')+'</div>';
+  modal(h);
+  if(W.step===0){ $("c_bmode").onchange=function(){ $("c_bwrap").style.display=this.value==="cbo"?"block":"none"; }; }
+  if(W.step===1){ var so=$("s_opt"); var cw=function(){ $("s_convwrap").style.display=so.value==="OFFSITE_CONVERSIONS"?"block":"none"; }; so.onchange=cw; cw(); }
+  if(W.step===2){ $("a_file").onchange=uploadFile; }
+}
+function saveStep(){
+  var d=W.data;
+  if(W.step===0){ d.c_name=v("c_name").trim(); d.c_obj=v("c_obj"); d.c_cat=v("c_cat"); d.c_bmode=v("c_bmode"); d.c_budget=v("c_budget");
+    if(!d.c_name) return "Name the campaign."; if(d.c_bmode==="cbo"&&!(Number(d.c_budget)>0)) return "Enter the campaign budget."; }
+  if(W.step===1){ d.s_name=v("s_name").trim(); if($("s_budget")) d.s_budget=v("s_budget"); d.s_opt=v("s_opt"); d.s_pixel=v("s_pixel"); d.s_event=v("s_event"); d.s_start=v("s_start"); d.s_end=v("s_end"); d.s_target=readTarget("n_");
+    if(!d.s_name) return "Name the ad set."; if($("s_budget")&&!(Number(d.s_budget)>0)) return "Enter the daily budget.";
+    if(d.s_opt==="OFFSITE_CONVERSIONS"&&!d.s_pixel) return "Pick a pixel.";
+    if(!d.s_target.placements.auto&&!d.s_target.placements.platforms.length) return "Pick at least one placement."; }
+  if(W.step===2){ d.a_name=v("a_name").trim(); d.a_page=v("a_page"); var o=$("a_page").selectedOptions[0]; d.a_ig=o?o.dataset.ig:""; d.a_text=v("a_text"); d.a_head=v("a_head"); d.a_desc=v("a_desc"); d.a_link=v("a_link").trim(); d.a_cta=v("a_cta"); d.a_tags=v("a_tags");
+    if(!d.a_name) return "Name the ad."; if(!d.a_page) return "Pick a Facebook page."; if(!W.media.hash&&!W.media.videoId) return "Upload an image or a video."; if(!/^https?:\/\//.test(d.a_link)) return "Enter the full website link."; }
+  return "";
+}
+window.wNext=function(){ var e=saveStep(); if(e){ $("wErr").innerHTML='<div class="banner bad" style="margin-top:12px">'+esc(e)+'</div>'; return; } W.step++; wizard(); };
+window.wBack=function(){ saveStep(); W.step--; wizard(); };
+async function uploadFile(){
+  var f=this.files[0]; if(!f) return;
+  var kind=/^video\//.test(f.type)?"video":"image";
+  $("a_up").textContent="Uploading "+f.name+"…";
+  try{
+    var r=await fetch("/api/admin/meta/upload?kind="+kind+"&name="+encodeURIComponent(f.name),{method:"POST",credentials:"same-origin",body:f});
+    var j=await r.json(); if(!j.ok) throw new Error(j.error||"Upload failed");
+    W.media=kind==="video"?{videoId:j.videoId}:{hash:j.hash,preview:URL.createObjectURL(f)};
+    saveStep(); wizard();
+  }catch(e){ $("a_up").innerHTML='<span style="color:var(--bad)">'+esc(e.message)+'</span>'; }
+}
+window.wCreate=async function(){
+  var d=W.data, logEl=$("wLog"), btn=$("wGo"); btn.disabled=true; btn.textContent="Creating…";
+  var say=function(t){ logEl.innerHTML+=esc(t)+"<br>"; };
+  try{
+    if(W.start===0){
+      var c=await post("campaign",{name:d.c_name,objective:d.c_obj,specialAdCategories:d.c_cat==="NONE"?[]:[d.c_cat],dailyBudget:d.c_bmode==="cbo"?Number(d.c_budget):null,confirm:true});
+      W.campaignId=c.id; W.start=1; say("✓ Campaign created ("+c.id+")");
+    }
+    if(W.start===1){
+      var ev=String(d.s_event||""), conv={pixelId:d.s_pixel};
+      if(ev.indexOf("custom:")===0) conv.customEvent=ev.slice(7); else if(ev.indexOf("cc:")===0) conv.customConversionId=ev.slice(3); else conv.event=ev.slice(4)||"LEAD";
+      var s=await post("adset",{campaignId:W.campaignId,name:d.s_name,dailyBudget:Number(d.s_budget)||null,optimization:d.s_opt,conversion:conv,targeting:d.s_target,
+        start:d.s_start?new Date(d.s_start).toISOString():"",end:d.s_end?new Date(d.s_end).toISOString():"",confirm:true});
+      W.adsetId=s.id; W.start=2; say("✓ Ad set created ("+s.id+")");
+    }
+    var a=await post("ad",{adsetId:W.adsetId,name:d.a_name,pageId:d.a_page,instagramId:d.a_ig,imageHash:W.media.hash||"",videoId:W.media.videoId||"",
+      primaryText:d.a_text,headline:d.a_head,description:d.a_desc,link:d.a_link,cta:d.a_cta,urlTags:d.a_tags,confirm:true});
+    say("✓ Ad created ("+a.id+"), paused");
+    btn.textContent="Done"; setTimeout(function(){ closeModal(); toast("Created, paused. Turn it on from the list when you're ready."); load(); },900);
+  }catch(e){
+    $("wErr").innerHTML='<div class="banner bad" style="margin-top:12px">'+esc(e.message)+(W.campaignId||W.adsetId?"<br>What was already created is kept (paused); fix the problem and press Create again to continue.":"")+'</div>';
+    btn.disabled=false; btn.textContent="Create (paused)";
+  }
+};
+
+boot();
+})();
+</script>
+</body>
+</html>

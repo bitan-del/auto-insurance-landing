@@ -18,6 +18,7 @@ import { sendWhatsApp, sendWhatsAppText } from "./whatsapp.js";
 import { createDraftCheckout, createShopifyOrder, syncSaleToShopify, fetchNativeShopifyOrders, fetchStoreOrders, exchangeClientCredentials, ensureOrderWebhook, listOrderWebhooks, updateOrderShippingAddress, cancelShopifyOrder } from "./shopify.js";
 import { sendCapiEvent, readCookie } from "./capi.js";
 import { sendLowRiskPixel, sendDeliveredPixel, RTO_LABELS, AUDIENCE_CSV_HEADER, audienceCsvRow } from "./rto-pixels.js";
+import { createMetaManage } from "./meta-manage.js";
 import { fetchMetaAds, fetchMetaRecommendations, fetchMetaAdAssets, fetchMetaAdCreativeRaw, fetchMetaAdPreviews, metaCanEdit, fetchMetaControls, getMetaObject, setMetaStatus, findMetaAdsByName, fetchMetaAdLifetime, fetchMetaAdsToday, fetchMetaAdPictures } from "./meta-ads.js";
 import { createAdPaper } from "./adpaper.js";
 import { fetchGoogleAds } from "./google-ads.js";
@@ -10358,6 +10359,7 @@ const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, se
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 // Trending ads: daily Meta Ad Library scans per category, ranked 4 ways (trends.js + the scanner container).
 const trends = createTrends({ db, isAuthed, send, readBody, getSetting, setSetting });
+const metaManage = createMetaManage({ db, isAuthed, send, getSetting, config });
 const strategist = createStrategist({ db, isAuthed, send, readBody, getSetting, setSetting, trends, categories: trends.categories,
   // read-only: our own ads' spend / impressions / clicks, joined to our funnel by ad name = utm_content
   metaAds: (days) => fetchMetaAds({ config: { ...config, metaAds: { token: getSetting("meta_ads_token") || (config.metaAds && config.metaAds.token) || "",
@@ -10377,6 +10379,7 @@ const handleRequest = async (req, res) => {
   if (await affiliateHome.handle(req, res, method, url)) return;
   if (await jevCompare.handle(req, res, method, url)) return;
   if (await trends.handle(req, res, method, url)) return;
+  if (await metaManage.handle(req, res, method, url, ip)) return;
   if (await strategist.handle(req, res, method, url)) return;
 
 
@@ -27609,6 +27612,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
     <a class="tab" href="/admin/leads" style="text-decoration:none;display:inline-flex;align-items:center">Leads</a>
     <a class="tab" href="/admin/clicks" style="text-decoration:none;display:inline-flex;align-items:center">Click-outs</a>
     <a class="tab" href="/admin/trends" style="text-decoration:none;display:inline-flex;align-items:center">Trending ads</a>
+    <a class="tab" href="/admin/meta" style="text-decoration:none;display:inline-flex;align-items:center">Meta Ads</a>
     <a class="tab" href="/admin/strategy" style="text-decoration:none;display:inline-flex;align-items:center">Strategy</a>
     <div class="navgroup"><button class="navtop">Insights<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
       <button class="tab" id="tabAnalytics" onclick="showTab('analytics')">Analytics</button>

@@ -1,0 +1,427 @@
+/* ==========================================================================
+   META ADS MANAGER — run the Meta ad account from the admin (/admin/meta).
+
+   Owner, 2026-11-20: "a feature in the back end with api where all the ads can be started, paused, viewed,
+   everything that can be done in Meta Ads". Scope agreed: view (campaign -> ad set -> ad, with spend and
+   results), start / pause, budgets and schedule, placements and targeting, rename / duplicate / archive /
+   delete, and creating new campaigns, ad sets and ads with image or video upload.
+
+   Safety rules (agreed):
+   - admin login on every call;
+   - anything that can change spend (start, budget, schedule, targeting, copy, create) needs  confirm:true
+     from the page, which first shows the before -> after values;
+   - every write is recorded in meta_changes (what, before, after, ok / Meta's error);
+   - new campaigns, ad sets, ads and copies are always created PAUSED;
+   - every write is checked against the configured ad account first, so a pasted id from another account is refused.
+
+   Auth: the same Meta Ads token + ad account as the reporting panel (Settings -> Connect Meta Ads, or
+   META_ADS_TOKEN). Writes need the ads_management permission; reads need ads_read.
+   META_GRAPH_BASE overrides the Graph address (tests point it at a local fake).
+   ========================================================================== */
+import crypto from "node:crypto";
+import { withHeader } from "./panel-header.js";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const GRAPH = () => (process.env.META_GRAPH_BASE || "https://graph.facebook.com/v21.0").replace(/\/+$/, "");
+const ZERO_DECIMAL = new Set(["JPY", "KRW", "VND", "CLP", "ISK", "HUF", "TWD", "IDR", "PYG", "UGX", "COP", "CRC"]);
+const DEFAULT_URL_TAGS = "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}";
+const LEVELS = {
+  campaigns: "id,name,status,effective_status,objective,special_ad_categories,daily_budget,lifetime_budget,budget_remaining,bid_strategy,start_time,stop_time,created_time,updated_time",
+  adsets: "id,name,status,effective_status,campaign_id,daily_budget,lifetime_budget,budget_remaining,optimization_goal,billing_event,bid_strategy,promoted_object,start_time,end_time,targeting,created_time,updated_time",
+  ads: "id,name,status,effective_status,campaign_id,adset_id,creative{id,name,thumbnail_url,image_url,object_story_spec,url_tags,effective_object_story_id},preview_shareable_link,created_time,updated_time",
+};
+const INSIGHT_FIELDS = "spend,impressions,reach,clicks,inline_link_clicks,ctr,cpc,cpm,actions,cost_per_action_type";
+const PRESETS = new Set(["today", "yesterday", "last_7d", "last_14d", "last_30d", "maximum"]);
+const PLATFORMS = ["facebook", "instagram", "audience_network", "messenger"];
+
+const clip = (v, n = 300) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, n);
+const isId = (v) => /^\d{1,25}$/.test(String(v || ""));
+
+class MetaError extends Error {}
+
+export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
+  db.exec(`CREATE TABLE IF NOT EXISTS meta_changes (
+    id TEXT PRIMARY KEY, at TEXT NOT NULL, action TEXT, object_id TEXT, object_name TEXT, level TEXT,
+    before TEXT, after TEXT, ok INTEGER, error TEXT, ip TEXT)`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_meta_changes_at ON meta_changes(at)");
+  const qLog = db.prepare(`INSERT INTO meta_changes (id, at, action, object_id, object_name, level, before, after, ok, error, ip)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const log = (o) => { try { qLog.run("mc_" + crypto.randomBytes(9).toString("base64url"), new Date().toISOString(), o.action, o.id || "", clip(o.name, 200), o.level || "",
+    JSON.stringify(o.before ?? null).slice(0, 4000), JSON.stringify(o.after ?? null).slice(0, 4000), o.ok ? 1 : 0, clip(o.error, 500), clip(o.ip, 64)); } catch (e) { console.error("[meta-manage] log failed:", e.message); } };
+
+  const cfg = () => {
+    const token = getSetting("meta_ads_token") || (config.metaAds && config.metaAds.token) || "";
+    let acct = String(getSetting("meta_ads_account") || (config.metaAds && config.metaAds.accountId) || "").trim();
+    if (acct && !acct.startsWith("act_")) acct = "act_" + acct;
+    return { token, acct };
+  };
+
+  // ---- Graph calls -------------------------------------------------------------------------
+  async function call(method, pathOrUrl, params = {}, { form } = {}) {
+    const { token } = cfg();
+    if (!token) throw new MetaError("Meta Ads isn't connected yet: add the token and ad account in Settings → Connect Meta Ads.");
+    let url = pathOrUrl.startsWith("http") ? pathOrUrl : GRAPH() + "/" + pathOrUrl.replace(/^\/+/, "");
+    let init = { method };
+    if (method === "GET" || method === "DELETE") {
+      const u = new URL(url);
+      for (const [k, v] of Object.entries(params)) u.searchParams.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+      if (!u.searchParams.has("access_token")) u.searchParams.set("access_token", token);
+      url = u.toString();
+    } else if (form) {
+      form.set("access_token", token);
+      init.body = form;
+    } else {
+      const body = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null) body.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+      body.set("access_token", token);
+      init.headers = { "Content-Type": "application/x-www-form-urlencoded" };
+      init.body = body.toString();
+    }
+    let r, text;
+    try { r = await fetch(url, init); text = await r.text(); }
+    catch (e) { throw new MetaError("Couldn't reach Meta: " + e.message); }
+    let json = null; try { json = JSON.parse(text); } catch {}
+    if (!r.ok || !json || json.error) {
+      const e = (json && json.error) || {};
+      throw new MetaError(e.error_user_msg || e.message || ("Meta returned HTTP " + r.status));
+    }
+    return json;
+  }
+  async function all(pathname, params, maxPages = 10) {
+    const out = []; let r = await call("GET", pathname, { limit: 200, ...params });
+    for (let i = 0; i < maxPages; i++) {
+      out.push(...(r.data || []));
+      if (!(r.paging && r.paging.next)) break;
+      r = await call("GET", r.paging.next);
+    }
+    return out;
+  }
+
+  let acctCache = null;
+  async function account(force) {
+    const { acct } = cfg();
+    if (!acct) throw new MetaError("No ad account saved: add it in Settings → Connect Meta Ads.");
+    if (!force && acctCache && acctCache.id === acct && Date.now() - acctCache.at < 10 * 60000) return acctCache.data;
+    const a = await call("GET", acct, { fields: "id,account_id,name,currency,timezone_name,account_status,amount_spent,spend_cap,business{id,name}" });
+    let perms = [];
+    try { const p = await call("GET", "me/permissions"); perms = (p.data || []).filter((x) => x.status === "granted").map((x) => x.permission); } catch {}
+    const data = { ...a, offset: ZERO_DECIMAL.has(String(a.currency || "").toUpperCase()) ? 1 : 100, canEdit: perms.includes("ads_management"), permissions: perms };
+    acctCache = { id: acct, at: Date.now(), data };
+    return data;
+  }
+  // the object must belong to the configured ad account
+  // which kind of object an id is (campaign | adset | ad), so we only ask for fields that kind has
+  const TYPE_FIELDS = {
+    campaign: "id,name,account_id,status,objective,daily_budget,lifetime_budget,start_time,stop_time,special_ad_categories",
+    adset: "id,name,account_id,status,campaign_id,daily_budget,lifetime_budget,start_time,end_time,targeting",
+    ad: "id,name,account_id,status,campaign_id,adset_id",
+  };
+  async function owned(id) {
+    if (!isId(id)) throw new MetaError("That isn't a Meta id.");
+    const a = await account();
+    const m = await call("GET", id, { fields: "id,account_id", metadata: 1 });
+    const raw = String((m.metadata && m.metadata.type) || "");
+    const type = raw === "adgroup" || raw === "ad" ? "ad" : raw === "adset" || raw === "adcampaign" ? "adset" : raw === "campaign" || raw === "adcampaign_group" ? "campaign" : "";
+    if (!type) throw new MetaError("That id isn't a campaign, ad set or ad.");
+    if (String(m.account_id || "") !== String(a.account_id)) throw new MetaError("That item belongs to a different ad account, so it was left alone.");
+    const o = await call("GET", id, { fields: TYPE_FIELDS[type] });
+    return { ...o, type };
+  }
+  const toMinor = (major, a) => { const n = Number(major); if (!(n > 0) || n > 1e7) throw new MetaError("Enter a budget above 0."); return Math.round(n * a.offset); };
+  const toMajor = (minor, a) => (minor == null || minor === "" ? null : Number(minor) / a.offset);
+
+  // ---- reads -------------------------------------------------------------------------------
+  const actionCount = (arr, types) => (arr || []).filter((x) => types.some((t) => x.action_type === t || x.action_type.endsWith("." + t) || x.action_type.includes(t)))
+    .reduce((s, x) => s + Number(x.value || 0), 0);
+  function shapeInsights(ins) {
+    const i = (ins && ins.data && ins.data[0]) || {};
+    const results = actionCount(i.actions, ["offsite_conversion.fb_pixel_custom", "offsite_conversion.custom", "lead", "offsite_conversion.fb_pixel_lead"]);
+    const linkClicks = Number(i.inline_link_clicks || actionCount(i.actions, ["link_click"]) || 0);
+    const spend = Number(i.spend || 0);
+    return { spend, impressions: Number(i.impressions || 0), reach: Number(i.reach || 0), clicks: Number(i.clicks || 0), linkClicks,
+      ctr: Number(i.ctr || 0), cpc: Number(i.cpc || 0), cpm: Number(i.cpm || 0), results, costPerResult: results ? spend / results : null };
+  }
+  function placementsOf(t) {
+    t = t || {};
+    const pp = t.publisher_platforms;
+    return { auto: !pp || !pp.length, platforms: pp || PLATFORMS.slice(), facebook_positions: t.facebook_positions || [], instagram_positions: t.instagram_positions || [],
+      audience_network_positions: t.audience_network_positions || [], messenger_positions: t.messenger_positions || [] };
+  }
+  function targetingSummary(t) {
+    t = t || {};
+    const g = t.geo_locations || {}, x = t.excluded_geo_locations || {};
+    return { countries: g.countries || [], regions: (g.regions || []).map((r) => ({ key: String(r.key), name: r.name || String(r.key) })),
+      excludedRegions: (x.regions || []).map((r) => ({ key: String(r.key), name: r.name || String(r.key) })),
+      ageMin: t.age_min || 18, ageMax: t.age_max || 65, genders: t.genders || [], placements: placementsOf(t) };
+  }
+  async function list(level, parent, preset) {
+    if (!LEVELS[level]) throw new MetaError("Unknown level.");
+    const a = await account();
+    if (level !== "campaigns") await owned(parent);
+    const owner = level === "campaigns" ? a.id : parent;
+    const p = PRESETS.has(preset) ? preset : "last_7d";
+    const rows = await all(owner + "/" + level, { fields: LEVELS[level] + ",insights.date_preset(" + p + "){" + INSIGHT_FIELDS + "}" });
+    return rows.filter((r) => r.effective_status !== "DELETED").map((r) => ({
+      id: r.id, name: r.name, status: r.status, effective: r.effective_status, objective: r.objective || "",
+      dailyBudget: toMajor(r.daily_budget, a), lifetimeBudget: toMajor(r.lifetime_budget, a), budgetRemaining: toMajor(r.budget_remaining, a),
+      start: r.start_time || "", end: r.end_time || r.stop_time || "", optimization: r.optimization_goal || "", promoted: r.promoted_object || null,
+      targeting: r.targeting ? targetingSummary(r.targeting) : null, specialAdCategories: r.special_ad_categories || [],
+      creative: r.creative ? { id: r.creative.id, thumb: r.creative.thumbnail_url || r.creative.image_url || "", urlTags: r.creative.url_tags || "",
+        link: (((r.creative.object_story_spec || {}).link_data || {}).link) || ((((r.creative.object_story_spec || {}).video_data || {}).call_to_action || {}).value || {}).link || "" } : null,
+      preview: r.preview_shareable_link || "", campaignId: r.campaign_id || "", adsetId: r.adset_id || "",
+      updated: r.updated_time || "", stats: shapeInsights(r.insights),
+    }));
+  }
+  async function assets() {
+    const a = await account();
+    const [pixels, conversions, pages] = await Promise.all([
+      all(a.id + "/adspixels", { fields: "id,name" }).catch(() => []),
+      all(a.id + "/customconversions", { fields: "id,name,custom_event_type,rule,pixel{id}" }).catch(() => []),
+      all(a.id + "/promote_pages", { fields: "id,name,instagram_business_account{id,username}" }).catch(() => []),
+    ]);
+    return { pixels, conversions: conversions.map((c) => ({ id: c.id, name: c.name, event: c.custom_event_type, pixel: c.pixel && c.pixel.id })),
+      pages: pages.map((p) => ({ id: p.id, name: p.name, instagram: p.instagram_business_account || null })) };
+  }
+
+  // ---- targeting builder (merges into the ad set's current targeting) ----------------------
+  function buildTargeting(cur, ch) {
+    const t = JSON.parse(JSON.stringify(cur || {}));
+    if (ch.countries || ch.regions) {
+      t.geo_locations = { ...(t.geo_locations || {}) };
+      if (ch.countries) t.geo_locations.countries = ch.countries.filter((c) => /^[A-Z]{2}$/.test(c));
+      if (ch.regions) { const r = ch.regions.filter((x) => /^\d+$/.test(String(x.key))).map((x) => ({ key: String(x.key) })); if (r.length) t.geo_locations.regions = r; else delete t.geo_locations.regions; }
+      if (t.geo_locations.regions && t.geo_locations.regions.length && t.geo_locations.countries) delete t.geo_locations.countries;
+      if (!t.geo_locations.countries && !(t.geo_locations.regions || []).length) t.geo_locations.countries = ["US"];
+    }
+    if (ch.excludedRegions) {
+      const r = ch.excludedRegions.filter((x) => /^\d+$/.test(String(x.key))).map((x) => ({ key: String(x.key) }));
+      if (r.length) t.excluded_geo_locations = { ...(t.excluded_geo_locations || {}), regions: r }; else if (t.excluded_geo_locations) delete t.excluded_geo_locations.regions;
+      if (t.excluded_geo_locations && !Object.keys(t.excluded_geo_locations).length) delete t.excluded_geo_locations;
+    }
+    if (ch.ageMin != null) t.age_min = Math.max(18, Math.min(65, Number(ch.ageMin) || 18));
+    if (ch.ageMax != null) t.age_max = Math.max(t.age_min || 18, Math.min(65, Number(ch.ageMax) || 65));
+    if (ch.genders) { const g = ch.genders.filter((x) => x === 1 || x === 2); if (g.length === 1) t.genders = g; else delete t.genders; }
+    if (ch.placements) {
+      const p = ch.placements;
+      for (const k of ["publisher_platforms", "facebook_positions", "instagram_positions", "audience_network_positions", "messenger_positions", "device_platforms"]) delete t[k];
+      if (!p.auto) {
+        const plats = (p.platforms || []).filter((x) => PLATFORMS.includes(x));
+        if (!plats.length) throw new MetaError("Pick at least one placement.");
+        t.publisher_platforms = plats;
+        for (const k of ["facebook_positions", "instagram_positions", "audience_network_positions", "messenger_positions"]) if (Array.isArray(p[k]) && p[k].length) t[k] = p[k].map(String);
+      }
+    }
+    return t;
+  }
+
+  // ---- writes ------------------------------------------------------------------------------
+  const MONEY = new Set(["start", "budget", "schedule", "targeting", "copy"]);
+  async function act(body, ip) {
+    const { id, action } = body;
+    if (MONEY.has(action) && body.confirm !== true) throw new MetaError("Please confirm this change first.");
+    const o = await owned(id);
+    const a = await account();
+    const level = o.type;
+    const entry = { action, id, name: o.name, level, ip };
+    try {
+      let after;
+      if (action === "start" || action === "pause") {
+        after = { status: action === "start" ? "ACTIVE" : "PAUSED" };
+        entry.before = { status: o.status };
+        await call("POST", id, after);
+      } else if (action === "archive") {
+        entry.before = { status: o.status }; after = { status: "ARCHIVED" };
+        await call("POST", id, after);
+      } else if (action === "delete") {
+        entry.before = { status: o.status }; after = { status: "DELETED" };
+        await call("DELETE", id);
+      } else if (action === "rename") {
+        const name = clip(body.name, 400); if (!name) throw new MetaError("Enter a name.");
+        entry.before = { name: o.name }; after = { name };
+        await call("POST", id, after);
+      } else if (action === "budget") {
+        const kind = body.kind === "lifetime" ? "lifetime_budget" : "daily_budget";
+        if (level === "ad") throw new MetaError("Budgets are set on campaigns or ad sets, not ads.");
+        if (o[kind] === undefined || o[kind] === null || o[kind] === "0") throw new MetaError(kind === "daily_budget" ? "This item has no daily budget (its budget is set on the campaign or as a lifetime budget)." : "This item has no lifetime budget.");
+        entry.before = { [kind]: toMajor(o[kind], a) }; after = { [kind]: toMinor(body.amount, a) };
+        await call("POST", id, after);
+        after = { [kind]: Number(body.amount) };
+      } else if (action === "schedule") {
+        after = {};
+        if (level === "ad") throw new MetaError("Schedules are set on campaigns or ad sets.");
+        const endKey = level === "campaign" ? "stop_time" : "end_time";
+        if (body.start) after.start_time = new Date(body.start).toISOString();
+        if (body.end === "") after[endKey] = 0; else if (body.end) after[endKey] = new Date(body.end).toISOString();
+        if (!Object.keys(after).length) throw new MetaError("Nothing to change.");
+        entry.before = { start_time: o.start_time || "", end: o.end_time || o.stop_time || "" };
+        await call("POST", id, after);
+      } else if (action === "targeting") {
+        if (level !== "adset") throw new MetaError("Targeting and placements are set on ad sets.");
+        const t = buildTargeting(o.targeting, body.changes || {});
+        entry.before = targetingSummary(o.targeting); after = targetingSummary(t);
+        await call("POST", id, { targeting: t });
+      } else if (action === "copy") {
+        const r = await call("POST", id + "/copies", { deep_copy: body.deep === false ? "false" : "true", status_option: "PAUSED", rename_options: { rename_suffix: " – copy" } });
+        after = { copied_id: r.copied_campaign_id || r.copied_adset_id || r.copied_ad_id || r.id || "", status: "PAUSED" };
+      } else throw new MetaError("Unknown action.");
+      log({ ...entry, after, ok: true });
+      return { ok: true, after };
+    } catch (e) { log({ ...entry, after: body, ok: false, error: e.message }); throw e; }
+  }
+
+  async function createCampaign(b, ip) {
+    if (b.confirm !== true) throw new MetaError("Please confirm first.");
+    const a = await account();
+    const name = clip(b.name, 400); if (!name) throw new MetaError("Name the campaign.");
+    const objective = ["OUTCOME_SALES", "OUTCOME_LEADS", "OUTCOME_TRAFFIC", "OUTCOME_ENGAGEMENT", "OUTCOME_AWARENESS"].includes(b.objective) ? b.objective : "OUTCOME_SALES";
+    const cats = (b.specialAdCategories || []).filter((c) => /^[A-Z_]{3,40}$/.test(c));
+    const p = { name, objective, status: "PAUSED", buying_type: "AUCTION", special_ad_categories: cats.length ? cats : ["NONE"] };
+    if (cats.length) p.special_ad_category_country = ["US"];
+    if (b.dailyBudget) { p.daily_budget = toMinor(b.dailyBudget, a); p.bid_strategy = "LOWEST_COST_WITHOUT_CAP"; }
+    else p.is_adset_budget_sharing_enabled = false;
+    const entry = { action: "create_campaign", name, level: "campaign", ip, before: null };
+    try { const r = await call("POST", a.id + "/campaigns", p); log({ ...entry, id: r.id, after: { ...p, daily_budget: b.dailyBudget || null }, ok: true }); return { ok: true, id: r.id }; }
+    catch (e) { log({ ...entry, after: p, ok: false, error: e.message }); throw e; }
+  }
+
+  async function createAdset(b, ip) {
+    if (b.confirm !== true) throw new MetaError("Please confirm first.");
+    const a = await account();
+    const camp = await owned(b.campaignId);
+    if (camp.type !== "campaign") throw new MetaError("Pick a campaign for the ad set.");
+    const name = clip(b.name, 400); if (!name) throw new MetaError("Name the ad set.");
+    const goal = ["OFFSITE_CONVERSIONS", "LINK_CLICKS", "LANDING_PAGE_VIEWS", "LEAD_GENERATION", "REACH", "IMPRESSIONS"].includes(b.optimization) ? b.optimization : "OFFSITE_CONVERSIONS";
+    const p = { name, campaign_id: camp.id, status: "PAUSED", billing_event: "IMPRESSIONS", optimization_goal: goal, destination_type: "WEBSITE",
+      targeting: buildTargeting({ geo_locations: { countries: ["US"] }, age_min: 18, age_max: 65 }, b.targeting || {}) };
+    if (!(camp.daily_budget && camp.daily_budget !== "0") && !(camp.lifetime_budget && camp.lifetime_budget !== "0")) {
+      p.daily_budget = toMinor(b.dailyBudget, a); p.bid_strategy = "LOWEST_COST_WITHOUT_CAP";
+    }
+    if (goal === "OFFSITE_CONVERSIONS") {
+      const c = b.conversion || {};
+      if (!isId(c.pixelId)) throw new MetaError("Pick the pixel the conversion is counted on.");
+      if (c.customConversionId) p.promoted_object = { pixel_id: c.pixelId, custom_conversion_id: String(c.customConversionId), custom_event_type: "OTHER" };
+      else if (c.customEvent) p.promoted_object = { pixel_id: c.pixelId, custom_event_type: "OTHER", custom_event_str: clip(c.customEvent, 50) };
+      else p.promoted_object = { pixel_id: c.pixelId, custom_event_type: /^[A-Z_]{3,30}$/.test(c.event || "") ? c.event : "LEAD" };
+    }
+    if (b.start) p.start_time = new Date(b.start).toISOString();
+    if (b.end) p.end_time = new Date(b.end).toISOString();
+    const entry = { action: "create_adset", name, level: "adset", ip, before: null };
+    try { const r = await call("POST", a.id + "/adsets", p); log({ ...entry, id: r.id, after: { ...p, daily_budget: p.daily_budget ? Number(b.dailyBudget) : null }, ok: true }); return { ok: true, id: r.id }; }
+    catch (e) { log({ ...entry, after: p, ok: false, error: e.message }); throw e; }
+  }
+
+  async function upload(req, kind, name) {
+    const a = await account();
+    const max = kind === "video" ? 95 * 1024 * 1024 : 25 * 1024 * 1024;
+    const chunks = []; let size = 0;
+    await new Promise((resolve, reject) => {
+      req.on("data", (c) => { size += c.length; if (size > max) { reject(new MetaError("File is too large (max " + Math.round(max / 1048576) + " MB).")); req.destroy(); } else chunks.push(c); });
+      req.on("end", resolve); req.on("error", reject);
+    });
+    const buf = Buffer.concat(chunks);
+    if (!buf.length) throw new MetaError("Empty file.");
+    const fname = clip(name || (kind + "-" + Date.now()), 120).replace(/[^\w.-]+/g, "_");
+    if (kind === "image") {
+      const r = await call("POST", a.id + "/adimages", { bytes: buf.toString("base64"), name: fname });
+      const img = Object.values(r.images || {})[0] || {};
+      log({ action: "upload_image", name: fname, level: "media", before: null, after: { hash: img.hash, bytes: buf.length }, ok: true });
+      return { ok: true, hash: img.hash, url: img.url || "" };
+    }
+    const form = new FormData();
+    form.set("source", new Blob([buf]), fname);
+    form.set("name", fname);
+    const r = await call("POST", a.id + "/advideos", {}, { form });
+    log({ action: "upload_video", id: r.id, name: fname, level: "media", before: null, after: { video_id: r.id, bytes: buf.length }, ok: true });
+    return { ok: true, videoId: r.id };
+  }
+
+  async function createAd(b, ip) {
+    if (b.confirm !== true) throw new MetaError("Please confirm first.");
+    const a = await account();
+    const adset = await owned(b.adsetId);
+    if (adset.type !== "adset") throw new MetaError("Pick an ad set for the ad.");
+    const name = clip(b.name, 400); if (!name) throw new MetaError("Name the ad.");
+    if (!isId(b.pageId)) throw new MetaError("Pick the Facebook page the ad runs from.");
+    let link; try { link = new URL(String(b.link || "")); if (!/^https?:$/.test(link.protocol)) throw 0; } catch { throw new MetaError("Enter the full website link (https://…)."); }
+    const cta = /^[A-Z_]{3,30}$/.test(b.cta || "") ? b.cta : "LEARN_MORE";
+    const text = clip(b.primaryText, 2000), headline = clip(b.headline, 255), desc = clip(b.description, 255);
+    const spec = { page_id: b.pageId };
+    if (isId(b.instagramId)) spec.instagram_user_id = b.instagramId;
+    if (b.videoId) {
+      if (!isId(b.videoId)) throw new MetaError("Bad video id.");
+      let thumb = b.imageHash ? { image_hash: b.imageHash } : null;
+      if (!thumb) {
+        try { const t = await call("GET", b.videoId + "/thumbnails", {}); const pick = (t.data || []).find((x) => x.is_preferred) || (t.data || [])[0]; if (pick) thumb = { image_url: pick.uri }; } catch {}
+      }
+      if (!thumb) throw new MetaError("Meta is still processing the video. Wait a minute and try again, or add a thumbnail image.");
+      spec.video_data = { video_id: b.videoId, message: text, title: headline, link_description: desc, ...thumb, call_to_action: { type: cta, value: { link: link.toString() } } };
+    } else if (b.imageHash) {
+      spec.link_data = { link: link.toString(), message: text, name: headline, description: desc, image_hash: String(b.imageHash), call_to_action: { type: cta, value: { link: link.toString() } } };
+    } else throw new MetaError("Upload an image or a video first.");
+    const urlTags = b.urlTags === "" ? "" : clip(b.urlTags || DEFAULT_URL_TAGS, 1000);
+    const entry = { action: "create_ad", name, level: "ad", ip, before: null };
+    try {
+      const cr = await call("POST", a.id + "/adcreatives", { name: name + " – creative", object_story_spec: spec, ...(urlTags ? { url_tags: urlTags } : {}) });
+      const ad = await call("POST", a.id + "/ads", { name, adset_id: adset.id, creative: { creative_id: cr.id }, status: "PAUSED" });
+      log({ ...entry, id: ad.id, after: { adset: adset.id, creative: cr.id, link: link.toString(), urlTags, status: "PAUSED" }, ok: true });
+      return { ok: true, id: ad.id, creativeId: cr.id };
+    } catch (e) { log({ ...entry, after: { adset: adset.id, link: link.toString() }, ok: false, error: e.message }); throw e; }
+  }
+
+  async function searchRegions(q) {
+    const r = await call("GET", "search", { type: "adgeolocation", location_types: ["region"], country_code: "US", q: clip(q, 60), limit: 15 });
+    return (r.data || []).map((x) => ({ key: String(x.key), name: x.name }));
+  }
+
+  // ---- page ----------------------------------------------------------------------------------
+  let PAGE = "";
+  try { PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "meta-manage.html"), "utf8"), "meta"); }
+  catch (e) { console.error("[meta-manage] page missing:", e.message); }
+
+  async function readJson(req) {
+    return new Promise((resolve) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 2e6) req.destroy(); }); req.on("end", () => { try { resolve(d ? JSON.parse(d) : {}); } catch { resolve({}); } }); req.on("error", () => resolve({})); });
+  }
+
+  async function handle(req, res, method, url, ip) {
+    const [pathname, qs] = url.split("?");
+    if (pathname === "/admin/meta" || pathname === "/admin/meta/") {
+      if (method !== "GET") return false;
+      if (!isAuthed(req)) { res.writeHead(302, { Location: "/admin/login" }); res.end(); return true; }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+      res.end(PAGE); return true;
+    }
+    if (!pathname.startsWith("/api/admin/meta/")) return false;
+    if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
+    const q = new URLSearchParams(qs || "");
+    const route = pathname.slice("/api/admin/meta/".length);
+    const ok = (d) => send(res, 200, d, { "Cache-Control": "no-store" });
+    try {
+      if (method === "GET" && route === "account") { const a = await account(q.get("fresh") === "1"); return ok({ ok: true, account: a }), true; }
+      if (method === "GET" && route === "assets") return ok({ ok: true, ...(await assets()) }), true;
+      if (method === "GET" && route === "list") return ok({ ok: true, items: await list(q.get("level") || "campaigns", q.get("parent") || "", q.get("preset") || "last_7d") }), true;
+      if (method === "GET" && route === "regions") return ok({ ok: true, items: await searchRegions(q.get("q") || "") }), true;
+      if (method === "GET" && route === "changes") {
+        const rows = db.prepare("SELECT at, action, object_id, object_name, level, before, after, ok, error FROM meta_changes ORDER BY at DESC LIMIT 200").all()
+          .map((r) => ({ ...r, before: safeParse(r.before), after: safeParse(r.after), ok: !!r.ok }));
+        return ok({ ok: true, items: rows }), true;
+      }
+      if (method === "POST" && route === "upload") return ok(await upload(req, q.get("kind") === "video" ? "video" : "image", q.get("name") || "")), true;
+      if (method === "POST") {
+        const b = await readJson(req);
+        if (route === "action") return ok(await act(b, ip)), true;
+        if (route === "campaign") return ok(await createCampaign(b, ip)), true;
+        if (route === "adset") return ok(await createAdset(b, ip)), true;
+        if (route === "ad") return ok(await createAd(b, ip)), true;
+      }
+      send(res, 404, { ok: false, error: "not found" }); return true;
+    } catch (e) {
+      const msg = e instanceof MetaError ? e.message : ("Something went wrong: " + e.message);
+      if (!(e instanceof MetaError)) console.error("[meta-manage]", e);
+      send(res, 200, { ok: false, error: msg }, { "Cache-Control": "no-store" }); return true;
+    }
+  }
+  return { handle };
+}
+function safeParse(s) { try { return JSON.parse(s); } catch { return s; } }

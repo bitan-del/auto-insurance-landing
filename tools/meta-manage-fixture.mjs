@@ -1,0 +1,148 @@
+/* Meta Ads manager (/admin/meta) end-to-end test against a fake Graph API. No real Meta calls.
+ *   node tools/meta-manage-fixture.mjs           runs the checks and exits
+ *   node tools/meta-manage-fixture.mjs --serve   leaves the fake Graph + server running (for a browser look)
+ */
+import http from "node:http";
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const GPORT = 4590, SPORT = 4591, KEY = crypto.randomBytes(12).toString("hex");
+const SERVE = process.argv.includes("--serve");
+
+// ---------------- fake Graph ----------------
+const ACC = "1234567";
+const objs = {
+  "111": { type: "campaign", id: "111", account_id: ACC, name: "SRF – Compare", status: "ACTIVE", effective_status: "ACTIVE", objective: "OUTCOME_SALES", daily_budget: "2000", special_ad_categories: ["FINANCIAL_PRODUCTS_SERVICES"], start_time: "2026-11-10T00:00:00+0000" },
+  "222": { type: "adset", id: "222", account_id: ACC, campaign_id: "111", name: "US – FB+IG+AN", status: "ACTIVE", effective_status: "ACTIVE", optimization_goal: "OFFSITE_CONVERSIONS", billing_event: "IMPRESSIONS",
+    targeting: { geo_locations: { countries: ["US"] }, age_min: 18, age_max: 65, publisher_platforms: ["facebook", "instagram", "audience_network"], audience_network_positions: ["classic"] }, start_time: "2026-11-10T00:00:00+0000" },
+  "333": { type: "ad", id: "333", account_id: ACC, campaign_id: "111", adset_id: "222", name: "Age buttons v1", status: "ACTIVE", effective_status: "ACTIVE",
+    creative: { id: "444", thumbnail_url: "", object_story_spec: { link_data: { link: "https://smartratefind.com/compare-auto-insurance" } }, url_tags: "" } },
+  "999": { type: "campaign", id: "999", account_id: "7777777", name: "Someone else's", status: "PAUSED" },
+};
+const calls = [];
+let seq = 5000;
+const ins = { data: [{ spend: "41.20", impressions: "9100", reach: "7000", clicks: "180", inline_link_clicks: "120", ctr: "1.98", cpc: "0.34", cpm: "4.5", actions: [{ action_type: "offsite_conversion.fb_pixel_custom", value: "9" }] }] };
+function readAll(req) { return new Promise((r) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); }); }
+const graph = http.createServer(async (req, res) => {
+  const u = new URL(req.url, "http://x"); const p = u.pathname.replace(/^\/v\d+\.\d+/, "").replace(/^\/+/, "");
+  const body = await readAll(req);
+  const ctype = req.headers["content-type"] || "";
+  const form = ctype.includes("urlencoded") ? Object.fromEntries(new URLSearchParams(body.toString())) : {};
+  const tok = u.searchParams.get("access_token") || form.access_token || (ctype.includes("multipart") && body.toString("latin1").includes("good_token") ? "good_token" : "");
+  const j = (code, o) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+  if (tok !== "good_token") return j(400, { error: { message: "Invalid OAuth access token" } });
+  calls.push({ m: req.method, p, form, multipart: ctype.includes("multipart") });
+  const seg = p.split("/");
+  if (req.method === "GET") {
+    if (p === "act_" + ACC) return j(200, { id: "act_" + ACC, account_id: ACC, name: "SmartRateFind US", currency: "USD", timezone_name: "America/New_York", account_status: 1 });
+    if (p === "me/permissions") return j(200, { data: [{ permission: "ads_read", status: "granted" }, { permission: "ads_management", status: "granted" }] });
+    if (p === "search") return j(200, { data: [{ key: "3847", name: "California" }, { key: "3851", name: "Colorado" }].filter((r) => r.name.toLowerCase().startsWith((u.searchParams.get("q") || "").toLowerCase())) });
+    if (p === `act_${ACC}/adspixels`) return j(200, { data: [{ id: "1637515158103742", name: "SmartRateFind - US Auto Insurance" }] });
+    if (p === `act_${ACC}/customconversions`) return j(200, { data: [{ id: "88001", name: "OfferClick", custom_event_type: "OTHER", pixel: { id: "1637515158103742" } }] });
+    if (p === `act_${ACC}/promote_pages`) return j(200, { data: [{ id: "55501", name: "SmartRateFind", instagram_business_account: { id: "17841", username: "smartratefind" } }] });
+    const lists = { campaigns: "campaign", adsets: "adset", ads: "ad" };
+    if (seg.length === 2 && lists[seg[1]]) {
+      const owner = seg[0], kind = lists[seg[1]];
+      const rows = Object.values(objs).filter((o) => o.type === kind && (owner === "act_" + ACC ? o.account_id === ACC : (o.campaign_id === owner || o.adset_id === owner)));
+      return j(200, { data: rows.map((o) => ({ ...o, insights: ins })) });
+    }
+    if (seg.length === 2 && seg[1] === "thumbnails") return j(200, { data: [{ uri: "https://example.com/t.jpg", is_preferred: true }] });
+    const o = objs[seg[0]];
+    if (!o) return j(400, { error: { message: "Unsupported get request" } });
+    if (u.searchParams.get("metadata")) return j(200, { id: o.id, account_id: o.account_id, metadata: { type: o.type === "ad" ? "adgroup" : o.type } });
+    const want = (u.searchParams.get("fields") || "").split(",");
+    const bad = want.find((f) => f && !["id", "name", "account_id", "status"].includes(f) && !(f in o) && !["daily_budget", "lifetime_budget", "start_time", "end_time", "stop_time", "targeting", "objective", "special_ad_categories", "campaign_id", "adset_id"].includes(f));
+    if (bad) return j(400, { error: { message: "Tried accessing nonexisting field (" + bad + ")" } });
+    if (o.type === "ad" && want.includes("daily_budget")) return j(400, { error: { message: "Tried accessing nonexisting field (daily_budget) on node type (Ad)" } });
+    return j(200, o);
+  }
+  if (req.method === "DELETE") { const o = objs[seg[0]]; if (o) o.effective_status = "DELETED"; return j(200, { success: true }); }
+  if (req.method === "POST") {
+    if (seg[1] === "copies") return j(200, { copied_campaign_id: String(++seq) });
+    if (p === `act_${ACC}/adimages`) { assert.ok(form.bytes && form.bytes.length > 10, "image bytes sent"); return j(200, { images: { [form.name]: { hash: "abc123hash", url: "https://example.com/i.jpg" } } }); }
+    if (p === `act_${ACC}/advideos`) return j(200, { id: "77001" });
+    for (const [k, t] of [["campaigns", "campaign"], ["adsets", "adset"], ["adcreatives", "creative"], ["ads", "ad"]]) {
+      if (p === `act_${ACC}/${k}`) {
+        if (k === "adsets" && form.targeting && JSON.parse(form.targeting).genders && JSON.parse(form.targeting).genders.length) return j(400, { error: { message: "x", error_user_msg: "Gender targeting isn't available for Special Ad Categories." } });
+        const id = String(++seq); objs[id] = { type: t, id, account_id: ACC, ...form, effective_status: form.status || "PAUSED" }; return j(200, { id });
+      }
+    }
+    const o = objs[seg[0]];
+    if (!o) return j(400, { error: { message: "Unsupported post request" } });
+    Object.assign(o, form); if (form.status) o.effective_status = form.status;
+    if (form.targeting) o.targeting = JSON.parse(form.targeting);
+    return j(200, { success: true });
+  }
+  j(404, { error: { message: "?" } });
+});
+await new Promise((r) => graph.listen(GPORT, r));
+
+// ---------------- app server ----------------
+const dataDir = mkdtempSync(path.join(tmpdir(), "metamgr-"));
+const srv = spawn(process.execPath, ["server.js"], { cwd: path.join(ROOT, "src/server"), stdio: ["ignore", "pipe", "pipe"],
+  env: { ...process.env, DATA_DIR: dataDir, PORT: String(SPORT), ADMIN_USER: "admin", ADMIN_PASS: KEY, META_PIXEL_ID: "1111111111111111", META_CAPI_TOKEN: "", LITESTREAM_BUCKET: "",
+    META_ADS_TOKEN: "good_token", META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0` } });
+let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
+for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${SPORT}/`); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
+const B = `http://127.0.0.1:${SPORT}`;
+const H = { "X-Admin-Key": KEY };
+const get = (p) => fetch(B + p, { headers: H }).then((r) => r.json());
+const post = (p, b) => fetch(B + p, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
+
+// the ad account is set in Settings in real use; here via the settings endpoint
+await post("/api/admin/meta-ads/config", { accountId: ACC });
+
+if (SERVE) { console.log(`fake Graph :${GPORT}, server ${B}, admin pass ${KEY}`); await new Promise(() => {}); }
+
+let passed = 0, failed = 0;
+async function t(name, fn) { try { await fn(); passed++; console.log("ok -", name); } catch (e) { failed++; console.log("FAIL -", name, "\n   ", e.message); } }
+
+await t("signed-out calls are refused", async () => { const r = await fetch(B + "/api/admin/meta/account"); assert.equal(r.status, 401); });
+await t("page requires login", async () => { const r = await fetch(B + "/admin/meta", { redirect: "manual" }); assert.equal(r.status, 302); });
+await t("page renders with header", async () => { const h = await (await fetch(B + "/admin/meta", { headers: H })).text(); assert.ok(h.includes("FERUM AI") && h.includes("Meta Ads") && h.includes("New campaign")); });
+await t("account + edit permission", async () => { const r = await get("/api/admin/meta/account"); assert.ok(r.ok, r.error); assert.equal(r.account.currency, "USD"); assert.equal(r.account.canEdit, true); });
+await t("assets: pixels, conversions, pages", async () => { const r = await get("/api/admin/meta/assets"); assert.ok(r.ok, r.error); assert.equal(r.pixels.length, 1); assert.equal(r.conversions[0].name, "OfferClick"); assert.equal(r.pages[0].instagram.username, "smartratefind"); });
+await t("list campaigns with budget in dollars and stats", async () => { const r = await get("/api/admin/meta/list?level=campaigns&preset=last_7d"); assert.ok(r.ok, r.error); const c = r.items.find((x) => x.id === "111"); assert.equal(c.dailyBudget, 20); assert.equal(c.stats.spend, 41.2); assert.equal(c.stats.results, 9); assert.ok(!r.items.some((x) => x.id === "999")); });
+await t("list ad sets with targeting summary", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111"); assert.ok(r.ok, r.error); assert.deepEqual(r.items[0].targeting.placements.platforms, ["facebook", "instagram", "audience_network"]); });
+await t("list ads with link", async () => { const r = await get("/api/admin/meta/list?level=ads&parent=222"); assert.ok(r.ok, r.error); assert.ok(r.items[0].creative.link.includes("compare-auto-insurance")); });
+await t("start needs confirm", async () => { const r = await post("/api/admin/meta/action", { id: "333", action: "start" }); assert.equal(r.ok, false); assert.match(r.error, /confirm/i); });
+await t("pause an ad (no budget fields asked of an ad)", async () => { const r = await post("/api/admin/meta/action", { id: "333", action: "pause" }); assert.ok(r.ok, r.error); assert.equal(objs["333"].status, "PAUSED"); });
+await t("start it again with confirm", async () => { const r = await post("/api/admin/meta/action", { id: "333", action: "start", confirm: true }); assert.ok(r.ok, r.error); assert.equal(objs["333"].status, "ACTIVE"); });
+await t("budget change converts dollars to cents", async () => { const r = await post("/api/admin/meta/action", { id: "111", action: "budget", kind: "daily", amount: 35.5, confirm: true }); assert.ok(r.ok, r.error); assert.equal(objs["111"].daily_budget, "3550"); });
+await t("budget on an ad is refused", async () => { const r = await post("/api/admin/meta/action", { id: "333", action: "budget", amount: 10, confirm: true }); assert.equal(r.ok, false); });
+await t("rename", async () => { const r = await post("/api/admin/meta/action", { id: "222", action: "rename", name: "US – FB+IG" }); assert.ok(r.ok, r.error); assert.equal(objs["222"].name, "US – FB+IG"); });
+await t("schedule end date on campaign uses stop_time", async () => { const r = await post("/api/admin/meta/action", { id: "111", action: "schedule", end: "2026-12-31T23:00:00.000Z", confirm: true }); assert.ok(r.ok, r.error); assert.ok(objs["111"].stop_time); });
+await t("turn off Audience Network, exclude a state", async () => {
+  const r = await post("/api/admin/meta/action", { id: "222", action: "targeting", confirm: true, changes: { placements: { auto: false, platforms: ["facebook", "instagram"], facebook_positions: ["feed", "facebook_reels"], instagram_positions: ["stream", "reels"] }, excludedRegions: [{ key: "3847", name: "California" }] } });
+  assert.ok(r.ok, r.error); const t2 = objs["222"].targeting;
+  assert.deepEqual(t2.publisher_platforms, ["facebook", "instagram"]); assert.ok(!t2.audience_network_positions); assert.deepEqual(t2.excluded_geo_locations.regions, [{ key: "3847" }]); assert.deepEqual(t2.geo_locations.countries, ["US"]);
+});
+await t("duplicate is created paused", async () => { const r = await post("/api/admin/meta/action", { id: "111", action: "copy", confirm: true }); assert.ok(r.ok, r.error); const c = calls.filter((x) => x.p === "111/copies").pop(); assert.equal(c.form.status_option, "PAUSED"); });
+await t("item from another ad account is refused", async () => { const r = await post("/api/admin/meta/action", { id: "999", action: "pause" }); assert.equal(r.ok, false); assert.match(r.error, /different ad account/); });
+await t("region search", async () => { const r = await get("/api/admin/meta/regions?q=cal"); assert.ok(r.ok, r.error); assert.equal(r.items[0].name, "California"); });
+let campId, adsetId, hash, vid;
+await t("create campaign (paused, special ad category US)", async () => { const r = await post("/api/admin/meta/campaign", { name: "Test camp", objective: "OUTCOME_SALES", specialAdCategories: ["FINANCIAL_PRODUCTS_SERVICES"], confirm: true }); assert.ok(r.ok, r.error); campId = r.id;
+  const c = calls.filter((x) => x.p === `act_${ACC}/campaigns` && x.m === "POST").pop(); assert.equal(c.form.status, "PAUSED"); assert.equal(c.form.special_ad_category_country, '["US"]'); });
+await t("create ad set optimising for OfferClick custom conversion", async () => { const r = await post("/api/admin/meta/adset", { campaignId: campId, name: "Test set", dailyBudget: 15, optimization: "OFFSITE_CONVERSIONS", conversion: { pixelId: "1637515158103742", customConversionId: "88001" }, targeting: { placements: { auto: false, platforms: ["facebook", "instagram"] } }, confirm: true });
+  assert.ok(r.ok, r.error); adsetId = r.id; const c = calls.filter((x) => x.p === `act_${ACC}/adsets`).pop(); assert.equal(c.form.daily_budget, "1500"); assert.equal(JSON.parse(c.form.promoted_object).custom_conversion_id, "88001"); assert.equal(c.form.status, "PAUSED"); });
+await t("Meta's refusal is shown in plain words", async () => { const r = await post("/api/admin/meta/adset", { campaignId: campId, name: "x", dailyBudget: 5, optimization: "LINK_CLICKS", targeting: { genders: [1] }, confirm: true }); assert.equal(r.ok, false); assert.match(r.error, /Gender targeting/); });
+await t("upload image", async () => { const r = await fetch(B + "/api/admin/meta/upload?kind=image&name=ad.png", { method: "POST", headers: H, body: crypto.randomBytes(2048) }).then((x) => x.json()); assert.ok(r.ok, r.error); hash = r.hash; });
+await t("upload video (multipart)", async () => { const r = await fetch(B + "/api/admin/meta/upload?kind=video&name=ad.mp4", { method: "POST", headers: H, body: crypto.randomBytes(4096) }).then((x) => x.json()); assert.ok(r.ok, r.error); vid = r.videoId; assert.ok(calls.some((c) => c.p === `act_${ACC}/advideos` && c.multipart)); });
+await t("create image ad (paused, with UTM url_tags)", async () => { const r = await post("/api/admin/meta/ad", { adsetId, name: "Img ad", pageId: "55501", instagramId: "17841", imageHash: hash, primaryText: "Hi", headline: "H", link: "https://smartratefind.com/compare-auto-insurance", cta: "LEARN_MORE", confirm: true });
+  assert.ok(r.ok, r.error); const cr = calls.filter((x) => x.p === `act_${ACC}/adcreatives`).pop(); assert.match(cr.form.url_tags, /site_source_name/); assert.equal(JSON.parse(cr.form.object_story_spec).link_data.image_hash, "abc123hash");
+  const ad = calls.filter((x) => x.p === `act_${ACC}/ads`).pop(); assert.equal(ad.form.status, "PAUSED"); });
+await t("create video ad uses Meta's thumbnail", async () => { const r = await post("/api/admin/meta/ad", { adsetId, name: "Vid ad", pageId: "55501", videoId: vid, primaryText: "Hi", headline: "H", link: "https://smartratefind.com/compare-auto-insurance", confirm: true });
+  assert.ok(r.ok, r.error); const cr = calls.filter((x) => x.p === `act_${ACC}/adcreatives`).pop(); assert.equal(JSON.parse(cr.form.object_story_spec).video_data.image_url, "https://example.com/t.jpg"); });
+await t("archive and delete", async () => { assert.ok((await post("/api/admin/meta/action", { id: "333", action: "archive" })).ok); assert.ok((await post("/api/admin/meta/action", { id: "333", action: "delete" })).ok); assert.ok(calls.some((c) => c.m === "DELETE" && c.p === "333")); });
+await t("change log has every write, with failures", async () => { const r = await get("/api/admin/meta/changes"); assert.ok(r.ok); const acts = r.items.map((x) => x.action); for (const a of ["pause", "start", "budget", "rename", "targeting", "copy", "create_campaign", "create_adset", "create_ad", "upload_image", "archive", "delete"]) assert.ok(acts.includes(a), "log has " + a); assert.ok(r.items.some((x) => !x.ok)); });
+
+console.log(`\n# pass ${passed}\n# fail ${failed}`);
+if (/Error|error/.test(log.split("\n").filter((l) => /meta-manage/.test(l)).join("\n"))) console.log("server log:\n" + log.split("\n").filter((l) => /meta-manage/.test(l)).join("\n"));
+srv.kill(); graph.close();
+process.exit(failed ? 1 : 0);
