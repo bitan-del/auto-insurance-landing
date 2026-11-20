@@ -43,7 +43,7 @@
       var sent=false;try{sent=navigator.sendBeacon&&navigator.sendBeacon("/go/compare?beacon=1&"+qs);}catch(e){}
       if(!sent){try{fetch("/go/compare?beacon=1&"+qs,{method:"POST",keepalive:true}).catch(function(){});}catch(e){}}
       var u=L.url;
-      try{var cidv=params.get("cid");if(cidv){var y=new URL(u);y.searchParams.set("s1",cidv);y.searchParams.set("sub1",cidv);u=y.toString();}}catch(e){}   // our click id for the network's conversion postback
+      try{var cidv=params.get("cid");if(cidv){var y=new URL(u);y.searchParams.set("s1",cidv);y.searchParams.set("sub1",cidv);y.searchParams.set("subid",cidv);u=y.toString();}}catch(e){}   // our click id for the network's conversion postback
       if(!opt){try{var x=new URL(u),fbp=ck("_fbp"),fbc=ck("_fbc");
         if(/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp))x.searchParams.set("fbp",fbp);
         if(/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc))x.searchParams.set("fbc",fbc);u=x.toString();}catch(e){}}
@@ -147,7 +147,7 @@
     @media (max-width:400px){ .chip{display:none} }
   </style>
   <script>
-    /* Meta events. The partner click is "OfferClick" (not a Lead): the lead happens on the partner's site.
+    /* Meta events. The partner click is "InitiateCheckout", a Meta standard event (was the custom "OfferClick" until 2026-11-20; this pixel is under financial-services restrictions that limit custom events). Not a Lead: the lead happens on the partner's site.
        Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
     function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
   </script>
@@ -252,7 +252,7 @@
         var s=b.querySelector("span");if(s)s.textContent="Loading your rates…";
         var u=new URLSearchParams({age:age,cid:cid,sid:window.NH_SID||""});
         KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
-        try{if(window.fbq&&!fbOptedOut())fbq("trackCustom","OfferClick",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:age},{eventID:cid});}catch(e){}
+        try{if(window.fbq&&!fbOptedOut())fbq("track","InitiateCheckout",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:age},{eventID:cid});}catch(e){}
         window.SRF_GO(u);   // no waiting: the pixel call above is already queued
       });
     });

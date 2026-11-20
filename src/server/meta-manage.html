@@ -200,7 +200,7 @@ function render(){
       '<td class="n"><div class="menu"><button class="ghost" onclick="menu(this)">⋯</button><div class="dd">'+actionsFor(x)+'</div></div></td></tr>';
   });
   h+='<tr><td></td>'+(ST.level==="ads"?'<td></td>':'')+'<td><b>Total ('+rows.length+')</b></td><td></td>'+(ST.level!=="ads"?'<td></td>':'')+'<td class="n"><b>'+num(tot.results)+'</b></td><td class="n">'+(tot.results?money(tot.spend/tot.results):"—")+'</td><td class="n"><b>'+money(tot.spend)+'</b></td><td class="n">'+num(tot.impressions)+'</td><td class="n">'+num(tot.linkClicks)+'</td><td></td><td></td><td></td></tr>';
-  $("table").innerHTML=h+'</tbody></table><div class="muted small" style="margin-top:8px">"Results" counts conversions Meta reports for the optimisation event (e.g. OfferClick custom conversion or Lead).</div>';
+  $("table").innerHTML=h+'</tbody></table><div class="muted small" style="margin-top:8px">"Results" counts conversions Meta reports for the optimisation event (e.g. InitiateCheckout, or Lead from Spunkstats).</div>';
 }
 function actionsFor(x){
   var b=function(fn,label,cls){ return '<button class="'+(cls||"")+'" onclick="'+fn+'(\''+x.id+'\')">'+label+'</button>'; };
@@ -370,7 +370,7 @@ function wizard(){
   var h='<h2>'+(W.start===0?"New campaign":W.start===1?"New ad set":"New ad")+'</h2>'+steps();
   if(W.step===0){
     h+='<label class="f">Campaign name</label><input id="c_name" value="'+esc(d.c_name||"SRF – Compare – "+new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}))+'">'+
-      '<label class="f">Objective</label><select id="c_obj">'+[["OUTCOME_SALES","Sales — website conversions (OfferClick / Lead)"],["OUTCOME_LEADS","Leads"],["OUTCOME_TRAFFIC","Traffic — landing page visits"],["OUTCOME_ENGAGEMENT","Engagement"],["OUTCOME_AWARENESS","Awareness"]].map(function(o){ return '<option value="'+o[0]+'"'+((d.c_obj||"OUTCOME_SALES")===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select>'+
+      '<label class="f">Objective</label><select id="c_obj">'+[["OUTCOME_SALES","Sales — website conversions (InitiateCheckout / Lead)"],["OUTCOME_LEADS","Leads"],["OUTCOME_TRAFFIC","Traffic — landing page visits"],["OUTCOME_ENGAGEMENT","Engagement"],["OUTCOME_AWARENESS","Awareness"]].map(function(o){ return '<option value="'+o[0]+'"'+((d.c_obj||"OUTCOME_SALES")===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select>'+
       '<label class="f">Special Ad Category</label><select id="c_cat"><option value="FINANCIAL_PRODUCTS_SERVICES"'+(d.c_cat!=="NONE"?" selected":"")+'>Financial products &amp; services (insurance) — required for insurance ads</option><option value="NONE"'+(d.c_cat==="NONE"?" selected":"")+'>None</option></select>'+
       '<label class="f">Budget</label><select id="c_bmode"><option value="adset"'+(d.c_bmode!=="cbo"?" selected":"")+'>Set on each ad set</option><option value="cbo"'+(d.c_bmode==="cbo"?" selected":"")+'>Campaign budget (Advantage+ campaign budget)</option></select>'+
       '<div id="c_bwrap" style="display:'+(d.c_bmode==="cbo"?"block":"none")+'"><label class="f">Campaign daily budget ('+esc(ST.acct.currency)+')</label><input id="c_budget" type="number" min="1" step="0.01" value="'+esc(d.c_budget||"")+'"></div>';
@@ -380,9 +380,9 @@ function wizard(){
       (W.data.c_bmode==="cbo"?'':'<label class="f">Daily budget ('+esc(ST.acct.currency)+')</label><input id="s_budget" type="number" min="1" step="0.01" value="'+esc(d.s_budget||"20")+'">')+
       '<label class="f">Optimise for</label><select id="s_opt">'+[["OFFSITE_CONVERSIONS","Website conversions"],["LANDING_PAGE_VIEWS","Landing page views"],["LINK_CLICKS","Link clicks"]].map(function(o){ return '<option value="'+o[0]+'"'+((d.s_opt||"OFFSITE_CONVERSIONS")===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+'</select>'+
       '<div id="s_convwrap"><div class="grid2"><div><label class="f">Pixel</label><select id="s_pixel">'+(pix.length?pix.map(function(p){ return '<option value="'+esc(p.id)+'"'+(d.s_pixel===p.id?" selected":"")+'>'+esc(p.name)+' ('+esc(p.id)+')</option>'; }).join(""):'<option value="">No pixel found on this ad account</option>')+'</select></div>'+
-      '<div><label class="f">Conversion event</label><select id="s_event"><option value="custom:OfferClick"'+((d.s_event||"custom:OfferClick")==="custom:OfferClick"?" selected":"")+'>OfferClick (landing page tap to partner)</option><option value="std:LEAD"'+(d.s_event==="std:LEAD"?" selected":"")+'>Lead (completed quote form)</option>'+
+      '<div><label class="f">Conversion event</label><select id="s_event"><option value="std:INITIATED_CHECKOUT"'+((d.s_event||"std:INITIATED_CHECKOUT")==="std:INITIATED_CHECKOUT"?" selected":"")+'>InitiateCheckout (landing page tap to partner)</option><option value="std:LEAD"'+(d.s_event==="std:LEAD"?" selected":"")+'>Lead (partner conversion, sent by Spunkstats)</option><option value="std:SUBMIT_APPLICATION"'+(d.s_event==="std:SUBMIT_APPLICATION"?" selected":"")+'>SubmitApplication (our own quote form)</option>'+
         conv.map(function(c){ return '<option value="cc:'+esc(c.id)+'"'+(d.s_event==="cc:"+c.id?" selected":"")+'>Custom conversion: '+esc(c.name)+'</option>'; }).join("")+'</select></div></div>'+
-      '<div class="muted small" style="margin-top:4px">For OfferClick, a custom conversion on that event (Events Manager) is the most reliable choice once one exists.</div></div>'+
+      '<div class="muted small" style="margin-top:4px">Start with InitiateCheckout; switch to Lead (the partner conversion) once it reaches about 50 a week.</div></div>'+
       '<div class="grid2"><div><label class="f">Start</label><input id="s_start" type="datetime-local" value="'+esc(d.s_start||"")+'"></div><div><label class="f">End (optional)</label><input id="s_end" type="datetime-local" value="'+esc(d.s_end||"")+'"></div></div>'+
       '<h3 style="margin:18px 0 0;font-size:1rem">Audience &amp; placements</h3>'+targetForm(d.s_target,"n_");
   } else if(W.step===2){

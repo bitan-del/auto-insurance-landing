@@ -32964,11 +32964,11 @@ function homeTrendHtml(j){
     '<div class="ah-chart">'+bars+'</div></div>';
 }
 /* Landing pages (/compare-auto-insurance, /your-quotes): visitors -> partner clicks, split by Facebook / Instagram /
-   WhatsApp / other, and how many of those clicks Meta received server-side (Conversions API OfferClick). */
+   WhatsApp / other, and how many of those clicks Meta received server-side (Conversions API InitiateCheckout). */
 function homeLandingHtml(j){
   var L=j.landing; if(!L) return "";
   var usd=function(n){ return "$"+Number(n||0).toFixed(2); };
-  var pages='<table class="ah-t"><thead><tr><th>Landing page</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n" title="Conversions the affiliate network reported back (postback), approved or pending">Conversions</th><th class="n">Payout</th><th class="n" title="Clicks Meta accepted through the Conversions API (server-side OfferClick)">Sent to Meta</th></tr></thead><tbody>'+
+  var pages='<table class="ah-t"><thead><tr><th>Landing page</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n" title="Conversions the affiliate network reported back (postback), approved or pending">Conversions</th><th class="n">Payout</th><th class="n" title="Clicks Meta accepted through the Conversions API (server-side InitiateCheckout)">Sent to Meta</th></tr></thead><tbody>'+
     (L.pages||[]).map(function(p){ return '<tr><td><b>'+esc(p.label)+'</b><br><span class="amuted">'+esc(p.path)+'</span></td><td class="n">'+hNum(p.visitors)+'</td><td class="n"><b>'+hNum(p.clicks)+'</b></td><td class="n">'+hPct(p.rate)+'</td>'+
       '<td class="n"><b>'+hNum(p.conversions)+'</b></td><td class="n">'+usd(p.payout)+'</td><td class="n">'+hNum(p.metaSent)+(p.metaFailed?' <b style="color:#c0392b">· '+hNum(p.metaFailed)+' failed</b>':'')+'</td></tr>'; }).join("")+
     '<tr><td><b>All landing pages</b></td><td class="n"><b>'+hNum(L.visitors)+'</b></td><td class="n"><b>'+hNum(L.clicks)+'</b></td><td class="n"><b>'+hPct(L.rate)+'</b></td><td class="n"><b>'+hNum(L.conversions)+'</b></td><td class="n"><b>'+usd(L.payout)+'</b></td><td class="n"><b>'+hNum(L.metaSent)+'</b></td></tr></tbody></table>';

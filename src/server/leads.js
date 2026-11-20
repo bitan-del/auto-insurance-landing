@@ -245,14 +245,14 @@ export function createLeads({ db, isAuthed, send, config }) {
       // remember (in this browser) which industries' forms are done, so their offer pages open
       const done = Array.from(new Set(completedVerticals(req).concat(vertical))).join(".");
       const secure = (req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "";
-      /* Server-side Lead (Meta Conversions API), sent only now that the lead is SAVED. Same event id as the
+      /* Server-side SubmitApplication (Meta Conversions API; was "Lead" until 2026-11-20, now reserved for the partner conversion from Spunkstats), sent only now that the lead is SAVED. Same event id as the
          browser's Lead ("lead_" + lead id, see fbLeadComplete in the quote pages), so Meta counts it once.
          A no-op until META_CAPI_TOKEN is set; opted-out visitors never reach here (403 above). */
       if (config) {
         let fbc = readCookie(req, "_fbc");
         const fbclid = (() => { try { return new URL(String(req.headers.referer || "")).searchParams.get("fbclid") || ""; } catch { return ""; } })();
         if (!fbc && fbclid) fbc = "fb.1." + Date.now() + "." + fbclid;
-        sendCapiEvent({ config, eventName: "Lead", eventId: "lead_" + leadId, eventSourceUrl: clip(req.headers.referer, 300) || undefined,
+        sendCapiEvent({ config, eventName: "SubmitApplication", eventId: "lead_" + leadId, eventSourceUrl: clip(req.headers.referer, 300) || undefined,
           user: { email, phone, firstName: first, lastName: last, city: clip(b.city, 80), state: clip(b.state, 2), zip, country: "us",
             ip, userAgent: req.headers["user-agent"], fbp: readCookie(req, "_fbp"), fbc, sessionId: clip(b.sid, 80) },
           custom: { content_name: vertical === "auto-insurance" ? "Auto Insurance Quote" : vertical + "_form", content_category: vertical } })

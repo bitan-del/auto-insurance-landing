@@ -306,9 +306,9 @@
   </script>
   <script>
     /* Meta funnel events (team spec, 16 Nov 2026). QuoteStarted = the ZIP was accepted (step 1).
-       Lead = only after the server has SAVED the finished form (step 6), once, with the saved lead's id as
-       eventID so the server-side Lead (Conversions API, leads.js) is counted once with it. A partner click is
-       "OfferClick", not a Lead. Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
+       SubmitApplication (was Lead until 2026-11-20; "Lead" is now reserved for the partner conversion Spunkstats sends) = only after the server has SAVED the finished form (step 6), once, with the saved lead's id as
+       eventID so the server-side SubmitApplication (Conversions API, leads.js) is counted once with it. A partner click is
+       "InitiateCheckout" (Meta standard event; was the custom OfferClick, which this financial-services pixel restricts). Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
     function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
     var fbQuoteStarted=false;
     function fbZipEntered(){
@@ -320,7 +320,7 @@
     function fbLeadComplete(leadId){
       if(fbLeadSent||!window.fbq||fbOptedOut())return;   // Lead sirf ek baar jaye
       fbLeadSent=true;
-      fbq('track','Lead',{content_name:'Auto Insurance Quote'},{eventID:'lead_'+(leadId||Date.now())});
+      fbq('track','SubmitApplication',{content_name:'Auto Insurance Quote'},{eventID:'lead_'+(leadId||Date.now())});
     }
   </script>
 </head>
@@ -450,7 +450,7 @@
       var u=new URLSearchParams({zip:zip,insured:insured,cid:cid,sid:window.NH_SID||""});
       KEYS.forEach(function(k){if(params[k])u.set(k,params[k]);});
       // Browser Lead with the same event id the server sends, so Meta counts it once. No personal data in the URL or event.
-      try{if(window.fbq&&!fbOptedOut())fbq("trackCustom","OfferClick",{content_name:"auto_insurance_clickout"},{eventID:cid});}catch(e){}
+      try{if(window.fbq&&!fbOptedOut())fbq("track","InitiateCheckout",{content_name:"auto_insurance_clickout"},{eventID:cid});}catch(e){}
       setTimeout(function(){location.assign("/go?"+u.toString());},window.fbq?300:0);
     }
     Array.prototype.forEach.call(document.querySelectorAll("[data-insured]"),function(b){
@@ -669,7 +669,7 @@
         .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
         .then(function(x){
           if(x.ok){try{sessionStorage.setItem("srf_first",val("fFirst").slice(0,40));}catch(_e){}
-            try{if(window.fbq)fbq("track","Lead",{content_name:key+"_form"});}catch(_e){}
+            try{if(window.fbq)fbq("track","SubmitApplication",{content_name:key+"_form"},{eventID:"lead_"+(x.j.lead_id||Date.now())});}catch(_e){}
             location.assign(offersUrl);return;}
           if(x.j.error==="opted_out"){location.assign(offersUrl);return;}
           sb.disabled=false;var e2=x.j.errors||{};

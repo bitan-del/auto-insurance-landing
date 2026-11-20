@@ -189,7 +189,7 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
         if (!(readCookie(req, "trg_optout") === "1" || req.headers["sec-gpc"] === "1")) {
           let fbc0 = readCookie(req, "_fbc");
           if (!fbc0 && row.fbclid) fbc0 = "fb.1." + Date.now() + "." + row.fbclid;
-          sendCapiEvent({ config, eventName: "OfferClick", eventId: row.click_id, eventSourceUrl: row.referrer || (appUrl() + "/"),
+          sendCapiEvent({ config, eventName: "InitiateCheckout", eventId: row.click_id, eventSourceUrl: row.referrer || (appUrl() + "/"),
             user: { zip, state: state.toLowerCase(), country: "us", ip: row.ip, userAgent: row.ua, fbp: readCookie(req, "_fbp"), fbc: fbc0, sessionId: row.session_id },
             custom: { content_name: "auto_insurance_offers", content_category: "auto_insurance" } }).catch(() => {});
         }
@@ -217,7 +217,7 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
       let fbc = readCookie(req, "_fbc");
       if (!fbc && row.fbclid) fbc = "fb.1." + Date.now() + "." + row.fbclid;
       sendCapiEvent({
-        config, eventName: "OfferClick", eventId: row.click_id,
+        config, eventName: "InitiateCheckout", eventId: row.click_id,
         eventSourceUrl: row.referrer || (appUrl() + "/"),
         user: { zip, state: state.toLowerCase(), country: "us", ip: row.ip, userAgent: row.ua, fbp: readCookie(req, "_fbp"), fbc, sessionId: row.session_id },
         custom: { content_name: "auto_insurance_clickout", content_category: "auto_insurance" },

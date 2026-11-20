@@ -35,7 +35,7 @@ function withMetaIds(dest, req) {
 /* Our click id rides on the partner link as s1 and sub1 (checked 2026-11-20: Spunkstats passes both through to
    the network's redirect), so the network's conversion postback can name the exact click. */
 function withClickId(dest, cid) {
-  try { const u = new URL(dest); if (!cid || !TRACKER_HOSTS.has(u.host)) return dest; u.searchParams.set("s1", cid); u.searchParams.set("sub1", cid); return u.toString(); }
+  try { const u = new URL(dest); if (!cid || !TRACKER_HOSTS.has(u.host)) return dest; u.searchParams.set("s1", cid); u.searchParams.set("sub1", cid); u.searchParams.set("subid", cid); return u.toString(); }
   catch { return dest; }
 }
 // The partner the landing pages (/compare-auto-insurance, /your-quotes) send people to. An id from offers-data.js.
@@ -69,7 +69,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   db.exec("CREATE INDEX IF NOT EXISTS idx_insoffer_at ON ins_offer_clicks(created_at)");
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN detail TEXT"); } catch {}
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN source TEXT"); } catch {}
-  // landing-page clicks also go to Meta server-side (Conversions API "OfferClick", same event id as the browser pixel,
+  // landing-page clicks also go to Meta server-side (Conversions API "InitiateCheckout", formerly the custom OfferClick; same event id as the browser pixel,
   // so Meta counts it once); capi_status = sent | failed | skipped, so the admin can see what Meta received
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN capi_status TEXT"); } catch {}
   /* Conversions reported back by the affiliate network (Spunkstats postback). One row per conversion;
@@ -184,7 +184,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
             let fbc = readCookie(req, "_fbc");
             const fbclid = clip(q.get("fbclid"), 500);
             if (!fbc && fbclid) fbc = "fb.1." + Date.now() + "." + fbclid;
-            sendCapiEvent({ config, eventName: "OfferClick", eventId: cid, eventSourceUrl: clip(req.headers.referer, 500) || undefined,
+            sendCapiEvent({ config, eventName: "InitiateCheckout", eventId: cid, eventSourceUrl: clip(req.headers.referer, 500) || undefined,
               user: { country: "us", ip: clip(ip, 64), userAgent: clip(req.headers["user-agent"], 300), fbp: readCookie(req, "_fbp"), fbc, sessionId: safeId(q.get("sid")) },
               custom: { content_name: detail === "whatsapp" ? "whatsapp_quotes_clickout" : "compare_age_clickout", content_category: "auto_insurance", ...(age ? { age_range: age } : {}) } })
               .then((r) => mark(r && r.ok ? "sent" : r && r.skipped ? "skipped" : "failed")).catch(() => mark("failed"));
