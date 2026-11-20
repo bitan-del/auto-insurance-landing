@@ -107,13 +107,14 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     const prevSince = new Date(now - 2 * span).toISOString();
     const cur = period(since, until, everything), prev = period(prevSince, since, everything);
 
-    /* Completed form fills = forms people finished on the PARTNER's site, as the network reports them back through
+    /* Empty reports (no click id, no network id, no payout: a postback link opened by hand) never count.
+       Completed form fills = forms people finished on the PARTNER's site, as the network reports them back through
        the conversion postback (approved or pending; rejected don't count). This is what we get attributed and paid on,
        so it is the headline number. Counted by when the network reported it. In the Real-traffic view a fill whose
        click was ours but not real traffic (team, test, bot, direct) is left out; one with no or unknown click id stays. */
     const fillsIn = (() => {
       if (!has("ins_conversions")) return () => ({ n: 0, payout: 0 });
-      const rows = all("SELECT at, click_id, payout FROM ins_conversions WHERE status <> 'rejected' AND at >= ? AND at < ?", prevSince, until);
+      const rows = all("SELECT at, click_id, payout FROM ins_conversions WHERE status <> 'rejected' AND at >= ? AND at < ? AND NOT (COALESCE(click_id, '') = '' AND COALESCE(network_click_id, '') = '' AND COALESCE(payout, 0) = 0)", prevSince, until);
       const drop = new Set();
       const ids = [...new Set(rows.map((r) => r.click_id).filter(Boolean))];
       if (!everything && ids.length) {
@@ -270,8 +271,8 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       const clicks = crows.length;
       const conversions = crows.reduce((n, r) => n + (r.cv ? r.cv.n : 0), 0), payout = crows.reduce((n, r) => n + (r.cv ? r.cv.payout : 0), 0);
       // conversions in this window the network couldn't tie to one of our clicks (no s1 sent back), and everything ever received
-      const convAll = has("ins_conversions") ? one("SELECT COUNT(*) n, SUM(status <> 'rejected') ok, SUM(CASE WHEN status <> 'rejected' THEN payout ELSE 0 END) p, MAX(at) last FROM ins_conversions") : {};
-      const convUnmatched = has("ins_conversions") ? one("SELECT COUNT(*) n, SUM(payout) p FROM ins_conversions WHERE at >= ? AND at < ? AND click_id = '' AND status <> 'rejected'", since, until) : {};
+      const convAll = has("ins_conversions") ? one("SELECT COUNT(*) n, SUM(status <> 'rejected') ok, SUM(CASE WHEN status <> 'rejected' THEN payout ELSE 0 END) p, MAX(at) last FROM ins_conversions WHERE NOT (COALESCE(click_id, '') = '' AND COALESCE(network_click_id, '') = '' AND COALESCE(payout, 0) = 0)") : {};
+      const convUnmatched = has("ins_conversions") ? one("SELECT COUNT(*) n, SUM(payout) p FROM ins_conversions WHERE at >= ? AND at < ? AND click_id = '' AND status <> 'rejected' AND NOT (COALESCE(click_id, '') = '' AND COALESCE(network_click_id, '') = '' AND COALESCE(payout, 0) = 0)", since, until) : {};
       return { pages, sources, visitors: vrows.length, clicks, rate: pct(clicks, vrows.length), conversions, payout: Math.round(payout * 100) / 100,
         postback: { everReceived: convAll.n || 0, lastAt: convAll.last || "", unmatched: convUnmatched.n || 0, unmatchedPayout: Math.round((convUnmatched.p || 0) * 100) / 100 },
         metaSent: crows.filter((r) => r.capi_status === "sent").length, metaFailed: crows.filter((r) => r.capi_status === "failed").length,

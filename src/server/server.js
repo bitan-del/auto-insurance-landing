@@ -32941,11 +32941,14 @@ function homeHtml(j){
     '<div class="ah-seg"><button class="'+(j.realOnly?"on":"")+'" onclick="homeAll(false)">Real traffic</button><button class="'+(j.realOnly?"":"on")+'" onclick="homeAll(true)">All traffic</button></div></div></div>';
   var step=function(cls,lbl,n,pv,sub,extra){ return '<div class="b '+cls+'"><span class="b-lbl">'+lbl+'</span><span class="b-kpi">'+hNum(n)+'</span><span class="b-sub">'+hDelta(n,pv)+' '+prevTxt+'</span><span class="b-sub ah-rate">'+sub+'</span>'+(extra||'')+'</div>'; };
   var tiles=
+    /* Funnel order for the ad landing pages: visitors -> taps to the partner offer -> forms finished on the partner site
+       (Spunkstats). Our own on-site quote form is a separate path, so it gets its own card last. */
     step("","Visitors",k.visitors,p.visitors,"people who opened a page")+
-    step("","Started a form",k.started,p.started,hPct(ra.startRate)+" of visitors")+
+    step("","Partner offer clicks",k.clicks,p.clicks,(k.visitors?hPct(Math.round(k.clicks/k.visitors*1000)/10):"—")+" of visitors tapped through to the offer")+
     step("dark","Completed form fills",k.formFills,p.formFills,(k.fillPayout?'<b>$'+Number(k.fillPayout).toFixed(2)+'</b> payout · ':'')+hPct(ra.fillRate)+" of partner clicks",
-      '<span class="b-sub ah-rate" title="Forms finished on the partner site, reported back by the network (Spunkstats postback). Our own quote form is counted separately.">Partner form, reported by Spunkstats · '+hNum(k.leads)+' on our own quote form</span>')+
-    step("","Partner offer clicks",k.clicks,p.clicks,"taps from our pages to the partner offer");
+      '<span class="b-sub ah-rate" title="Forms finished on the partner site, read from Spunkstats every 10 minutes.">Forms finished on the partner site, from Spunkstats</span>')+
+    step("","Our own quote form",k.leads,p.leads,hNum(k.started)+" started · "+hNum(k.leads)+" finished",
+      '<span class="b-sub ah-rate">Separate from the ad landing pages (/auto-insurance and /get-quotes). '+hNum(k.metaSent)+' of '+hNum(k.leads)+' sent to Meta</span>');
   return head+tiles+homeLandingHtml(j)+homeTrendHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+homeSetupHtml(j)+homeShortcutsHtml(j);
 }
 function homeTrendHtml(j){

@@ -291,6 +291,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       const status = statusOf(pick("status", "conversion_status", "state"));
       const payoutRaw = pick("payout", "amount", "revenue", "price", "commission", "value");
       const payout = Number(String(payoutRaw).replace(/[^0-9.\-]/g, "")) || 0;
+      // a report with nothing filled in (e.g. the link opened by hand, every {macro} left as is) is not a conversion
+      if (!ours && !netId && !payoutRaw) { res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" }); res.end("ignored: no click id, transaction id or payout"); return true; }
       const dedupe = (netId || clickId || crypto.randomBytes(8).toString("hex")) + ":" + status;
       const raw = {}; for (const [k, v] of q) if (!/^(key|secret|token)$/.test(k)) raw[k] = clip(v, 200);
       try {
