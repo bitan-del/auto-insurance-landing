@@ -113,8 +113,8 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
        so it is the headline number. Counted by when the network reported it. In the Real-traffic view a fill whose
        click was ours but not real traffic (team, test, bot, direct) is left out; one with no or unknown click id stays. */
     const fillsIn = (() => {
-      if (!has("ins_conversions")) return () => ({ n: 0, payout: 0 });
-      const rows = all("SELECT at, click_id, payout FROM ins_conversions WHERE status <> 'rejected' AND at >= ? AND at < ? AND NOT (COALESCE(click_id, '') = '' AND COALESCE(network_click_id, '') = '' AND COALESCE(payout, 0) = 0)", prevSince, until);
+      if (!has("ins_conversions")) return () => ({ n: 0, payout: 0, byLink: {} });
+      const rows = all("SELECT at, click_id, payout, raw FROM ins_conversions WHERE status <> 'rejected' AND at >= ? AND at < ? AND NOT (COALESCE(click_id, '') = '' AND COALESCE(network_click_id, '') = '' AND COALESCE(payout, 0) = 0)", prevSince, until);
       const drop = new Set();
       const ids = [...new Set(rows.map((r) => r.click_id).filter(Boolean))];
       if (!everything && ids.length) {
@@ -126,9 +126,16 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
         const real = new Set(period("1970-01-01T00:00:00.000Z", until, false).clicks.map((c) => c.click_id));
         for (const id of known) if (!real.has(id)) drop.add(id);
       }
+      // which Spunkstats shortlink: utm_content a / b reported by Spunkstats, else the link our click went out on
+      const clickLink = {};
+      if (ids.length && has("ins_offer_clicks")) for (const r of all(`SELECT click_id, partner_link FROM ins_offer_clicks WHERE click_id IN (${ids.map(() => "?").join(",")})`, ...ids)) clickLink[r.click_id] = r.partner_link;
+      const linkOf = (x) => { let uc = ""; try { uc = String(JSON.parse(x.raw || "{}").utm_content || "").toLowerCase(); } catch {}
+        return uc === "a" || uc === "b" ? uc : clickLink[x.click_id] || "?"; };
       return (s, u) => {
         const r = rows.filter((x) => x.at >= s && x.at < u && !drop.has(x.click_id));
-        return { n: r.length, payout: Math.round(r.reduce((t, x) => t + Number(x.payout || 0), 0) * 100) / 100 };
+        const byLink = {};
+        for (const x of r) { const l = linkOf(x); (byLink[l] = byLink[l] || { n: 0, payout: 0 }).n++; byLink[l].payout += Number(x.payout || 0); }
+        return { n: r.length, payout: Math.round(r.reduce((t, x) => t + Number(x.payout || 0), 0) * 100) / 100, byLink };
       };
     })();
     const fCur = fillsIn(since, until), fPrev = fillsIn(prevSince, since);
@@ -231,7 +238,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       const paths = LANDING.map((l) => l.path);
       const vall = all(`SELECT session_id, page, ua, utm_source, utm_medium, fbclid, referrer, geo_country FROM visits WHERE first_seen >= ? AND first_seen < ? AND (${paths.map(() => "page LIKE ?").join(" OR ")})`,
         since, until, ...paths.map((p) => p + "%"));
-      const call = has("ins_offer_clicks") ? all(`SELECT c.created_at, c.click_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.capi_status, c.ua, v.geo_country, v.geo_region, v.device
+      const call = has("ins_offer_clicks") ? all(`SELECT c.created_at, c.click_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.capi_status, c.ua, c.partner_link, v.geo_country, v.geo_region, v.device
         FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
         WHERE c.created_at >= ? AND c.created_at < ? AND (c.detail LIKE 'age %' OR c.detail = 'whatsapp')`, since, until) : [];
       // conversions the network reported back (postback), keyed by our click id; approved/pending count, rejected don't
@@ -283,9 +290,15 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
           at: r.created_at, page: r.detail === "whatsapp" ? "/your-quotes" : "/compare-auto-insurance",
           platform: (PLATFORMS.find((x) => x[0] === r.plat) || [, r.plat])[1], age: /^age /.test(r.detail || "") ? r.detail.slice(4) : "",
           campaign: r.utm_campaign || "", where: [r.geo_region, r.geo_country].filter(Boolean).join(", "),
-          device: r.device || (/Mobile|Android|iPhone/i.test(r.ua || "") ? "mobile" : "desktop"), meta: r.capi_status || "",
+          device: r.device || (/Mobile|Android|iPhone/i.test(r.ua || "") ? "mobile" : "desktop"), meta: r.capi_status || "", link: r.partner_link || "",
           converted: r.cv ? { n: r.cv.n, payout: Math.round(r.cv.payout * 100) / 100, status: r.cv.status } : null })),
-        untagged: (src.meta_unknown.visitors + src.meta_unknown.clicks) > 0 };
+        untagged: (src.meta_unknown.visitors + src.meta_unknown.clicks) > 0,
+        // per Spunkstats shortlink: a = Facebook / Meta ads, b = WhatsApp (clicks before 2026-11-20 all went out on a)
+        links: [["a", "Facebook / Meta ads", "fbt.smartratefind.com/m7DH9aKI"], ["b", "WhatsApp", "fbt.smartratefind.com/OzefkFJA"]].map(([k, label, url]) => {
+          const cl = crows.filter((r) => (r.partner_link || "a") === k).length, f = (fCur.byLink || {})[k] || { n: 0, payout: 0 };
+          return { link: k, label, url, clicks: cl, fills: f.n, payout: Math.round(f.payout * 100) / 100, fillRate: pct(f.n, cl) };
+        }),
+        linksUnknown: ((fCur.byLink || {})["?"] || { n: 0 }).n };
     })();
 
     return {

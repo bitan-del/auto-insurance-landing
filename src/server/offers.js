@@ -40,6 +40,11 @@ function withClickId(dest, cid) {
 }
 // The partner the landing pages (/compare-auto-insurance, /your-quotes) send people to. An id from offers-data.js.
 const LANDING_OFFER = "fastinsurerates";
+/* WhatsApp visitors go out on the WhatsApp shortlink (b), everyone else on the Facebook one (a), so Spunkstats
+   reports each channel separately (utm_content a / b). WhatsApp = ch=wa from the page, from=whatsapp (/your-quotes)
+   or utm_source=whatsapp. */
+const isWaQ = (q) => q.get("ch") === "wa" || q.get("from") === "whatsapp" || /whatsapp/i.test(q.get("utm_source") || "");
+const linkFor = (o, wa) => (wa && o.urlWhatsapp ? { url: o.urlWhatsapp, link: "b" } : { url: o.url, link: "a" });
 /* Owner's partner requirement (2026-11-19): a visitor who clicked "Do Not Sell or Share" (cookie trg_optout=1)
    is not sent on to any partner site; every click-out shows LOCK_PAGE instead. Browsers that only send Global
    Privacy Control are not locked (they still get no pixel, tracker or Meta ids). Undo on /do-not-sell lifts it. */
@@ -72,6 +77,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   // landing-page clicks also go to Meta server-side (Conversions API "InitiateCheckout", formerly the custom OfferClick; same event id as the browser pixel,
   // so Meta counts it once); capi_status = sent | failed | skipped, so the admin can see what Meta received
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN capi_status TEXT"); } catch {}
+  // which Spunkstats shortlink the click went out on: "a" (Facebook / Meta) or "b" (WhatsApp)
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN partner_link TEXT"); } catch {}
   /* Conversions reported back by the affiliate network (Spunkstats postback). One row per conversion;
      click_id is ours (from s1/sub1 on the partner link) when the network sends it back. */
   db.exec(`CREATE TABLE IF NOT EXISTS ins_conversions (
@@ -144,7 +151,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     spk.running = true;
     try {
       const now = Math.floor(Date.now() / 1000), start = now - Math.min(Math.max(days, 1), 90) * 86400;
-      const fields = "id,status,timestamp,click_date,clickid,payout,event,offer_id,offer_name,cc,subid,subid2";
+      const fields = "id,status,timestamp,click_date,clickid,payout,event,offer_id,offer_name,cc,subid,subid2,utm_source,utm_content";
       const r = await fetch(`${SPK_BASE}/offerConversions/${start}/${now + 300}/?fields=${fields}&limit=10000`,
         { headers: { "x-api-key": key, "x-user-id": uid, accept: "application/json" }, signal: AbortSignal.timeout(25000) });
       const text = await r.text();
@@ -226,7 +233,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     if (method === "GET" && path === "/api/landing-offer") {
       const o = offerById(LANDING_OFFER) || offerById("compare");
       const ok = o && /^https:\/\//.test(o.url) && !isLockedOut(req);
-      send(res, 200, ok ? { url: o.url, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "private, no-store" });
+      const pick = ok ? linkFor(o, isWaQ(new URL(url, "http://x").searchParams)) : null;
+      send(res, 200, ok ? { url: pick.url, link: pick.link, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "private, no-store" });
       return true;
     }
     // GET: the redirect (fallback when the page couldn't load the link). POST ?beacon=1: record only (sendBeacon on tap).
@@ -243,6 +251,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
         const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : "";   // /your-quotes sends from=whatsapp
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
+        db.prepare("UPDATE ins_offer_clicks SET partner_link = ? WHERE click_id = ? AND offer_id = ?").run(linkFor(o, isWaQ(q)).link, safeId(q.get("cid")), o.id);
         setSource(safeId(q.get("cid")), o.id, q, req, detail);
         const cid = safeId(q.get("cid"));
         if (cid) {
@@ -260,7 +269,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         }
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       if (method === "POST" || q.get("beacon") === "1") { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return true; }
-      res.writeHead(302, { Location: withClickId(withMetaIds(o.url, req), safeId(q.get("cid"))), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
+      res.writeHead(302, { Location: withClickId(withMetaIds(linkFor(o, isWaQ(q)).url, req), safeId(q.get("cid"))), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
       return true;
     }

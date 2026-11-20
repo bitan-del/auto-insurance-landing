@@ -14,6 +14,8 @@ export const VERTICALS = {
     disclosure: "Rates, coverage and savings are set by each insurer or partner and depend on your driving profile, vehicle and location. SmartRateFind is not an insurance company or agent.",
     offers: [
       { id: "fastinsurerates", name: "FastInsureRates", url: "https://fbt.smartratefind.com/m7DH9aKI", cta: "Compare Free Quotes",
+        // two Spunkstats shortlinks for the same offer: a = Facebook / Meta ads (utm_content=a), b = WhatsApp (utm_content=b)
+        urlWhatsapp: "https://fbt.smartratefind.com/OzefkFJA",
         // hosts the tracking link redirects through (checked 2026-11-19); landing pages pre-open connections to them
         warm: ["wetlandaerowillow.com", "no2ci5lis.com", "www.fastinsurerates.com"],
         monogram: "FR", badge: "Comparison site",

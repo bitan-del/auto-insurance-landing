@@ -32975,6 +32975,11 @@ function homeLandingHtml(j){
     (L.pages||[]).map(function(p){ return '<tr><td><b>'+esc(p.label)+'</b><br><span class="amuted">'+esc(p.path)+'</span></td><td class="n">'+hNum(p.visitors)+'</td><td class="n"><b>'+hNum(p.clicks)+'</b></td><td class="n">'+hPct(p.rate)+'</td>'+
       '<td class="n"><b>'+hNum(p.conversions)+'</b></td><td class="n">'+usd(p.payout)+'</td><td class="n">'+hNum(p.metaSent)+(p.metaFailed?' <b style="color:#c0392b">· '+hNum(p.metaFailed)+' failed</b>':'')+'</td></tr>'; }).join("")+
     '<tr><td><b>All landing pages</b></td><td class="n"><b>'+hNum(L.visitors)+'</b></td><td class="n"><b>'+hNum(L.clicks)+'</b></td><td class="n"><b>'+hPct(L.rate)+'</b></td><td class="n"><b>'+hNum(L.conversions)+'</b></td><td class="n"><b>'+usd(L.payout)+'</b></td><td class="n"><b>'+hNum(L.metaSent)+'</b></td></tr></tbody></table>';
+  /* By Spunkstats shortlink (campaign): a = Facebook / Meta ads, b = WhatsApp. Clicks are ours; form fills come from Spunkstats. */
+  var lk=(L.links||[]);
+  var links=lk.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Spunkstats campaign</th><th class="n">Partner clicks</th><th class="n">Form fills</th><th class="n">Fill rate</th><th class="n">Payout</th></tr></thead><tbody>'+
+    lk.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b> <span class="b-sub" style="display:inline">· link '+esc(x.link)+'</span><div class="b-sub">'+esc(x.url)+'</div></td><td class="n">'+hNum(x.clicks)+'</td><td class="n"><b>'+hNum(x.fills)+'</b></td><td class="n">'+(x.clicks?hPct(x.fillRate):'—')+'</td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+
+    '</tbody></table>'+(L.linksUnknown?'<span class="b-sub">'+hNum(L.linksUnknown)+' form fill'+(L.linksUnknown===1?'':'s')+' couldn&#39;t be tied to link a or b.</span>':'')):'';
   var srcs=(L.sources||[]);
   var sources=srcs.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Came from</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n">Conversions</th><th class="n">Payout</th></tr></thead><tbody>'+
     srcs.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b></td><td class="n">'+hNum(x.visitors)+'</td><td class="n"><b>'+hNum(x.clicks)+'</b></td><td class="n">'+hPct(x.rate)+'</td><td class="n"><b>'+hNum(x.conversions)+'</b></td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+'</tbody></table>')
@@ -32997,7 +33002,7 @@ function homeLandingHtml(j){
         '<td class="ah-ind">'+esc(x.where||"—")+'<br><span class="amuted">'+esc(x.device||"")+'</span></td><td class="n">'+metaTxt(x.meta)+'</td>'+
         '<td class="n">'+(x.converted?'<span style="color:#1a8f4c;font-weight:700">✓ '+usd(x.converted.payout)+'</span>'+(x.converted.status==="pending"?'<br><span class="amuted">pending</span>':''):'<span class="amuted">—</span>')+'</td></tr>'; }).join("")+'</tbody></table>'):'';
   return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Landing page clicks</span><span style="display:flex;gap:14px;align-items:center"><button type="button" class="btn-primary" style="padding:6px 12px;font-size:.8rem" onclick="homeSpk()">Spunkstats sync</button><a class="ah-a" href="/admin/leads">All clicks →</a></span></div>'+
-    pages+sources+(rc.length?'<div class="ah-row" style="margin-top:16px"><span class="b-lbl">Each click</span></div>'+recent:'')+(notes.length?'<span class="b-sub" style="display:block;margin-top:10px">'+notes.join('<br>')+'</span>':'')+'</div>';
+    pages+links+sources+(rc.length?'<div class="ah-row" style="margin-top:16px"><span class="b-lbl">Each click</span></div>'+recent:'')+(notes.length?'<span class="b-sub" style="display:block;margin-top:10px">'+notes.join('<br>')+'</span>':'')+'</div>';
 }
 /* Spunkstats API sync: our server reads the Spunkstats conversion log every 10 minutes (offers.js spkSync).
    The user pastes their Spunkstats user ID and API key here (Security & API page in Spunkstats); the key is never shown again. */
