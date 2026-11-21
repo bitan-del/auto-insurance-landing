@@ -229,7 +229,7 @@ function render(){
 }
 function actionsFor(x){
   var b=function(fn,label,cls){ return '<button class="'+(cls||"")+'" onclick="'+fn+'(\''+x.id+'\')">'+label+'</button>'; };
-  var h=b("renameDlg","Rename");
+  var h=(ST.level==="ads"?b("editAdDlg","Edit ad (picture, text, link)"):"")+b("renameDlg","Rename");
   if(ST.level!=="ads") h+=b("budgetDlg","Edit budget")+b("scheduleDlg","Schedule");
   if(ST.level==="adsets") h+=b("targetDlg","Targeting &amp; placements");
   h+=b("copyDlg","Duplicate");
@@ -260,6 +260,57 @@ window.toggle=function(id){
   if(on) confirmBox("Turn off this "+lvlName()+"?",esc(x.name),[["Status","On","Off"]],function(){ return post("action",{id:id,action:"pause"}).then(function(){return "Turned off."}); },"Turn off");
   else confirmBox("Turn on this "+lvlName()+"?",esc(x.name)+'<br><b>It can start spending right away</b>'+(x.dailyBudget?" (up to "+money(x.dailyBudget)+" a day)":"")+'.',[["Status","Off","On"]],
     function(){ return post("action",{id:id,action:"start",confirm:true}).then(function(){return "Turned on.";}); },"Turn on");
+};
+/* EDIT AD: change the picture/video, primary text, headline, description, button, link and URL tags. The server makes a
+   new creative from the old one and points the ad at it (Meta can't edit a creative in place), so the ad re-enters review. */
+var EA=null;
+var CTAS=[["LEARN_MORE","Learn more"],["GET_QUOTE","Get quote"],["APPLY_NOW","Apply now"],["SIGN_UP","Sign up"],["SHOP_NOW","Shop now"],["SEE_MORE","See more"],["CONTACT_US","Contact us"],["GET_OFFER","Get offer"]];
+window.editAdDlg=function(id){
+  var x=item(id), c=x.creative||{};
+  if(c.editable===false){ toast("This ad was made from an existing Facebook post, so its picture and text can't be swapped here. Duplicate it or make a new ad.","warn"); return; }
+  EA={id:id,media:{},orig:{text:c.body||"",head:c.title||"",desc:c.description||"",link:c.link||"",cta:c.ctaType||"LEARN_MORE",tags:c.urlTags||""}};
+  editAdForm(EA.orig);
+};
+function editAdForm(d){
+  var x=item(EA.id), c=x.creative||{}, m=EA.media;
+  var cur=m.preview?'<img src="'+m.preview+'">':m.videoId?'':(c.image||c.thumb?'<img src="'+esc(c.image||c.thumb)+'">':'');
+  modal('<h2>Edit ad</h2><div class="muted">'+esc(x.name)+'</div>'+
+    '<label class="f">Picture or video</label><div class="drop">'+(m.hash?'New image ready ✓':m.videoId?'New video uploaded ✓ ('+esc(m.videoId)+')':'Current '+(c.video?"video":"picture")+' (kept unless you choose a new file)')+cur+
+      '<div style="margin-top:8px"><input type="file" id="e_file" accept="image/*,video/*" style="width:auto"></div><div id="e_up" class="small"></div></div>'+
+    '<label class="f">Primary text</label><textarea id="e_text">'+esc(d.text)+'</textarea>'+
+    '<div class="grid2"><div><label class="f">Headline</label><input id="e_head" value="'+esc(d.head)+'"></div><div><label class="f">Description (optional)</label><input id="e_desc" value="'+esc(d.desc)+'"></div></div>'+
+    '<div class="grid2"><div><label class="f">Website link</label><input id="e_link" value="'+esc(d.link)+'"></div><div><label class="f">Button</label><select id="e_cta">'+
+      CTAS.map(function(o){ return '<option value="'+o[0]+'"'+(d.cta===o[0]?" selected":"")+'>'+o[1]+'</option>'; }).join("")+(CTAS.some(function(o){return o[0]===d.cta;})?'':'<option value="'+esc(d.cta)+'" selected>'+esc(d.cta.replace(/_/g," ").toLowerCase())+'</option>')+'</select></div></div>'+
+    '<label class="f">URL tags</label><input id="e_tags" value="'+esc(d.tags)+'">'+
+    '<div class="muted small" style="margin-top:8px">To change who sees it (states, age, placements), use <b>Targeting &amp; placements</b> on the ad set. Budget and schedule are on the ad set or campaign.</div>'+
+    '<div id="cErr"></div><div class="mfoot"><button onclick="closeModal()">Cancel</button><button class="primary" onclick="editAdReview()">Review changes</button></div>');
+  $("e_file").onchange=editAdUpload;
+}
+function editAdRead(){ return {text:$("e_text").value,head:$("e_head").value,desc:$("e_desc").value,link:$("e_link").value.trim(),cta:$("e_cta").value,tags:$("e_tags").value}; }
+async function editAdUpload(){
+  var f=this.files[0]; if(!f) return; var keep=editAdRead();
+  var kind=/^video\//.test(f.type)?"video":"image";
+  $("e_up").textContent="Uploading "+f.name+"…";
+  try{
+    var r=await fetch("/api/admin/meta/upload?kind="+kind+"&name="+encodeURIComponent(f.name),{method:"POST",credentials:"same-origin",body:f});
+    var j=await r.json(); if(!j.ok) throw new Error(j.error||"Upload failed");
+    EA.media=kind==="video"?{videoId:j.videoId}:{hash:j.hash,preview:URL.createObjectURL(f)};
+    editAdForm(keep);
+  }catch(e){ $("e_up").innerHTML='<span style="color:var(--bad)">'+esc(e.message)+'</span>'; }
+}
+window.editAdReview=function(){
+  var d=editAdRead(), o=EA.orig, rows=[], body={id:EA.id,confirm:true};
+  if(!/^https?:\/\//.test(d.link)){ $("cErr").innerHTML='<div class="banner bad" style="margin-top:12px">Enter the full website link (https://…).</div>'; return; }
+  if(EA.media.hash){ rows.push(["Picture","current","new image"]); body.imageHash=EA.media.hash; }
+  if(EA.media.videoId){ rows.push(["Video","current","new video"]); body.videoId=EA.media.videoId; }
+  var cmp=function(label,k,bk){ if(d[k]!==o[k]){ rows.push([label,o[k]||"(empty)",d[k]||"(empty)"]); body[bk]=d[k]; } };
+  cmp("Primary text","text","primaryText"); cmp("Headline","head","headline"); cmp("Description","desc","description"); cmp("Link","link","link"); cmp("URL tags","tags","urlTags");
+  var ctaName=function(k){ var f=CTAS.filter(function(o){return o[0]===k;})[0]; return f?f[1]:String(k||"").replace(/_/g," ").toLowerCase(); };
+  if(d.cta!==o.cta){ rows.push(["Button",ctaName(o.cta),ctaName(d.cta)]); body.cta=d.cta; }
+  if(!rows.length){ $("cErr").innerHTML='<div class="banner warn" style="margin-top:12px">Nothing changed yet.</div>'; return; }
+  var x=item(EA.id), keep=d;
+  confirmBox("Save changes to this ad?",esc(x.name)+'<br>Meta will <b>review the ad again</b> and its <b>learning resets</b>, the same as editing in Ads Manager. It keeps its on/off status, budget and targeting.',rows,
+    function(){ return post("edit-ad",body).then(function(){ return "Ad updated. It's back in review with Meta."; }); },"Save changes");
 };
 window.renameDlg=function(id){
   var x=item(id);

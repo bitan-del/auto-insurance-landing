@@ -22,7 +22,7 @@ const objs = {
   "222": { type: "adset", id: "222", account_id: ACC, campaign_id: "111", name: "US – FB+IG+AN", status: "ACTIVE", effective_status: "ACTIVE", optimization_goal: "OFFSITE_CONVERSIONS", billing_event: "IMPRESSIONS", promoted_object: { pixel_id: "1637515158103742", custom_event_type: "LEAD" },
     targeting: { geo_locations: { countries: ["US"] }, age_min: 18, age_max: 65, publisher_platforms: ["facebook", "instagram", "audience_network"], audience_network_positions: ["classic"] }, start_time: "2026-11-10T00:00:00+0000" },
   "333": { type: "ad", id: "333", account_id: ACC, campaign_id: "111", adset_id: "222", name: "Age buttons v1", status: "ACTIVE", effective_status: "ACTIVE",
-    creative: { id: "444", thumbnail_url: "", body: "Compare car insurance quotes in about a minute.", title: "Same car. Lower rate.", call_to_action_type: "LEARN_MORE", object_story_spec: { link_data: { link: "https://smartratefind.com/compare-auto-insurance" } }, url_tags: "" } },
+    creative: { id: "444", thumbnail_url: "", body: "Compare car insurance quotes in about a minute.", title: "Same car. Lower rate.", call_to_action_type: "LEARN_MORE", object_story_spec: { page_id: "55501", link_data: { link: "https://smartratefind.com/compare-auto-insurance", message: "Old text", name: "Old headline", image_hash: "oldhash", call_to_action: { type: "LEARN_MORE", value: { link: "https://smartratefind.com/compare-auto-insurance" } } } }, url_tags: "utm_source=fb" } },
   "112": { type: "campaign", id: "112", account_id: ACC, name: "SRF – Old WhatsApp", status: "PAUSED", effective_status: "PAUSED", objective: "OUTCOME_ENGAGEMENT", special_ad_categories: [] },
   "999": { type: "campaign", id: "999", account_id: "7777777", name: "Someone else's", status: "PAUSED" },
 };
@@ -57,7 +57,7 @@ const graph = http.createServer(async (req, res) => {
     const o = objs[seg[0]];
     if (!o) return j(400, { error: { message: "Unsupported get request" } });
     if (u.searchParams.get("metadata")) return j(200, { id: o.id, account_id: o.account_id, metadata: { type: o.type === "ad" ? "adgroup" : o.type } });
-    const want = (u.searchParams.get("fields") || "").split(",");
+    const want = (u.searchParams.get("fields") || "").replace(/\{[^{}]*\}/g, "").split(",");
     const bad = want.find((f) => f && !["id", "name", "account_id", "status"].includes(f) && !(f in o) && !["daily_budget", "lifetime_budget", "start_time", "end_time", "stop_time", "targeting", "objective", "special_ad_categories", "campaign_id", "adset_id"].includes(f));
     if (bad) return j(400, { error: { message: "Tried accessing nonexisting field (" + bad + ")" } });
     if (o.type === "ad" && want.includes("daily_budget")) return j(400, { error: { message: "Tried accessing nonexisting field (daily_budget) on node type (Ad)" } });
@@ -78,6 +78,7 @@ const graph = http.createServer(async (req, res) => {
     if (!o) return j(400, { error: { message: "Unsupported post request" } });
     Object.assign(o, form); if (form.status) o.effective_status = form.status;
     if (form.targeting) o.targeting = JSON.parse(form.targeting);
+    if (form.creative) { const cid = JSON.parse(form.creative).creative_id, cr = objs[cid] || {}; o.creative = { id: cid, object_story_spec: cr.object_story_spec ? JSON.parse(cr.object_story_spec) : {}, url_tags: cr.url_tags || "" }; }
     return j(200, { success: true });
   }
   j(404, { error: { message: "?" } });
@@ -137,6 +138,17 @@ await t("create ad set optimising for OfferClick custom conversion", async () =>
 await t("Meta's refusal is shown in plain words", async () => { const r = await post("/api/admin/meta/adset", { campaignId: campId, name: "x", dailyBudget: 5, optimization: "LINK_CLICKS", targeting: { genders: [1] }, confirm: true }); assert.equal(r.ok, false); assert.match(r.error, /Gender targeting/); });
 await t("upload image", async () => { const r = await fetch(B + "/api/admin/meta/upload?kind=image&name=ad.png", { method: "POST", headers: H, body: crypto.randomBytes(2048) }).then((x) => x.json()); assert.ok(r.ok, r.error); hash = r.hash; });
 await t("upload video (multipart)", async () => { const r = await fetch(B + "/api/admin/meta/upload?kind=video&name=ad.mp4", { method: "POST", headers: H, body: crypto.randomBytes(4096) }).then((x) => x.json()); assert.ok(r.ok, r.error); vid = r.videoId; assert.ok(calls.some((c) => c.p === `act_${ACC}/advideos` && c.multipart)); });
+await t("edit ad: new headline keeps picture, text, link and tags; ad points at the new creative", async () => {
+  const r = await post("/api/admin/meta/edit-ad", { id: "333", headline: "Same car. Lower rate.", confirm: true }); assert.ok(r.ok, r.error);
+  const cr = calls.filter((x) => x.p === `act_${ACC}/adcreatives`).pop(); const sp = JSON.parse(cr.form.object_story_spec);
+  assert.equal(sp.page_id, "55501"); assert.equal(sp.link_data.name, "Same car. Lower rate."); assert.equal(sp.link_data.message, "Old text"); assert.equal(sp.link_data.image_hash, "oldhash"); assert.equal(cr.form.url_tags, "utm_source=fb");
+  const up = calls.filter((x) => x.m === "POST" && x.p === "333").pop(); assert.ok(up, "ad updated"); assert.equal(JSON.parse(up.form.creative).creative_id, r.creativeId); });
+await t("edit ad: swap the picture and button", async () => {
+  const r = await post("/api/admin/meta/edit-ad", { id: "333", imageHash: "newhash", cta: "GET_QUOTE", confirm: true }); assert.ok(r.ok, r.error);
+  const sp = JSON.parse(calls.filter((x) => x.p === `act_${ACC}/adcreatives`).pop().form.object_story_spec); assert.equal(sp.link_data.image_hash, "newhash"); assert.equal(sp.link_data.call_to_action.type, "GET_QUOTE"); });
+await t("edit ad needs confirm and a valid link", async () => {
+  let r = await post("/api/admin/meta/edit-ad", { id: "333", headline: "x" }); assert.ok(!r.ok);
+  r = await post("/api/admin/meta/edit-ad", { id: "333", link: "nope", confirm: true }); assert.ok(!r.ok); assert.match(r.error, /website link/); });
 await t("create image ad (paused, with UTM url_tags)", async () => { const r = await post("/api/admin/meta/ad", { adsetId, name: "Img ad", pageId: "55501", instagramId: "17841", imageHash: hash, primaryText: "Hi", headline: "H", link: "https://smartratefind.com/compare-auto-insurance", cta: "LEARN_MORE", confirm: true });
   assert.ok(r.ok, r.error); const cr = calls.filter((x) => x.p === `act_${ACC}/adcreatives`).pop(); assert.match(cr.form.url_tags, /site_source_name/); assert.equal(JSON.parse(cr.form.object_story_spec).link_data.image_hash, "abc123hash");
   const ad = calls.filter((x) => x.p === `act_${ACC}/ads`).pop(); assert.equal(ad.form.status, "PAUSED"); });

@@ -206,7 +206,8 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
         return { id: r.creative.id, thumb: r.creative.thumbnail_url || r.creative.image_url || "", image: r.creative.image_url || ld.picture || vd.image_url || r.creative.thumbnail_url || "",
           video: !!vd.video_id, urlTags: r.creative.url_tags || "",
           title: r.creative.title || ld.name || vd.title || "", body: r.creative.body || ld.message || vd.message || "", description: ld.description || "",
-          cta: String(r.creative.call_to_action_type || cta.type || "").replace(/_/g, " ").toLowerCase(),
+          cta: String(r.creative.call_to_action_type || cta.type || "").replace(/_/g, " ").toLowerCase(), ctaType: r.creative.call_to_action_type || cta.type || "",
+          editable: !!os.page_id,
           link: ld.link || ((cta.value || {}).link) || "" };
       })() : null,
       preview: r.preview_shareable_link || "", campaignId: r.campaign_id || "", adsetId: r.adset_id || "",
@@ -409,6 +410,59 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     } catch (e) { log({ ...entry, after: { adset: adset.id, link: link.toString() }, ok: false, error: e.message }); throw e; }
   }
 
+  /* EDIT AD (owner, 2026-11-21: "edit ads like pictures, targeting, everything, how it happens in Meta"). Meta never
+     edits a creative in place: a new creative is made from the old one with the changes, and the ad is pointed at it,
+     exactly what Ads Manager does behind "Edit" (and, like there, the ad goes back through review and its learning
+     resets). Anything not sent keeps its current value; the page, Instagram account and picture carry over. */
+  async function editAd(b, ip) {
+    if (b.confirm !== true) throw new MetaError("Please confirm first.");
+    const a = await account();
+    const ad = await owned(b.id);
+    if (ad.type !== "ad") throw new MetaError("Pick an ad to edit.");
+    const cur = await call("GET", ad.id, { fields: "name,creative{id,name,object_story_spec,url_tags}" });
+    const c = cur.creative || {}, os = c.object_story_spec || {};
+    if (!os.page_id) throw new MetaError("This ad was made from an existing Facebook post, so its picture and text can't be swapped here. Duplicate it, or make a new ad.");
+    const ld = os.link_data, vd = os.video_data;
+    const old = ld ? { text: ld.message || "", headline: ld.name || "", desc: ld.description || "", link: ld.link || "", cta: (ld.call_to_action || {}).type || "LEARN_MORE" }
+      : vd ? { text: vd.message || "", headline: vd.title || "", desc: vd.link_description || "", link: ((vd.call_to_action || {}).value || {}).link || "", cta: (vd.call_to_action || {}).type || "LEARN_MORE" }
+      : null;
+    if (!old) throw new MetaError("This ad's format (carousel or catalogue) can't be edited here yet. Edit it in Ads Manager.");
+    const pick = (k, max, o) => (b[k] === undefined || b[k] === null ? o : clip(b[k], max));
+    const text = pick("primaryText", 2000, old.text), headline = pick("headline", 255, old.headline), desc = pick("description", 255, old.desc);
+    let link; try { link = new URL(String(b.link == null ? old.link : b.link)); if (!/^https?:$/.test(link.protocol)) throw 0; } catch { throw new MetaError("Enter the full website link (https://…)."); }
+    const cta = /^[A-Z_]{3,30}$/.test(b.cta || "") ? b.cta : old.cta;
+    const spec = { page_id: os.page_id };
+    if (os.instagram_user_id) spec.instagram_user_id = os.instagram_user_id;
+    else if (os.instagram_actor_id) spec.instagram_actor_id = os.instagram_actor_id;
+    const ctaObj = { type: cta, value: { link: link.toString() } };
+    let media = "kept";
+    if (b.videoId) {
+      if (!isId(b.videoId)) throw new MetaError("Bad video id.");
+      let thumb = b.imageHash ? { image_hash: String(b.imageHash) } : null;
+      if (!thumb) { try { const t = await call("GET", b.videoId + "/thumbnails", {}); const pk = (t.data || []).find((x) => x.is_preferred) || (t.data || [])[0]; if (pk) thumb = { image_url: pk.uri }; } catch {} }
+      if (!thumb) throw new MetaError("Meta is still processing the video. Wait a minute and try again, or add a thumbnail image.");
+      spec.video_data = { video_id: b.videoId, message: text, title: headline, link_description: desc, ...thumb, call_to_action: ctaObj }; media = "new video";
+    } else if (b.imageHash) {
+      spec.link_data = { link: link.toString(), message: text, name: headline, description: desc, image_hash: String(b.imageHash), call_to_action: ctaObj }; media = "new image";
+    } else if (ld) {
+      const img = ld.image_hash ? { image_hash: ld.image_hash } : ld.picture ? { picture: ld.picture } : {};
+      spec.link_data = { link: link.toString(), message: text, name: headline, description: desc, ...img, call_to_action: ctaObj };
+    } else {
+      const th = vd.image_hash ? { image_hash: vd.image_hash } : vd.image_url ? { image_url: vd.image_url } : {};
+      spec.video_data = { video_id: vd.video_id, message: text, title: headline, link_description: desc, ...th, call_to_action: ctaObj };
+    }
+    const urlTags = b.urlTags === undefined || b.urlTags === null ? (c.url_tags || "") : clip(b.urlTags, 1000);
+    const before = { creative: c.id, text: old.text, headline: old.headline, description: old.desc, link: old.link, cta: old.cta, urlTags: c.url_tags || "" };
+    const entry = { action: "edit_ad", id: ad.id, name: ad.name, level: "ad", ip, before };
+    try {
+      const cr = await call("POST", a.id + "/adcreatives", { name: (cur.name || ad.name) + " – edit " + new Date().toISOString().slice(0, 16).replace("T", " "), object_story_spec: spec, ...(urlTags ? { url_tags: urlTags } : {}) });
+      await call("POST", ad.id, { creative: { creative_id: cr.id } });
+      const after = { creative: cr.id, text, headline, description: desc, link: link.toString(), cta, urlTags, media };
+      log({ ...entry, after, ok: true });
+      return { ok: true, creativeId: cr.id, after };
+    } catch (e) { log({ ...entry, after: { text, headline, link: link.toString(), media }, ok: false, error: e.message }); throw e; }
+  }
+
   async function searchRegions(q) {
     const r = await call("GET", "search", { type: "adgeolocation", location_types: ["region"], country_code: "US", q: clip(q, 60), limit: 15 });
     return (r.data || []).map((x) => ({ key: String(x.key), name: x.name }));
@@ -453,6 +507,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
         if (route === "campaign") return ok(await createCampaign(b, ip)), true;
         if (route === "adset") return ok(await createAdset(b, ip)), true;
         if (route === "ad") return ok(await createAd(b, ip)), true;
+        if (route === "edit-ad") return ok(await editAd(b, ip)), true;
       }
       send(res, 404, { ok: false, error: "not found" }); return true;
     } catch (e) {
