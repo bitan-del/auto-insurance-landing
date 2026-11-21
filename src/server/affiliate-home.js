@@ -12,7 +12,8 @@ import { classifySource } from "./lead-source.js";
 
 /* Landing pages (one tap -> partner via /go/compare). Their clicks are told apart by the click's detail. */
 const LANDING = [
-  { path: "/compare-auto-insurance", label: "Compare page (age buttons)", isClick: (d) => /^age /.test(d || "") },
+  { path: "/compare-auto-insurance", label: "Compare page (age buttons)", isClick: (d, lp) => /^age /.test(d || "") && (!lp || lp === "/compare-auto-insurance") },
+  { path: "/compare-car-rates", label: "Compare rates page (no \"insurance\" wording)", isClick: (d, lp) => lp === "/compare-car-rates" },
   { path: "/your-quotes", label: "WhatsApp last step (/your-quotes)", isClick: (d) => d === "whatsapp" },
 ];
 /* Owner, 2026-11-20: the landing panel counts only paid / WhatsApp traffic. Direct and untagged hits, India (the
@@ -282,7 +283,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       const paths = LANDING.map((l) => l.path);
       const vall = all(`SELECT session_id, page, ua, utm_source, utm_medium, fbclid, referrer, geo_country FROM visits WHERE first_seen >= ? AND first_seen < ? AND (${paths.map(() => "page LIKE ?").join(" OR ")})`,
         since, until, ...paths.map((p) => p + "%"));
-      const call = has("ins_offer_clicks") ? all(`SELECT c.created_at, c.click_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.capi_status, c.ua, c.partner_link, v.geo_country, v.geo_region, v.device
+      const call = has("ins_offer_clicks") ? all(`SELECT c.created_at, c.click_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.capi_status, c.ua, c.partner_link, c.landing, v.geo_country, v.geo_region, v.device
         FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
         WHERE c.created_at >= ? AND c.created_at < ? AND (c.detail LIKE 'age %' OR c.detail = 'whatsapp')`, since, until) : [];
       // conversions the network reported back (postback), keyed by our click id; approved/pending count, rejected don't
@@ -314,7 +315,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
         const cv = conv[r.click_id];
         crows.push({ ...r, plat, cv }); src[plat].clicks++;
         if (cv) { src[plat].conversions += cv.n; src[plat].payout += cv.payout; }
-        const pg = pages[LANDING.findIndex((l) => l.isClick(r.detail))];
+        const pg = pages[LANDING.findIndex((l) => l.isClick(r.detail, r.landing))];
         if (pg) { pg.clicks++; if (r.capi_status === "sent") pg.metaSent++; if (r.capi_status === "failed") pg.metaFailed++; if (cv) { pg.conversions += cv.n; pg.payout += cv.payout; } }
       }
       for (const p of pages) p.rate = pct(p.clicks, p.visitors);
@@ -331,7 +332,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
         hidden: { visits: hiddenVisits, clicks: hidden },
         // each real click, newest first: when, which page, which platform, the age picked, where, sent to Meta?
         recent: crows.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 25).map((r) => ({
-          at: r.created_at, page: r.detail === "whatsapp" ? "/your-quotes" : "/compare-auto-insurance",
+          at: r.created_at, page: r.landing || (r.detail === "whatsapp" ? "/your-quotes" : "/compare-auto-insurance"),
           platform: (PLATFORMS.find((x) => x[0] === r.plat) || [, r.plat])[1], age: /^age /.test(r.detail || "") ? r.detail.slice(4) : "",
           campaign: r.utm_campaign || "", where: [r.geo_region, r.geo_country].filter(Boolean).join(", "),
           device: r.device || (/Mobile|Android|iPhone/i.test(r.ua || "") ? "mobile" : "desktop"), meta: r.capi_status || "", link: r.partner_link || "",

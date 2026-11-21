@@ -10333,6 +10333,9 @@ const PAGES = {
   // one-question ad landing page (age range -> Compare.com partner link via /go/compare)
   "/compare-auto-insurance": "compare-auto-insurance.html",
   "/compare-auto-insurance/": "compare-auto-insurance.html",
+  // the same page with no "insurance" anywhere in the address, title or copy (owner, 2026-11-21)
+  "/compare-car-rates": "compare-car-rates.html",
+  "/compare-car-rates/": "compare-car-rates.html",
   // last step for people who already chatted with us on WhatsApp (one button -> Compare.com via /go/compare)
   "/your-quotes": "your-quotes.html",
   "/your-quotes/": "your-quotes.html",
@@ -18205,16 +18208,16 @@ function affiliateStats({ cutoff, endIso, prevCutoff, page, istDay, dayKeys }) {
   const empty = { clicks: 0, fills: 0, payout: 0, metaSent: 0 };
   if (!has("ins_offer_clicks")) return { totals: empty, prev: empty, today: empty, series: [] };
   const scoped = !!(page && page !== "all");
-  const pageOfClick = (c) => /^age /.test(c.detail || "") ? "/compare-auto-insurance" : c.detail === "whatsapp" ? "/your-quotes" : String(c.page || "").split("?")[0];
+  const pageOfClick = (c) => c.landing ? c.landing : /^age /.test(c.detail || "") ? "/compare-auto-insurance" : c.detail === "whatsapp" ? "/your-quotes" : String(c.page || "").split("?")[0];
   const inPage = (pg) => !scoped || pg === page || pg.startsWith(page + "/");
-  const clicksIn = (a, b) => db.prepare(`SELECT c.created_at at, c.click_id, c.detail, c.capi_status, c.ua, v.page
+  const clicksIn = (a, b) => db.prepare(`SELECT c.created_at at, c.click_id, c.detail, c.capi_status, c.ua, c.landing, v.page
       FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
       WHERE c.created_at >= ? AND c.created_at < ?`).all(a, b)
     .filter((c) => !AFF_BOT.test(c.ua || "") && inPage(pageOfClick(c)));
   const cur = clicksIn(cutoff, endIso), prv = clicksIn(prevCutoff, cutoff);
   const fillsIn = (a, b) => {
     if (!has("ins_conversions")) return [];
-    const rows = db.prepare(`SELECT x.at, x.click_id, x.payout, c.detail, v.page FROM ins_conversions x
+    const rows = db.prepare(`SELECT x.at, x.click_id, x.payout, c.detail, c.landing, v.page FROM ins_conversions x
         LEFT JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
         LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
         WHERE x.at >= ? AND x.at < ? AND x.status <> 'rejected'

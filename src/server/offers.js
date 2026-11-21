@@ -43,6 +43,7 @@ const LANDING_OFFER = "fastinsurerates";
 /* WhatsApp visitors go out on the WhatsApp shortlink (b), everyone else on the Facebook one (a), so Spunkstats
    reports each channel separately (utm_content a / b). WhatsApp = ch=wa from the page, from=whatsapp (/your-quotes)
    or utm_source=whatsapp. */
+const LANDING_PATHS = new Set(["/compare-car-rates"]);
 const isWaQ = (q) => q.get("ch") === "wa" || q.get("from") === "whatsapp" || /whatsapp/i.test(q.get("utm_source") || "");
 const linkFor = (o, wa) => (wa && o.urlWhatsapp ? { url: o.urlWhatsapp, link: "b" } : { url: o.url, link: "a" });
 /* Owner's partner requirement (2026-11-19): a visitor who clicked "Do Not Sell or Share" (cookie trg_optout=1)
@@ -79,6 +80,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN capi_status TEXT"); } catch {}
   // which Spunkstats shortlink the click went out on: "a" (Facebook / Meta) or "b" (WhatsApp)
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN partner_link TEXT"); } catch {}
+  // which landing page the tap came from, when that page says so (lp=...): /compare-car-rates shares the age buttons
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN landing TEXT"); } catch {}
   /* Conversions reported back by the affiliate network (Spunkstats postback). One row per conversion;
      click_id is ours (from s1/sub1 on the partner link) when the network sends it back. */
   db.exec(`CREATE TABLE IF NOT EXISTS ins_conversions (
@@ -241,7 +244,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     if ((method === "GET" || method === "POST") && (path === "/go/compare" || path === "/go/compare/")) {
       if (isLockedOut(req)) { if (method === "POST") { res.writeHead(204); res.end(); } else sendLock(res); return true; }
       const o = offerById(LANDING_OFFER) || offerById("compare");
-      if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/auto-insurance" }); res.end(); return true; }
+      if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: new URL(url, "http://x").searchParams.get("lp") === "/compare-car-rates" ? "/" : "/auto-insurance" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
       const age = ["18-34", "35-44", "45-54", "55-64", "65+"].includes(q.get("age")) ? q.get("age") : "";
       try {
@@ -252,6 +255,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : "";   // /your-quotes sends from=whatsapp
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
         db.prepare("UPDATE ins_offer_clicks SET partner_link = ? WHERE click_id = ? AND offer_id = ?").run(linkFor(o, isWaQ(q)).link, safeId(q.get("cid")), o.id);
+        if (LANDING_PATHS.has(q.get("lp"))) db.prepare("UPDATE ins_offer_clicks SET landing = ? WHERE click_id = ? AND offer_id = ?").run(q.get("lp"), safeId(q.get("cid")), o.id);
         setSource(safeId(q.get("cid")), o.id, q, req, detail);
         const cid = safeId(q.get("cid"));
         if (cid) {
