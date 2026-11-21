@@ -49,6 +49,10 @@ const LANDING_PATHS = new Set(["/compare-car-rates"]);
    InitiateCheckout on the tap (same event_id as the browser's, so Meta counts it once) and Lead when the tap
    turns into a partner form fill (Spunkstats). Everything else keeps the site pixel. */
 const LANDING_PIXEL = { "/compare-car-rates": "1601120445149088" };
+/* Lead from this server to a landing pixel is OFF: since 2026-11-21 Spunkstats sends Lead to pixel 1601120445149088
+   itself (offer #9282 / 1303 -> Meta data source "SmartRateFind - Compare car rates", next to the site pixel), so a
+   second Lead from here would count each form fill twice. Turn on only if that Spunkstats data source is switched off. */
+const LANDING_LEAD_FROM_SERVER = false;
 const isWaQ = (q) => q.get("ch") === "wa" || q.get("from") === "whatsapp" || /whatsapp/i.test(q.get("utm_source") || "");
 const linkFor = (o, wa) => (wa && o.urlWhatsapp ? { url: o.urlWhatsapp, link: "b" } : { url: o.url, link: "a" });
 /* Owner's partner requirement (2026-11-19): a visitor who clicked "Do Not Sell or Share" (cookie trg_optout=1)
@@ -102,12 +106,12 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   // Lead sent by us to a landing page's own pixel for this conversion: sent / failed / dup / skipped
   try { db.exec("ALTER TABLE ins_conversions ADD COLUMN capi_lead TEXT"); } catch {}
 
-  /* Lead to a landing page's own pixel (LANDING_PIXEL): for each partner conversion whose tap went to such a
+  /* (Off, see LANDING_LEAD_FROM_SERVER.) Lead to a landing page's own pixel (LANDING_PIXEL): for each partner conversion whose tap went to such a
      pixel, once per tap (event_id lead_<click id>), dated when the conversion happened. Spunkstats keeps
      sending its own Lead to the pixel set in Spunkstats. Meta takes events up to 7 days old. */
   let leadsBusy = false;
   async function sendLandingLeads() {
-    if (leadsBusy) return; leadsBusy = true;
+    if (!LANDING_LEAD_FROM_SERVER || leadsBusy) return; leadsBusy = true;
     try {
       const since = new Date(Date.now() - 7 * 86400000 + 3600000).toISOString();
       const rows = db.prepare(`SELECT x.id, x.at, x.payout, x.click_id, MAX(c.pixel) pixel, MAX(c.ip) ip, MAX(c.ua) ua, MAX(c.fbp) fbp,
