@@ -33205,7 +33205,8 @@ function plCheckHtml(lbl,c){
   var hops=(c.hops||[]).map(function(h){ return '<span>'+esc(h.host)+' · '+esc(String(h.status))+'</span>'; }).join(" → ");
   var head=c.ok?'<span class="pl-ok">✓ Opens</span> and lands on <b>'+esc(c.finalHost||"")+'</b>'
     :'<span class="pl-bad">✕ Didn&#39;t open from the server</span>: '+esc(c.error||("answered "+c.status))+'. Some partners refuse servers but still work for real visitors; swap only if you&#39;re sure the link is right.';
-  var trk=(c.tracked===false)?'<div class="pl-bad" style="font-weight:700;margin-top:3px">Not a Spunkstats link (fbt.smartratefind.com or offers.spunkstats.net): your click id won&#39;t ride along, so form fills from it can&#39;t be matched to clicks here.</div>':'';
+  var trk=c.internal?'<div class="b-sub" style="font-weight:700;margin-top:3px">A page on this site: visitors stay on SmartRateFind, and taps send no partner click (InitiateCheckout) to Meta while this is set.</div>'
+    :((c.tracked===false)?'<div class="pl-bad" style="font-weight:700;margin-top:3px">Not a Spunkstats link (fbt.smartratefind.com or offers.spunkstats.net): your click id won&#39;t ride along, so form fills from it can&#39;t be matched to clicks here.</div>':'');
   return '<div><b>'+esc(lbl)+'</b> · '+head+(hops?'<div class="pl-hops">'+hops+'</div>':'')+trk+'</div>';
 }
 function plGoes(c){
@@ -33285,7 +33286,8 @@ function plRender(){
   }
   var note='<div class="pl-note">Every swap is instant, with no deploy, and every tap records the link it went out on. '+
     '<b>If a new link is a different Spunkstats offer:</b> open that offer in Spunkstats, Meta tab, and switch both pixels ON with event Lead (pixels are set per offer). '+
-    'Testing or checking opens a link once from the server, so Spunkstats counts one click each time. Clicks and form fills per link are counted from '+esc(d.statsSince||"")+'.</div>';
+    'Testing or checking opens a link once from the server, so Spunkstats counts one click each time. Clicks and form fills per link are counted from '+esc(d.statsSince||"")+'. '+
+    '<b>No offer yet?</b> Enter a page on this site, like /auto-insurance or /, to hold visitors there; taps then send no partner click to Meta.</div>';
   el.innerHTML=plMasterHtml(d,vals)+mainPart+table+ed+note;
   PL_IDS.forEach(function(id){ var x=document.getElementById(id); if(x) x.value=vals[id]||""; });
 }

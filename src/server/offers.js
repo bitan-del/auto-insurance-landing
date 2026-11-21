@@ -157,26 +157,37 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     const pid = PAGE_ID[String(lp || "")], sv = pid ? savedLink(pid) : null;
     return base && sv ? { ...base, url: sv.a, urlWhatsapp: sv.b || "", warm: Array.isArray(sv.warm) ? sv.warm : [] } : base;
   };
+  /* A link may also be a page on this site (owner, 2026-11-21: "redirect to the same site's pages until I get an offer"),
+     typed in full or as a path (/auto-insurance). Only the addresses that would bounce straight back here are refused:
+     /go, /out, /api, /admin, /mcp. While a link points here, taps send no InitiateCheckout to Meta (no partner click). */
+  const SITE_HOST = /^(www\.)?smartratefind\.com$/i;
+  const LOOP_PATH = /^\/(go|out|api|admin|mcp)(\/|$)/i;
+  const isOwnSite = (u) => { try { return SITE_HOST.test(new URL(u).hostname); } catch { return false; } };
   const cleanLink = (v) => {
-    const t = String(v || "").trim();
+    let t = String(v || "").trim();
     if (!t) return "";
+    if (t.startsWith("/") && !t.startsWith("//")) t = "https://smartratefind.com" + t;
     let u; try { u = new URL(t); } catch { return null; }
-    if (u.protocol !== "https:" || t.length > 600 || /^(www\.)?smartratefind\.com$/i.test(u.hostname)) return null;   // our own pages would loop
+    if (u.protocol !== "https:" || t.length > 600) return null;
+    if (SITE_HOST.test(u.hostname)) { if (LOOP_PATH.test(u.pathname)) return null; u.hostname = "smartratefind.com"; }
     return u.toString();
   };
   const CHECK_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
   // Opens the link once from the server and follows its redirects (like a phone would), to show where it lands.
+  const LOCAL_BASE = "http://127.0.0.1:" + (process.env.PORT || (config && config.port) || 4000);
   async function followLink(u) {
     const hops = []; let cur = u;
     try {
       for (let i = 0; i < 10; i++) {
-        const r = await fetch(cur, { redirect: "manual", headers: { "User-Agent": CHECK_UA, Accept: "text/html,*/*" }, signal: AbortSignal.timeout(7000) });
-        const host = new URL(cur).host, loc = r.headers.get("location");
+        // a page on this site: ask this server directly (the bot block would refuse the server's own public IP)
+        const own = isOwnSite(cur), x = new URL(cur);
+        const r = await fetch(own ? LOCAL_BASE + x.pathname + x.search : cur, { redirect: "manual", headers: { "User-Agent": CHECK_UA, Accept: "text/html,*/*" }, signal: AbortSignal.timeout(7000) });
+        const host = own ? "smartratefind.com (this site)" : x.host, loc = r.headers.get("location");
         hops.push({ host, status: r.status });
         try { await r.body?.cancel(); } catch {}
         if (r.status >= 300 && r.status < 400 && loc) { cur = new URL(loc, cur).toString(); continue; }
-        return { ok: r.status < 400, status: r.status, finalHost: host, final: cur.split(/[?#]/)[0].slice(0, 200), hops,
-          tracked: TRACKER_HOSTS.has(new URL(u).host) };   // Spunkstats link: our click id rides along, so form fills match
+        return { ok: r.status < 400, status: r.status, finalHost: own ? "smartratefind.com" + x.pathname : host, final: cur.split(/[?#]/)[0].slice(0, 200), hops,
+          tracked: TRACKER_HOSTS.has(new URL(u).host), internal: isOwnSite(u) };   // Spunkstats link: our click id rides along
       }
       return { ok: false, error: "too many redirects", hops, tracked: TRACKER_HOSTS.has(new URL(u).host) };
     } catch (e) { return { ok: false, error: e && e.name === "TimeoutError" ? "no answer within 7 seconds" : String((e && e.message) || e).slice(0, 120), hops }; }
@@ -482,7 +493,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       const lp = new URL(url, "http://x").searchParams.get("lp"), o = offerForPage(lp);
       const ok = o && /^https:\/\//.test(o.url) && !isLockedOut(req);
       const pick = ok ? linkFor(o, isWaQ(new URL(url, "http://x").searchParams)) : null;
-      send(res, 200, ok ? { url: withPageTag(pick.url, lp), link: PAGE_TAG[lp] || pick.link, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "private, no-store" });
+      send(res, 200, ok ? { url: withPageTag(pick.url, lp), link: PAGE_TAG[lp] || pick.link, warm: Array.isArray(o.warm) ? o.warm : [],
+        ...(isOwnSite(pick.url) ? { internal: true } : {}) } : { url: "" }, { "Cache-Control": "private, no-store" });
       return true;
     }
     // GET: the redirect (fallback when the page couldn't load the link). POST ?beacon=1: record only (sendBeacon on tap).
@@ -508,7 +520,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         const cid = safeId(q.get("cid"));
         if (cid) {
           const mark = (st) => { try { db.prepare("UPDATE ins_offer_clicks SET capi_status = ? WHERE click_id = ? AND offer_id = ?").run(st, cid, o.id); } catch {} };
-          if (isOptedOut(req)) mark("skipped");   // Global Privacy Control: nothing goes to Meta
+          if (isOwnSite(linkFor(o, isWaQ(q)).url)) mark("internal");   // holding page on this site: no partner click for Meta
+          else if (isOptedOut(req)) mark("skipped");   // Global Privacy Control: nothing goes to Meta
           else {
             let fbc = readCookie(req, "_fbc");
             const fbclid = clip(q.get("fbclid"), 500);
@@ -610,7 +623,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       }
       if (b.masterSwap === true) {
         const ma = cleanLink(b.a);
-        if (!ma) { send(res, 400, { error: "Paste the link every partner should go to: a full https:// address (not a smartratefind.com page)." }); return true; }
+        if (!ma) { send(res, 400, { error: "Paste the link every partner should go to: a full https:// address, or a page on this site like /auto-insurance (not /go, /out or /api)." }); return true; }
         const mwarm = (Array.isArray(b.warm) ? b.warm : []).map((h) => String(h || "").toLowerCase().trim())
           .filter((h) => /^[a-z0-9.-]{3,100}(:\d{2,5})?$/.test(h) && !/(^|\.)smartratefind\.com$/.test(h)).slice(0, 8);
         const n = masterSwap({ a: ma, name: String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80), warm: [...new Set(mwarm)],
@@ -622,7 +635,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       if (!isLinkId(id)) { send(res, 400, { error: "Unknown partner." }); return true; }
       if (b.reset === true) { saveLink(id, null); send(res, 200, { ok: true, ...plPayload(id) }, { "Cache-Control": "no-store" }); return true; }
       const a = cleanLink(b.a), w = main ? cleanLink(b.b) : "";
-      if (!a) { send(res, 400, { error: "Paste the new link: a full https:// address (not a smartratefind.com page)." }); return true; }
+      if (!a) { send(res, 400, { error: "Paste the new link: a full https:// address, or a page on this site like /auto-insurance (not /go, /out or /api, which would loop)." }); return true; }
       if (w === null) { send(res, 400, { error: "The WhatsApp link must be a full https:// address, or leave it empty to use the same link." }); return true; }
       if (b.check === true) {
         const [ra, rb] = await Promise.all([followLink(a), w ? followLink(w) : Promise.resolve(null)]);

@@ -19,7 +19,7 @@
     var L=null,opt=navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);
     function hint(h){try{var l=document.createElement("link");l.rel="preconnect";l.href="https://"+h;document.head.appendChild(l);}catch(e){}}
     var WA=true;   // WhatsApp visitors get the WhatsApp shortlink (b); others the Facebook one (a)
-    try{fetch("/api/landing-offer"+(WA?"?ch=wa":"")).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
+    try{fetch("/api/landing-offer"+(WA?"?ch=wa":"")).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;window.SRF_LINK=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
     function ck(n){var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+n+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}
     return function(params){
       if(WA){try{params.set("ch","wa");}catch(e){}}
@@ -29,6 +29,7 @@
       var sent=false;try{sent=navigator.sendBeacon&&navigator.sendBeacon("/go/compare?beacon=1&"+qs);}catch(e){}
       if(!sent){try{fetch("/go/compare?beacon=1&"+qs,{method:"POST",keepalive:true}).catch(function(){});}catch(e){}}
       var u=L.url;
+      if(L.internal){location.assign(u);return;}   // a holding page on this site (admin Partner links): no partner tracking
       try{var cidv=params.get("cid");if(cidv){var y=new URL(u);y.searchParams.set("s1",cidv);y.searchParams.set("sub1",cidv);y.searchParams.set("subid",cidv);u=y.toString();}}catch(e){}   // our click id for the network's conversion postback
       if(!opt){try{var x=new URL(u),fbp=ck("_fbp"),fbc=ck("_fbc");
         if(/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp))x.searchParams.set("fbp",fbp);
@@ -155,7 +156,7 @@
       b.disabled=true;b.firstChild.nodeValue="Opening your rates… ";
       var u=new URLSearchParams({from:"whatsapp",cid:cid,sid:window.NH_SID||"",utm_source:q.get("utm_source")||"whatsapp"});
       KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
-      try{if(window.fbq&&!fbOptedOut())fbq("track","InitiateCheckout",{content_name:"whatsapp_quotes_clickout"},{eventID:cid});}catch(e){}
+      try{if(window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&window.SRF_LINK.internal))fbq("track","InitiateCheckout",{content_name:"whatsapp_quotes_clickout"},{eventID:cid});}catch(e){}
       window.SRF_GO(u);
     });
     window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
