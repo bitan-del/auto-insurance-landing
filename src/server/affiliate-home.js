@@ -174,7 +174,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       const clickLink = {};
       if (ids.length && has("ins_offer_clicks")) for (const r of all(`SELECT click_id, partner_link FROM ins_offer_clicks WHERE click_id IN (${ids.map(() => "?").join(",")})`, ...ids)) clickLink[r.click_id] = r.partner_link;
       const linkOf = (x) => { let uc = ""; try { uc = String(JSON.parse(x.raw || "{}").utm_content || "").toLowerCase(); } catch {}
-        return uc === "a" || uc === "b" ? uc : clickLink[x.click_id] || "?"; };
+        return uc === "a" || uc === "b" || uc === "c1" ? uc : clickLink[x.click_id] || "?"; };   // c1 = /compare-car-rates (offers.js PAGE_TAG)
       return (s, u) => {
         const r = rows.filter((x) => x.at >= s && x.at < u && !drop.has(x.click_id));
         const byLink = {};
@@ -345,7 +345,9 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
           const bi = ((VERTICALS["auto-insurance"] || {}).offers || []).find((o) => o.id === "fastinsurerates") || {};
           const short = (u) => String(u || "").replace(/^https:\/\//, "");
           const la = sv && sv.a ? sv.a : bi.url, lb = sv && sv.a ? (sv.b || sv.a) : bi.urlWhatsapp;
-          return [["a", "Facebook / Meta ads", short(la)], ["b", "WhatsApp", short(lb)]];
+          let pg = null; try { pg = JSON.parse(getSetting("partner_link:page-ccr") || "null"); } catch {}
+          return [["a", "Facebook / Meta ads", short(la)], ["b", "WhatsApp", short(lb)],
+            ["c1", "/compare-car-rates (utm_content c1)", short(pg && pg.a ? pg.a : la)]];
         })().map(([k, label, url]) => {
           const cl = crows.filter((r) => (r.partner_link || "a") === k).length, f = (fCur.byLink || {})[k] || { n: 0, payout: 0 };
           return { link: k, label, url, clicks: cl, fills: f.n, payout: Math.round(f.payout * 100) / 100, fillRate: pct(f.n, cl) };

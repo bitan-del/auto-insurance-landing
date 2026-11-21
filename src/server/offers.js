@@ -142,6 +142,15 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   const PAGE_ID = Object.fromEntries(Object.entries(PAGE_LINKS).map(([k, v]) => [v, k]));
   const isPageId = (id) => Object.prototype.hasOwnProperty.call(PAGE_LINKS, id);
   const isLinkId = (id) => isPageId(id) || !!offerById(id);
+  /* Spunkstats utm_content per landing page (owner, 2026-11-21: "c1 to track this page"). Every tap from the page goes
+     out with utm_content=<tag> (only on Spunkstats links) and is saved with partner_link = <tag>, so Spunkstats reports
+     and the admin Spunkstats table show that page on its own next to a (Facebook) and b (WhatsApp). */
+  const PAGE_TAG = { "/compare-car-rates": "c1" };
+  const withPageTag = (u, lp) => {
+    const tag = PAGE_TAG[String(lp || "")];
+    if (!tag) return u;
+    try { const x = new URL(u); if (!TRACKER_HOSTS.has(x.host)) return u; x.searchParams.set("utm_content", tag); return x.toString(); } catch { return u; }
+  };
   // the main offer as a given landing page (?lp=) sends it: that page's own saved link, else the main link
   const offerForPage = (lp) => {
     const base = offerFor(LANDING_OFFER) || offerFor("compare");
@@ -470,10 +479,10 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     /* The landing pages fetch this on load, then send the visitor straight to the partner link on tap (no stop
        at /go/compare) and pre-open connections to the hosts that link redirects through. */
     if (method === "GET" && path === "/api/landing-offer") {
-      const o = offerForPage(new URL(url, "http://x").searchParams.get("lp"));
+      const lp = new URL(url, "http://x").searchParams.get("lp"), o = offerForPage(lp);
       const ok = o && /^https:\/\//.test(o.url) && !isLockedOut(req);
       const pick = ok ? linkFor(o, isWaQ(new URL(url, "http://x").searchParams)) : null;
-      send(res, 200, ok ? { url: pick.url, link: pick.link, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "private, no-store" });
+      send(res, 200, ok ? { url: withPageTag(pick.url, lp), link: PAGE_TAG[lp] || pick.link, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "private, no-store" });
       return true;
     }
     // GET: the redirect (fallback when the page couldn't load the link). POST ?beacon=1: record only (sendBeacon on tap).
@@ -490,7 +499,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
         const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : "";   // /your-quotes sends from=whatsapp
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
-        db.prepare("UPDATE ins_offer_clicks SET partner_link = ?, partner_url = ? WHERE click_id = ? AND offer_id = ?").run(linkFor(o, isWaQ(q)).link, linkFor(o, isWaQ(q)).url, safeId(q.get("cid")), o.id);
+        db.prepare("UPDATE ins_offer_clicks SET partner_link = ?, partner_url = ? WHERE click_id = ? AND offer_id = ?").run(PAGE_TAG[q.get("lp")] || linkFor(o, isWaQ(q)).link, linkFor(o, isWaQ(q)).url, safeId(q.get("cid")), o.id);
         if (LANDING_PATHS.has(q.get("lp"))) db.prepare("UPDATE ins_offer_clicks SET landing = ? WHERE click_id = ? AND offer_id = ?").run(q.get("lp"), safeId(q.get("cid")), o.id);
         const lpPixel = LANDING_PIXEL[q.get("lp")] || "";
         if (lpPixel) db.prepare("UPDATE ins_offer_clicks SET pixel = ?, fbp = ?, fbc = ? WHERE click_id = ? AND offer_id = ?")
@@ -512,7 +521,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         }
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       if (method === "POST" || q.get("beacon") === "1") { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return true; }
-      res.writeHead(302, { Location: withClickId(withMetaIds(linkFor(o, isWaQ(q)).url, req), safeId(q.get("cid"))), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
+      res.writeHead(302, { Location: withClickId(withMetaIds(withPageTag(linkFor(o, isWaQ(q)).url, q.get("lp")), req), safeId(q.get("cid"))), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
       return true;
     }
