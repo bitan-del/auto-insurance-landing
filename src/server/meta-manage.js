@@ -32,7 +32,7 @@ const LEVELS = {
   adsets: "id,name,status,effective_status,campaign_id,daily_budget,lifetime_budget,budget_remaining,optimization_goal,billing_event,bid_strategy,promoted_object,start_time,end_time,targeting,created_time,updated_time",
   ads: "id,name,status,effective_status,campaign_id,adset_id,creative{id,name,title,body,call_to_action_type,thumbnail_url,image_url,object_story_spec,url_tags,effective_object_story_id},preview_shareable_link,created_time,updated_time",
 };
-const INSIGHT_FIELDS = "spend,impressions,reach,clicks,inline_link_clicks,ctr,cpc,cpm,actions,cost_per_action_type";
+const INSIGHT_FIELDS = "spend,impressions,reach,clicks,inline_link_clicks,inline_link_click_ctr,cost_per_inline_link_click,ctr,cpc,cpm,actions,cost_per_action_type";
 const PRESETS = new Set(["today", "yesterday", "last_7d", "last_14d", "last_30d", "maximum"]);
 const PLATFORMS = ["facebook", "instagram", "audience_network", "messenger"];
 
@@ -172,10 +172,14 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
   function shapeInsights(ins, rt) {
     const i = (ins && ins.data && ins.data[0]) || {};
     const results = pickResults(i.actions, rt);
-    const linkClicks = Number(i.inline_link_clicks || actionCount(i.actions, ["link_click"]) || 0);
-    const spend = Number(i.spend || 0);
-    return { spend, impressions: Number(i.impressions || 0), reach: Number(i.reach || 0), clicks: Number(i.clicks || 0), linkClicks,
-      ctr: Number(i.ctr || 0), cpc: Number(i.cpc || 0), cpm: Number(i.cpm || 0), results, costPerResult: results ? spend / results : null };
+    // Ads Manager's default columns: Link clicks, CTR (link click-through rate), CPC (cost per link click), Landing page views
+    const act = (k) => { const a = (i.actions || []).find((x) => x.action_type === k); return a ? Number(a.value || 0) : null; };
+    const linkClicks = act("link_click") != null ? act("link_click") : Number(i.inline_link_clicks || 0);
+    const spend = Number(i.spend || 0), impressions = Number(i.impressions || 0);
+    return { spend, impressions, reach: Number(i.reach || 0), clicks: Number(i.clicks || 0), linkClicks, landingPageViews: act("landing_page_view") || 0,
+      ctr: i.inline_link_click_ctr != null ? Number(i.inline_link_click_ctr) : (impressions ? linkClicks / impressions * 100 : 0),
+      cpc: i.cost_per_inline_link_click != null ? Number(i.cost_per_inline_link_click) : (linkClicks ? spend / linkClicks : 0),
+      cpm: Number(i.cpm || 0), results, costPerResult: results ? spend / results : null };
   }
   function placementsOf(t) {
     t = t || {};
@@ -196,7 +200,17 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     if (level !== "campaigns") await owned(parent);
     const owner = level === "campaigns" ? a.id : parent;
     const p = PRESETS.has(preset) ? preset : "last_7d";
-    const rows = await all(owner + "/" + level, { fields: LEVELS[level] + ",insights.date_preset(" + p + "){" + INSIGHT_FIELDS + "}" });
+    /* Meta's API presets last_7d / last_14d / last_30d stop at YESTERDAY; Ads Manager's do not leave today out the way
+       the owner reads them ("we have 2 link clicks, the panel says 1": the second was today's). So those three become
+       an explicit range ending today, in the ad account's own timezone. today / yesterday / maximum stay presets. */
+    const N = { last_7d: 7, last_14d: 14, last_30d: 30 }[p];
+    let range = "date_preset(" + p + ")";
+    if (N) {
+      const tz = a.timezone_name || "UTC";
+      const day = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+      range = "time_range(" + JSON.stringify({ since: day(Date.now() - (N - 1) * 86400000), until: day(Date.now()) }) + ")";
+    }
+    const rows = await all(owner + "/" + level, { fields: LEVELS[level] + ",insights." + range + "{" + INSIGHT_FIELDS + "}" });
     // what each row's "Results" means: its own promoted object (campaign, ad set); an ad uses its ad set's
     let parentGoal = null;
     if (level === "ads") { try { const as = await call("GET", parent, { fields: "promoted_object,optimization_goal" }); parentGoal = resultTypes(as.promoted_object, as.optimization_goal); } catch {} }

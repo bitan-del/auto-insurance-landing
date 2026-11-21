@@ -89,8 +89,8 @@
       <div><h1>Meta Ads</h1><div class="muted small" id="acctLine">Loading your ad account…</div></div>
       <div class="sp"></div>
       <select id="preset" style="width:auto">
-        <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="last_7d" selected>Last 7 days</option>
-        <option value="last_14d">Last 14 days</option><option value="last_30d">Last 30 days</option><option value="maximum">All time</option>
+        <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="last_7d" selected>Last 7 days (incl. today)</option>
+        <option value="last_14d">Last 14 days (incl. today)</option><option value="last_30d">Last 30 days (incl. today)</option><option value="maximum">All time</option>
       </select>
       <button onclick="openLog()">Change log</button>
       <button onclick="reload()">Refresh</button>
@@ -203,12 +203,12 @@ function render(){
   var rows=ST.items.filter(function(x){ return (all||x.effective!=="ARCHIVED") && (!f||String(x.name).toLowerCase().indexOf(f)>=0); });
   var kind=ST.level==="campaigns"?"campaigns":ST.level==="adsets"?"ad sets":"ads";
   if(!rows.length){ $("table").innerHTML='<div class="empty">'+(ST.items.length?"Nothing matches.":"No "+kind+" here yet.")+'</div>'; return; }
-  var ADS=ST.level==="ads", cols=ADS?11:12;
+  var ADS=ST.level==="ads", cols=ADS?12:13;
   var next=ST.level==="campaigns"?"ad sets":"ads";
   var h='<table><thead><tr><th style="width:52px">On/off</th><th>'+(ADS?"Ad creative":"Name")+'</th><th>Delivery</th>'+(!ADS?'<th class="n">Budget</th>':'')+
-    '<th class="n">Results</th><th class="n">Cost / result</th><th class="n">Spend</th><th class="n">Impressions</th><th class="n">Link clicks</th><th class="n">CTR</th><th class="n">CPC</th><th></th></tr></thead><tbody>';
-  var totRow=function(list,label,cls){ var t={spend:0,impressions:0,linkClicks:0,results:0}; list.forEach(function(x){ for(var k in t) t[k]+=x.stats[k]||0; });
-    return '<tr class="'+cls+'"><td></td><td><b>'+label+'</b></td><td></td>'+(!ADS?'<td></td>':'')+'<td class="n"><b>'+num(t.results)+'</b></td><td class="n">'+(t.results?money(t.spend/t.results):"—")+'</td><td class="n"><b>'+money(t.spend)+'</b></td><td class="n">'+num(t.impressions)+'</td><td class="n">'+num(t.linkClicks)+'</td><td></td><td></td><td></td></tr>'; };
+    '<th class="n">Results</th><th class="n">Cost / result</th><th class="n">Spend</th><th class="n">Impressions</th><th class="n">Link clicks</th><th class="n" title="Landing page views: people whose page actually loaded after the click">LP views</th><th class="n" title="CTR (link click-through rate)">CTR</th><th class="n" title="CPC (cost per link click)">CPC</th><th></th></tr></thead><tbody>';
+  var totRow=function(list,label,cls){ var t={spend:0,impressions:0,linkClicks:0,landingPageViews:0,results:0}; list.forEach(function(x){ for(var k in t) t[k]+=x.stats[k]||0; });
+    return '<tr class="'+cls+'"><td></td><td><b>'+label+'</b></td><td></td>'+(!ADS?'<td></td>':'')+'<td class="n"><b>'+num(t.results)+'</b></td><td class="n">'+(t.results?money(t.spend/t.results):"—")+'</td><td class="n"><b>'+money(t.spend)+'</b></td><td class="n">'+num(t.impressions)+'</td><td class="n">'+num(t.linkClicks)+'</td><td class="n">'+num(t.landingPageViews)+'</td><td class="n">'+(t.impressions?pct(t.linkClicks/t.impressions*100):"—")+'</td><td class="n">'+(t.linkClicks?money(t.spend/t.linkClicks):"—")+'</td><td></td></tr>'; };
   var rowHtml=function(x){
     var s=x.stats, on=x.status==="ACTIVE", dr=!ADS;
     return '<tr'+(dr?' class="drill" title="Show '+next+'" onclick="drill(\''+x.id+'\')"':'')+'><td onclick="event.stopPropagation()"><button class="tog'+(on?" on":"")+'" title="'+(on?"Turn off":"Turn on")+'" onclick="toggle(\''+x.id+'\')" '+(x.effective==="ARCHIVED"?"disabled":"")+'></button></td>'+
@@ -217,7 +217,7 @@ function render(){
         (x.creative&&x.creative.link?' · <a href="'+esc(x.creative.link)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-weight:500;color:var(--blue)">link</a>':'')+(x.preview?' · <a href="'+esc(x.preview)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-weight:500;color:var(--blue)">preview</a>':'')+'</div></td>'+
       '<td>'+delivery(x)+'</td>'+(!ADS?'<td class="n">'+budgetCell(x)+'</td>':'')+
       '<td class="n">'+num(s.results)+(x.resultLabel?'<div class="muted small">'+esc(x.resultLabel)+'</div>':'')+'</td><td class="n">'+(s.costPerResult==null?"—":money(s.costPerResult))+'</td><td class="n"><b>'+money(s.spend)+'</b></td>'+
-      '<td class="n">'+num(s.impressions)+'</td><td class="n">'+num(s.linkClicks)+'</td><td class="n">'+pct(s.ctr)+'</td><td class="n">'+(s.cpc?money(s.cpc):"—")+'</td>'+
+      '<td class="n">'+num(s.impressions)+'</td><td class="n">'+num(s.linkClicks)+'</td><td class="n">'+num(s.landingPageViews)+'</td><td class="n">'+pct(s.ctr)+'</td><td class="n">'+(s.cpc?money(s.cpc):"—")+'</td>'+
       '<td class="n" onclick="event.stopPropagation()"><div class="menu"><button class="ghost" onclick="menu(this)">⋯</button><div class="dd">'+actionsFor(x)+'</div></div></td></tr>';
   };
   var live=rows.filter(isLive), off=rows.filter(function(x){ return !isLive(x)&&x.effective!=="ARCHIVED"; }), arch=rows.filter(function(x){ return x.effective==="ARCHIVED"; });
