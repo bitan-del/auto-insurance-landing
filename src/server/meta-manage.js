@@ -123,9 +123,16 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     const a = await account();
     const m = await call("GET", id, { fields: "id,account_id", metadata: 1 });
     const raw = String((m.metadata && m.metadata.type) || "");
-    const type = raw === "adgroup" || raw === "ad" ? "ad" : raw === "adset" || raw === "adcampaign" ? "adset" : raw === "campaign" || raw === "adcampaign_group" ? "campaign" : "";
-    if (!type) throw new MetaError("That id isn't a campaign, ad set or ad.");
     if (String(m.account_id || "") !== String(a.account_id)) throw new MetaError("That item belongs to a different ad account, so it was left alone.");
+    let type = raw === "adgroup" || raw === "ad" ? "ad" : raw === "adset" || raw === "adcampaign" ? "adset" : raw === "campaign" || raw === "adcampaign_group" ? "campaign" : "";
+    /* Meta stopped returning metadata.type for ads objects (seen live 2026-11-21: every drill-down said "That id isn't a
+       campaign, ad set or ad"). Tell them apart by a field only that type has: an ad has adset_id, an ad set has
+       campaign_id but no adset_id, a campaign has objective. Asking a type for a field it lacks is an error, so probe. */
+    if (!type) {
+      const has = async (f) => { try { const r = await call("GET", id, { fields: "id," + f }); return r && r[f] !== undefined; } catch { return false; } };
+      type = (await has("adset_id")) ? "ad" : (await has("campaign_id")) ? "adset" : (await has("objective")) ? "campaign" : "";
+    }
+    if (!type) throw new MetaError("That id isn't a campaign, ad set or ad.");
     const o = await call("GET", id, { fields: TYPE_FIELDS[type] });
     return { ...o, type };
   }

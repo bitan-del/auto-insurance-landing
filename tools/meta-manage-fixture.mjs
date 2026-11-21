@@ -56,7 +56,12 @@ const graph = http.createServer(async (req, res) => {
     if (seg.length === 2 && seg[1] === "thumbnails") return j(200, { data: [{ uri: "https://example.com/t.jpg", is_preferred: true }] });
     const o = objs[seg[0]];
     if (!o) return j(400, { error: { message: "Unsupported get request" } });
-    if (u.searchParams.get("metadata")) return j(200, { id: o.id, account_id: o.account_id, metadata: { type: o.type === "ad" ? "adgroup" : o.type } });
+    // real Meta (Nov 2026) no longer returns metadata.type for ads objects; answer like it does
+    if (u.searchParams.get("metadata")) return j(200, { id: o.id, account_id: o.account_id });
+    const onlyFor = { adset_id: ["ad"], campaign_id: ["ad", "adset"], objective: ["campaign"] };
+    const askF = (u.searchParams.get("fields") || "").replace(/\{[^{}]*\}/g, "").split(",");
+    const wrong = askF.find((f) => onlyFor[f] && !onlyFor[f].includes(o.type));
+    if (wrong) return j(400, { error: { message: "(#100) Tried accessing nonexisting field (" + wrong + ") on node type (" + o.type + ")" } });
     const want = (u.searchParams.get("fields") || "").replace(/\{[^{}]*\}/g, "").split(",");
     const bad = want.find((f) => f && !["id", "name", "account_id", "status"].includes(f) && !(f in o) && !["daily_budget", "lifetime_budget", "start_time", "end_time", "stop_time", "targeting", "objective", "special_ad_categories", "campaign_id", "adset_id"].includes(f));
     if (bad) return j(400, { error: { message: "Tried accessing nonexisting field (" + bad + ")" } });
