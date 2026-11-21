@@ -20013,8 +20013,10 @@ function affiliateStats({ cutoff, endIso, prevCutoff, page, istDay, dayKeys }) {
       // copy renders correctly at /p/<slug>. The original code page is untouched.
       if (method === "POST" && rest === "clone") {
         const body = await readBody(req);
-        const SITE = { "/": { file: "index.html", base: "/" } };   // Nutriherbs product pages removed from this copy
-        const src = SITE[body.source];
+        // any code-managed page this server serves: the home page plus every PAGES entry (/compare-car-rates, /terms, ...)
+        const want = String(body.source || "").split("?")[0];
+        const pf = want === "/" ? "index.html" : (PAGES[want] || PAGES[want.replace(/\/+$/, "")] || "");
+        const src = pf ? { file: pf, base: "/" } : null;
         if (!src) return send(res, 400, { error: "unknown source page" });
         if (!isValidSlug(String(body.slug || "").toLowerCase())) return send(res, 400, { error: "invalid slug" });
         let raw;
@@ -33563,9 +33565,34 @@ function renderPagesList(){
        clone — the local path to copy when the address above is not on this host.
      noClone stays what it was: nothing here to copy, so only "open" is offered. */
   /* The Nutriherbs, VedRoots and RoyalishVeda pages listed here in the original were removed from this copy. */
-  var SITE=[{path:"/",label:"Home — placeholder until the car-insurance page is built"}];
+  /* Every public page of the site (owner, 2026-11-21: "list all our pages"). Keep in step with PAGES in server.js.
+     noClone: the page fills itself in with JavaScript (offers list, form steps) or is made by the server, so a copy
+     in the builder (scripts are stripped there) would be empty; only "open" is offered. */
+  var SITE=[
+    {group:"Ad landing pages"},
+    {path:"/compare-car-rates",label:"Compare page, age buttons. Own Meta pixel; nothing about insurance in the address"},
+    {path:"/compare-auto-insurance",label:"Compare page, age buttons. Site Meta pixel"},
+    {path:"/your-quotes",label:"WhatsApp last step: one button to the partner"},
+    {path:"/auto-insurance",label:"Car rates form: ZIP code, quick questions, then offers"},
+    {group:"Main site"},
+    {path:"/",label:"Home"},
+    {path:"/offers/auto-insurance",label:"Car rate offers (opens after the car rates form)",noClone:true},
+    {path:"/get-quotes/auto-warranty",label:"Auto warranty form",noClone:true},
+    {path:"/offers/auto-warranty",label:"Auto warranty offers (opens after its form)",noClone:true},
+    {path:"/get-quotes/home-improvement",label:"Home improvement form",noClone:true},
+    {path:"/offers/home-improvement",label:"Home improvement offers (opens after its form)",noClone:true},
+    {group:"Legal and contact"},
+    {path:"/privacy",label:"Privacy Policy"},
+    {path:"/terms",label:"Terms of Use"},
+    {path:"/partners",label:"Our partners"},
+    {path:"/contact",label:"Contact us"},
+    {path:"/do-not-sell",label:"Do Not Sell or Share My Personal Information"},
+    {path:"/data-privacy",label:"Data Privacy and Do Not Call requests"},
+    {path:"/quotes-unavailable",label:"Shown instead of the partner to visitors who opted out (made by the server)",noClone:true}
+  ];
   var siteHtml='<div class="submini" style="margin-top:20px">Site pages <span style="text-transform:none;letter-spacing:0;font-weight:400">(code-managed via GitHub — clone to edit a copy in the builder)</span></div>'+
     '<table class="vtable"><tbody>'+SITE.map(function(s){
+      if(s.group) return '<tr><td colspan="3" style="padding-top:12px;font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">'+esc(s.group)+'</td></tr>';
       return '<tr><td><b>'+esc(s.path)+'</b></td><td>'+esc(s.label)+'</td>'+
         '<td class="pgact"><a href="'+esc(s.url||s.path)+'" target="_blank" rel="noopener">open&nbsp;↗</a>'+
         (s.noClone?'':'<a onclick="cloneSite(&quot;'+esc(s.clone||s.path)+'&quot;)">clone to builder ✎</a>')+'</td></tr>';
@@ -33573,7 +33600,7 @@ function renderPagesList(){
   el.innerHTML=dbHtml+siteHtml;
 }
 async function cloneSite(source){
-  var slug=prompt("Clone "+source+" into a new editable page at /p/… — enter a slug:", (source==="/"?"main":source.replace(/[^a-z0-9]+/g,"")||"copy")+"-copy");
+  var slug=prompt("Clone "+source+" into a new editable page at /p/… — enter a slug:", (source==="/"?"home":source.split("/").filter(Boolean).pop().replace(/[^a-z0-9-]+/g,"")||"copy")+"-copy");
   if(!slug) return; slug=slug.trim().toLowerCase();
   try{
     var r=await fetch(API+"/api/admin/pages/clone",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({source:source,slug:slug})});
