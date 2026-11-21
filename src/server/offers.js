@@ -214,7 +214,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     const single = String(getSetting("clickout_url") || process.env.CLICKOUT_URL || "").trim();
     return { rows, formRoute: single ? { mode: "single", url: single } : { mode: "offers" } };
   }
-  const plPayload = (id) => ({ main: linkState(LANDING_OFFER), all: overview(), statsSince: "2026-11-21",
+  const plPayload = (id) => ({ main: linkState(LANDING_OFFER), all: overview(), master: masterState(), statsSince: "2026-11-21",
     ...(id && id !== LANDING_OFFER && offerById(id) ? { target: linkState(id) } : {}) });
   function saveLink(id, next) {   // next = null: back to the link built into offers-data.js
     const prev = linkState(id).current, now = new Date().toISOString();
@@ -226,6 +226,40 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     setSetting(histKey(id), JSON.stringify(hist.slice(0, 20)));
     setSetting(linkKey(id), next ? JSON.stringify({ ...next, at: now }) : "");
     console.log("[partner-link] " + id + ": " + (next ? "swapped to " + next.a + (next.b ? " / " + next.b : "") : "back to the built-in link"));
+  }
+  /* MASTER SWAP (owner, 2026-11-21: "a master swap that swaps all links to one, and later swaps them back to what they
+     were"). Every live partner link (main link + WhatsApp + each offers-page button) goes to one link in one go. What each
+     was before is kept in partner_link_master; "Swap all back" puts every one back exactly (saved link or built-in).
+     A second master swap while one is on keeps the first "before", so swap back always returns to the pre-master state. */
+  function masterState() {
+    const m = readJson("partner_link_master", null);
+    return m && m.a ? { active: true, a: m.a, name: m.name || "", at: m.at || "", count: Object.keys(m.before || {}).length } : { active: false };
+  }
+  function masterSwap(next) {
+    const m = readJson("partner_link_master", null), rows = overview().rows;
+    let before = m && m.before && typeof m.before === "object" ? m.before : null;
+    if (!before) {
+      before = {};
+      for (const r of rows) { const sv = savedLink(r.id);
+        before[r.id] = sv ? { saved: true, a: sv.a, b: sv.b || "", name: sv.name || "", warm: sv.warm || [], finalHost: sv.finalHost || "" } : { saved: false }; }
+    }
+    for (const r of rows) saveLink(r.id, { a: next.a, b: "", name: next.name || "Master swap", warm: r.id === LANDING_OFFER ? next.warm : [], finalHost: next.finalHost });
+    setSetting("partner_link_master", JSON.stringify({ a: next.a, name: next.name || "", at: new Date().toISOString(), before }));
+    console.log("[partner-link] master swap: " + rows.length + " links -> " + next.a);
+    return rows.length;
+  }
+  function masterRestore() {
+    const m = readJson("partner_link_master", null);
+    if (!m || !m.before) return 0;
+    let n = 0;
+    for (const [id, b] of Object.entries(m.before)) {
+      if (!offerById(id)) continue;
+      saveLink(id, b && b.saved ? { a: b.a, b: b.b || "", name: b.name || "", warm: b.warm || [], finalHost: b.finalHost || "" } : null);
+      n++;
+    }
+    setSetting("partner_link_master", "");
+    console.log("[partner-link] master swap off: " + n + " links back to what they were");
+    return n;
   }
 
   /* (Off, see LANDING_LEAD_FROM_SERVER.) Lead to a landing page's own pixel (LANDING_PIXEL): for each partner conversion whose tap went to such a
@@ -527,6 +561,21 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         const results = await Promise.all(urls.map((u) => followLink(u)));
         checksPut(urls.map((u, i) => [u, results[i]]));
         send(res, 200, { ok: true, checked: urls.length, ...plPayload(String(b.id || "")) }, { "Cache-Control": "no-store" });
+        return true;
+      }
+      if (b.masterRestore === true) {
+        const n = masterRestore();
+        send(res, 200, { ok: true, restored: n, ...plPayload(String(b.id || "")) }, { "Cache-Control": "no-store" });
+        return true;
+      }
+      if (b.masterSwap === true) {
+        const ma = cleanLink(b.a);
+        if (!ma) { send(res, 400, { error: "Paste the link every partner should go to: a full https:// address (not a smartratefind.com page)." }); return true; }
+        const mwarm = (Array.isArray(b.warm) ? b.warm : []).map((h) => String(h || "").toLowerCase().trim())
+          .filter((h) => /^[a-z0-9.-]{3,100}(:\d{2,5})?$/.test(h) && !/(^|\.)smartratefind\.com$/.test(h)).slice(0, 8);
+        const n = masterSwap({ a: ma, name: String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80), warm: [...new Set(mwarm)],
+          finalHost: String(b.finalHost || "").replace(/[^a-z0-9.:-]/gi, "").slice(0, 100) });
+        send(res, 200, { ok: true, swapped: n, ...plPayload(String(b.id || "")) }, { "Cache-Control": "no-store" });
         return true;
       }
       const id = String(b.id || LANDING_OFFER), main = id === LANDING_OFFER;

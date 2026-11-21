@@ -27591,6 +27591,9 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .pl-tag{display:inline-block;font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;background:var(--ink);color:#fff;border-radius:6px;padding:1px 6px;vertical-align:1px}
   .pl-edit{border:1px solid var(--line-2);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
   .pl-edit-h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+  .pl-master{border:1px dashed var(--line-2);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--bg);margin-bottom:8px}
+  .pl-master.on{border:1px solid #e3b25a;background:#fff6e5;flex-direction:row;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  .pl-master-txt{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 360px}
   .pl-used{font-size:.72rem;color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:0 1 260px}
   .pl-used b{color:var(--ink);font-size:.66rem;text-transform:uppercase;letter-spacing:.06em}
   .pl-form{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:10px;margin-top:4px}
@@ -33166,13 +33169,13 @@ function homeCustom(){
    Below: every partner button on the offers pages (shown after the forms on Home, /auto-insurance and /get-quotes),
    with the page it is on, where it goes now (last check), clicks and form fills, Change and Swap back. */
 var PL={data:null,at:0,checks:{},msg:{},busy:false,target:"",tdata:null};
-var PL_IDS=["plA","plB","plName","plTA","plTName"];
+var PL_IDS=["plA","plB","plName","plTA","plTName","plMA","plMName"];
 function plShort(u){ return String(u||"").split("https://").join(""); }
 function plWhen(iso){ if(!iso) return ""; try{ return new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return iso; } }
 function plAgo(iso){ if(!iso) return ""; var s=Math.round((Date.now()-new Date(iso).getTime())/1000); if(s<60) return "just now"; if(s<3600) return Math.round(s/60)+" min ago"; if(s<86400) return Math.round(s/3600)+" h ago"; return plWhen(iso); }
 function plVal(id){ var x=document.getElementById(id); return x?String(x.value||"").trim():""; }
 function plMainId(){ return ((PL.data||{}).main||{}).id||""; }
-function plF(t){ return t===plMainId()?{a:"plA",b:"plB",n:"plName"}:{a:"plTA",b:"",n:"plTName"}; }
+function plF(t){ return t==="_master"?{a:"plMA",b:"",n:"plMName"}:(t===plMainId()?{a:"plA",b:"plB",n:"plName"}:{a:"plTA",b:"",n:"plTName"}); }
 function plKeyOf(t,vals){ var f=plF(t); return (vals[f.a]||"")+" | "+(f.b?(vals[f.b]||""):""); }
 function plKey(t){ var v={}; PL_IDS.forEach(function(id){ v[id]=plVal(id); }); return plKeyOf(t,v); }
 function plTyping(){ return PL_IDS.some(function(id){ return !!plVal(id); }); }
@@ -33212,11 +33215,12 @@ function plMsgHtml(t){ var m=PL.msg[t]; return m?'<div class="pl-msg '+(m.ok?'ok
 function plFormHtml(t,vals,saved){
   var main=t===plMainId(), f=plF(t), ck=PL.checks[t], key=plKeyOf(t,vals), ready=ck&&ck.key===key&&vals[f.a];
   return '<div class="pl-form'+(main?'':' two')+'">'+
-    '<label><span>'+(main?'New link for Facebook / Meta ads':'New link')+'</span><input id="'+f.a+'" placeholder="https://fbt.smartratefind.com/…" autocomplete="off" oninput="plEdited(&quot;'+t+'&quot;)"></label>'+
+    '<label><span>'+(t==="_master"?'Link for every partner':(main?'New link for Facebook / Meta ads':'New link'))+'</span><input id="'+f.a+'" placeholder="https://fbt.smartratefind.com/…" autocomplete="off" oninput="plEdited(&quot;'+t+'&quot;)"></label>'+
     (main?'<label><span>New WhatsApp link <span style="font-weight:600">(optional)</span></span><input id="plB" placeholder="Empty = use the same link" autocomplete="off" oninput="plEdited(&quot;'+t+'&quot;)"></label>':'')+
     '<label><span>Name <span style="font-weight:600">(optional)</span></span><input id="'+f.n+'" placeholder="e.g. Spunkstats offer 9282" autocomplete="off"></label></div>'+
     '<div class="pl-btns"><button class="pl-btn ghost" onclick="plTest(&quot;'+t+'&quot;)" '+(PL.busy?'disabled':'')+'>1 · Test the new link</button>'+
-    '<button class="pl-btn go" data-go="'+t+'" onclick="plSwap(&quot;'+t+'&quot;)" '+(ready&&!PL.busy?'':'disabled')+' title="Test the link first">2 · '+(main?'Swap on the whole site':'Swap this link')+'</button>'+
+    (t==="_master"?'<button class="pl-btn go" data-go="_master" onclick="plMasterSwap()" '+(ready&&!PL.busy?'':'disabled')+' title="Test the link first">2 · Swap all links to this one</button>'
+      :'<button class="pl-btn go" data-go="'+t+'" onclick="plSwap(&quot;'+t+'&quot;)" '+(ready&&!PL.busy?'':'disabled')+' title="Test the link first">2 · '+(main?'Swap on the whole site':'Swap this link')+'</button>')+
     (saved?'<a class="ah-a" style="margin-left:6px" onclick="plReset(&quot;'+t+'&quot;)">Back to the built-in link</a>':'')+'</div>'+
     ((ck&&ck.key===key)?'<div class="pl-check">'+plCheckHtml(main?"Facebook / Meta link":"New link",ck.res.a)+(main?plCheckHtml("WhatsApp link",ck.res.b):'')+'</div>':'');
 }
@@ -33256,7 +33260,7 @@ function plRender(){
     var g=r.verticalLabel!==lastV?'<tr class="pl-grp"><td colspan="6">'+esc(r.verticalLabel)+'</td></tr>':''; lastV=r.verticalLabel;
     return g+'<tr'+(PL.target===r.id?' class="pl-sel"':'')+'><td><b>'+esc(r.name)+'</b>'+(r.main?' <span class="pl-tag">main link</span>':'')+(r.label!==r.name?'<div class="b-sub">shown as “'+esc(r.label)+'”</div>':'')+'</td>'+
       '<td class="b-sub">'+(r.pages||[]).map(esc).join("<br>")+'</td>'+
-      '<td><div class="pl-small">'+esc(plShort(r.a))+'</div>'+(r.b&&r.b!==r.a?'<div class="b-sub">WhatsApp: '+esc(plShort(r.b))+'</div>':'')+'<div class="b-sub">'+(r.saved?'changed '+esc(plWhen(r.since)):'built-in')+'</div></td>'+
+      '<td><div class="pl-small">'+esc(plShort(r.a))+'</div>'+(r.b&&r.b!==r.a?'<div class="b-sub">WhatsApp: '+esc(plShort(r.b))+'</div>':'')+'<div class="b-sub">'+((d.master||{}).active&&r.a===d.master.a?'<b>master swap</b>':(r.saved?'changed '+esc(plWhen(r.since)):'built-in'))+'</div></td>'+
       '<td>'+plGoes(r.check)+(r.b&&r.b!==r.a?'<div class="b-sub" style="margin-top:4px">WhatsApp: '+(r.checkB&&r.checkB.ok?esc(r.checkB.finalHost):(r.checkB?'✕':'not checked'))+'</div>':'')+'</td>'+
       '<td class="n">'+hNum(r.clicks)+' · '+hNum(r.fills)+'</td>'+
       '<td class="n" style="white-space:nowrap"><button class="pl-btn ghost sm" onclick="plEdit(&quot;'+r.id+'&quot;)">Change</button>'+
@@ -33278,8 +33282,41 @@ function plRender(){
   var note='<div class="pl-note">Every swap is instant, with no deploy, and every tap records the link it went out on. '+
     '<b>If a new link is a different Spunkstats offer:</b> open that offer in Spunkstats, Meta tab, and switch both pixels ON with event Lead (pixels are set per offer). '+
     'Testing or checking opens a link once from the server, so Spunkstats counts one click each time. Clicks and form fills per link are counted from '+esc(d.statsSince||"")+'.</div>';
-  el.innerHTML=mainPart+table+ed+note;
+  el.innerHTML=plMasterHtml(d,vals)+mainPart+table+ed+note;
   PL_IDS.forEach(function(id){ var x=document.getElementById(id); if(x) x.value=vals[id]||""; });
+}
+/* Master swap box: every partner link to one link, and back to exactly what each was. */
+function plMasterHtml(d,vals){
+  var m=d.master||{}, n=((d.all||{}).rows||[]).length;
+  if(m.active) return '<div class="pl-master on"><div class="pl-master-txt"><span class="b-lbl">Master swap is on</span>'+
+      '<span class="pl-url">'+esc(plShort(m.a))+'</span>'+
+      '<span class="b-sub">Since '+esc(plWhen(m.at))+(m.name?' · '+esc(m.name):'')+' · all '+hNum(m.count)+' partner links send people here. Swap all back puts each one back exactly as it was.</span></div>'+
+      '<button class="pl-btn go" onclick="plMasterBack()" '+(PL.busy?'disabled':'')+'>↩ Swap all back to how they were</button></div>'+plMsgHtml("_master");
+  return '<div class="pl-master"><div><span class="b-lbl">Master swap · every partner link to one link</span>'+
+    '<div class="b-sub">Sends all '+hNum(n)+' partner links (main link, WhatsApp and every offers-page button) to one link. What each one is now is saved, and “Swap all back” puts every one back exactly as it was.</div></div>'+
+    plMsgHtml("_master")+plFormHtml("_master",vals,false)+'</div>';
+}
+async function plMasterSwap(){
+  var t="_master", a=plVal("plMA"), ck=PL.checks[t], NL=String.fromCharCode(10), n=(((PL.data||{}).all||{}).rows||[]).length;
+  if(!ck||ck.key!==plKey(t)){ PL.msg[t]={ok:false,html:"Test the link first."}; plRender(); return; }
+  if(!confirm("Master swap: send ALL "+n+" partner links to this one link?"+NL+NL+a+NL+NL+
+    "This covers the compare pages, /your-quotes (WhatsApp) and every partner button on the offers pages. What each link is now is saved, and Swap all back puts every one back exactly as it was."+
+    ((ck.res.a&&!ck.res.a.ok)?NL+NL+"Warning: the test could not open this link.":""))) return;
+  PL.busy=true; plRender();
+  try{
+    var j=await plPost({masterSwap:true,id:PL.target||"",a:a,name:plVal("plMName"),warm:plWarm(t),finalHost:(ck.res.a&&ck.res.a.finalHost)||""});
+    plApply(j); delete PL.checks[t]; ["plMA","plMName"].forEach(function(id){ var x=document.getElementById(id); if(x) x.value=""; });
+    PL.msg[t]={ok:true,html:"✓ Master swap on. All "+hNum(j.swapped)+" partner links now send people to <b>"+esc(plShort(a))+"</b>."};
+  }catch(e){ PL.msg[t]={ok:false,html:"Not swapped: "+esc(e.message||String(e))}; }
+  PL.busy=false; plRender();
+}
+async function plMasterBack(){
+  var m=(PL.data||{}).master||{};
+  if(!confirm("Swap all back? Every partner link goes back to exactly what it was before the master swap ("+hNum(m.count)+" links)."+String.fromCharCode(10,10)+"Any single link you changed after the master swap is put back too.")) return;
+  PL.busy=true; plRender();
+  try{ var j=await plPost({masterRestore:true,id:PL.target||""}); plApply(j); PL.msg._master={ok:true,html:"✓ Swapped all back. "+hNum(j.restored)+" partner links are as they were before the master swap."}; }
+  catch(e){ PL.msg._master={ok:false,html:"Not swapped back: "+esc(e.message||String(e))}; }
+  PL.busy=false; plRender();
 }
 function plEdited(t){
   var ck=PL.checks[t]; if(!ck||ck.key===plKey(t)) return;
@@ -33290,7 +33327,7 @@ async function plTest(t){
   var f=plF(t), a=plVal(f.a), b=f.b?plVal(f.b):"";
   if(!a){ PL.msg[t]={ok:false,html:"Paste the new link first."}; plRender(); return; }
   PL.busy=true; PL.msg[t]={ok:true,html:"Testing… following the link the way a phone would."}; plRender();
-  try{ var j=await plPost({check:true,id:t,a:a,b:b}); PL.checks[t]={res:j,key:plKey(t)}; PL.msg[t]=null; }
+  try{ var j=await plPost({check:true,id:(t==="_master"?plMainId():t),a:a,b:b}); PL.checks[t]={res:j,key:plKey(t)}; PL.msg[t]=null; }
   catch(e){ delete PL.checks[t]; PL.msg[t]={ok:false,html:esc(e.message||String(e))}; }
   PL.busy=false; plRender();
 }

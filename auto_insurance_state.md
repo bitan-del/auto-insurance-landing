@@ -162,6 +162,9 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   /auto-insurance, /get-quotes) with its page, link now, where it goes (last Test/Check, `partner_link_checks`),
   clicks/fills, Change (editor) and Swap back; settings `partner_link:<id>` / `partner_link_history:<id>`;
   "Check where every link goes" opens each link once (one Spunkstats click each).
+- Same card, top: Master swap sends every live partner link (main + WhatsApp + each offers button) to one link; the state
+  before is kept in `partner_link_master` and "Swap all back" restores each exactly (a second master swap keeps the first
+  "before"; single links changed during a master swap are put back too).
 
 ## Behavior rules
 - Verify every change locally (desktop 1440 + mobile 375, no sideways scroll) and run the tests before committing.
