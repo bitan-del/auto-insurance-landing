@@ -28,9 +28,9 @@ const GRAPH = () => (process.env.META_GRAPH_BASE || "https://graph.facebook.com/
 const ZERO_DECIMAL = new Set(["JPY", "KRW", "VND", "CLP", "ISK", "HUF", "TWD", "IDR", "PYG", "UGX", "COP", "CRC"]);
 const DEFAULT_URL_TAGS = "utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}";
 const LEVELS = {
-  campaigns: "id,name,status,effective_status,objective,special_ad_categories,daily_budget,lifetime_budget,budget_remaining,bid_strategy,start_time,stop_time,created_time,updated_time",
+  campaigns: "id,name,status,effective_status,objective,promoted_object,special_ad_categories,daily_budget,lifetime_budget,budget_remaining,bid_strategy,start_time,stop_time,created_time,updated_time",
   adsets: "id,name,status,effective_status,campaign_id,daily_budget,lifetime_budget,budget_remaining,optimization_goal,billing_event,bid_strategy,promoted_object,start_time,end_time,targeting,created_time,updated_time",
-  ads: "id,name,status,effective_status,campaign_id,adset_id,creative{id,name,thumbnail_url,image_url,object_story_spec,url_tags,effective_object_story_id},preview_shareable_link,created_time,updated_time",
+  ads: "id,name,status,effective_status,campaign_id,adset_id,creative{id,name,title,body,call_to_action_type,thumbnail_url,image_url,object_story_spec,url_tags,effective_object_story_id},preview_shareable_link,created_time,updated_time",
 };
 const INSIGHT_FIELDS = "spend,impressions,reach,clicks,inline_link_clicks,ctr,cpc,cpm,actions,cost_per_action_type";
 const PRESETS = new Set(["today", "yesterday", "last_7d", "last_14d", "last_30d", "maximum"]);
@@ -135,9 +135,36 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
   // ---- reads -------------------------------------------------------------------------------
   const actionCount = (arr, types) => (arr || []).filter((x) => types.some((t) => x.action_type === t || x.action_type.endsWith("." + t) || x.action_type.includes(t)))
     .reduce((s, x) => s + Number(x.value || 0), 0);
-  function shapeInsights(ins) {
+  /* "Results" = the ONE event the ad set optimises for, like Ads Manager. Meta files a single conversion under several
+     action types at once (a Lead shows as lead, offsite_conversion.fb_pixel_lead, onsite_web_lead, omni_... all = 1),
+     so adding types together counted one sale as 2-4 (owner, 2026-11-21: "it shows 4 results, Meta shows 1"). */
+  const PIXEL_EVENT = { LEAD: "lead", PURCHASE: "purchase", INITIATED_CHECKOUT: "initiate_checkout", COMPLETE_REGISTRATION: "complete_registration",
+    SUBMIT_APPLICATION: "submit_application", ADD_TO_CART: "add_to_cart", CONTACT: "contact", SCHEDULE: "schedule" };
+  const RESULT_LABEL = { lead: "Leads", purchase: "Purchases", initiate_checkout: "Checkouts started", complete_registration: "Registrations",
+    submit_application: "Applications", add_to_cart: "Adds to cart", contact: "Contacts", schedule: "Schedules", custom: "Custom conversions",
+    link_click: "Link clicks", landing_page_view: "Landing page views", post_engagement: "Post engagements", video_view: "ThruPlays", onsite_lead: "Leads (form)" };
+  function resultTypes(po, opt) {
+    po = po || {}; opt = String(opt || "");
+    if (po.custom_conversion_id) return { keys: ["offsite_conversion.custom." + po.custom_conversion_id], label: "custom" };
+    const ev = PIXEL_EVENT[po.custom_event_type];
+    if (ev) return { keys: ["offsite_conversion.fb_pixel_" + ev, ev === "initiate_checkout" ? "initiate_checkout" : ev], label: ev };
+    if (po.custom_event_type === "OTHER" || po.custom_event_str) return { keys: ["offsite_conversion.fb_pixel_custom"], label: "custom" };
+    if (opt === "LINK_CLICKS") return { keys: ["link_click"], label: "link_click" };
+    if (opt === "LANDING_PAGE_VIEWS") return { keys: ["landing_page_view"], label: "landing_page_view" };
+    if (opt === "LEAD_GENERATION" || opt === "QUALITY_LEAD") return { keys: ["onsite_conversion.lead_grouped", "lead"], label: "onsite_lead" };
+    if (opt === "POST_ENGAGEMENT") return { keys: ["post_engagement"], label: "post_engagement" };
+    if (opt === "THRUPLAY") return { keys: ["video_view"], label: "video_view" };
+    return null;
+  }
+  // first matching alias wins, never a sum; with no known goal fall back to the largest of the common conversion types
+  function pickResults(actions, rt) {
+    const get = (k) => { const a = (actions || []).find((x) => x.action_type === k); return a ? Number(a.value || 0) : null; };
+    if (rt) { for (const k of rt.keys) { const v = get(k); if (v != null) return v; } return 0; }
+    return Math.max(0, ...["offsite_conversion.fb_pixel_lead", "offsite_conversion.fb_pixel_purchase", "offsite_conversion.fb_pixel_initiate_checkout", "offsite_conversion.fb_pixel_custom"].map((k) => get(k) || 0));
+  }
+  function shapeInsights(ins, rt) {
     const i = (ins && ins.data && ins.data[0]) || {};
-    const results = actionCount(i.actions, ["offsite_conversion.fb_pixel_custom", "offsite_conversion.custom", "lead", "offsite_conversion.fb_pixel_lead"]);
+    const results = pickResults(i.actions, rt);
     const linkClicks = Number(i.inline_link_clicks || actionCount(i.actions, ["link_click"]) || 0);
     const spend = Number(i.spend || 0);
     return { spend, impressions: Number(i.impressions || 0), reach: Number(i.reach || 0), clicks: Number(i.clicks || 0), linkClicks,
@@ -163,15 +190,27 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     const owner = level === "campaigns" ? a.id : parent;
     const p = PRESETS.has(preset) ? preset : "last_7d";
     const rows = await all(owner + "/" + level, { fields: LEVELS[level] + ",insights.date_preset(" + p + "){" + INSIGHT_FIELDS + "}" });
+    // what each row's "Results" means: its own promoted object (campaign, ad set); an ad uses its ad set's
+    let parentGoal = null;
+    if (level === "ads") { try { const as = await call("GET", parent, { fields: "promoted_object,optimization_goal" }); parentGoal = resultTypes(as.promoted_object, as.optimization_goal); } catch {} }
+    const rtOf = (r) => level === "ads" ? parentGoal : resultTypes(r.promoted_object, r.optimization_goal);
     return rows.filter((r) => r.effective_status !== "DELETED").map((r) => ({
       id: r.id, name: r.name, status: r.status, effective: r.effective_status, objective: r.objective || "",
       dailyBudget: toMajor(r.daily_budget, a), lifetimeBudget: toMajor(r.lifetime_budget, a), budgetRemaining: toMajor(r.budget_remaining, a),
       start: r.start_time || "", end: r.end_time || r.stop_time || "", optimization: r.optimization_goal || "", promoted: r.promoted_object || null,
       targeting: r.targeting ? targetingSummary(r.targeting) : null, specialAdCategories: r.special_ad_categories || [],
-      creative: r.creative ? { id: r.creative.id, thumb: r.creative.thumbnail_url || r.creative.image_url || "", urlTags: r.creative.url_tags || "",
-        link: (((r.creative.object_story_spec || {}).link_data || {}).link) || ((((r.creative.object_story_spec || {}).video_data || {}).call_to_action || {}).value || {}).link || "" } : null,
+      creative: r.creative ? (() => {
+        // the ad's own copy, so the ad level reads as creatives: picture, headline, primary text, button
+        const os = r.creative.object_story_spec || {}, ld = os.link_data || {}, vd = os.video_data || {};
+        const cta = (ld.call_to_action || vd.call_to_action || {});
+        return { id: r.creative.id, thumb: r.creative.thumbnail_url || r.creative.image_url || "", image: r.creative.image_url || ld.picture || vd.image_url || r.creative.thumbnail_url || "",
+          video: !!vd.video_id, urlTags: r.creative.url_tags || "",
+          title: r.creative.title || ld.name || vd.title || "", body: r.creative.body || ld.message || vd.message || "", description: ld.description || "",
+          cta: String(r.creative.call_to_action_type || cta.type || "").replace(/_/g, " ").toLowerCase(),
+          link: ld.link || ((cta.value || {}).link) || "" };
+      })() : null,
       preview: r.preview_shareable_link || "", campaignId: r.campaign_id || "", adsetId: r.adset_id || "",
-      updated: r.updated_time || "", stats: shapeInsights(r.insights),
+      updated: r.updated_time || "", resultLabel: (rtOf(r) && RESULT_LABEL[rtOf(r).label]) || "", stats: shapeInsights(r.insights, rtOf(r)),
     }));
   }
   async function assets() {

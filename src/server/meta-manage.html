@@ -34,6 +34,17 @@
   tr:hover td{background:#fcfcfd}
   .name a{font-weight:700;color:var(--ink);cursor:pointer;text-decoration:none} .name a:hover{text-decoration:underline}
   .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#eee;display:block}
+  /* drill-down rows and live/paused sections (owner, 2026-11-21) */
+  tr.drill{cursor:pointer} tr.drill:hover td{background:#f6f8f7}
+  .chev{color:#9aa3a1;font-weight:700;margin-left:6px}
+  tr.sect td{background:#fafafa;font-weight:800;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#55686b;padding-top:14px}
+  tr.sect .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
+  tr.sub td{color:#55686b;font-size:.8rem}
+  .cr{display:flex;gap:14px;align-items:flex-start;min-width:360px}
+  .cr .img{width:96px;height:96px;border-radius:10px;object-fit:cover;background:#eee;flex:none;position:relative}
+  .cr .vid{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.65);color:#fff;font-size:.7rem;border-radius:5px;padding:1px 6px}
+  .cr .t{font-weight:700;margin-bottom:3px} .cr .b{color:#3b4a4c;font-size:.8rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:420px}
+  .cr .cta{display:inline-block;margin-top:6px;border:1px solid #d9e2df;border-radius:6px;padding:2px 8px;font-size:.72rem;font-weight:700;text-transform:capitalize}
   .tog{position:relative;width:38px;height:22px;border-radius:99px;background:#d4d4d8;border:0;padding:0;cursor:pointer;flex:none}
   .tog::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
   .tog.on{background:#1f5eff} .tog.on::after{left:19px}
@@ -180,27 +191,41 @@ function budgetCell(it){
   if(it.lifetimeBudget) return money(it.lifetimeBudget)+'<div class="muted small">lifetime</div>';
   return '<span class="muted small">'+(ST.level==="adsets"?"campaign budget":ST.level==="ads"?"—":"ad set budgets")+'</span>';
 }
+function isLive(x){ return x.status==="ACTIVE" && ["ACTIVE","IN_PROCESS","PENDING_REVIEW","PREAPPROVED","WITH_ISSUES"].indexOf(x.effective)>=0; }
+function creativeCell(x){
+  var c=x.creative||{};
+  return '<div class="cr"><div style="position:relative">'+(c.image||c.thumb?'<img class="img" src="'+esc(c.image||c.thumb)+'" alt="" loading="lazy">':'<div class="img"></div>')+(c.video?'<span class="vid">▶ video</span>':'')+'</div>'+
+    '<div><div class="t">'+esc(c.title||x.name)+'</div>'+(c.body?'<div class="b">'+esc(c.body)+'</div>':'<div class="b muted">No primary text</div>')+
+    (c.cta?'<span class="cta">'+esc(c.cta)+'</span>':'')+'</div></div>';
+}
 function render(){
   var f=($("filter").value||"").toLowerCase(), all=$("show").value==="all";
   var rows=ST.items.filter(function(x){ return (all||x.effective!=="ARCHIVED") && (!f||String(x.name).toLowerCase().indexOf(f)>=0); });
-  if(!rows.length){ $("table").innerHTML='<div class="empty">'+(ST.items.length?"Nothing matches.":"No "+(ST.level==="campaigns"?"campaigns":ST.level==="adsets"?"ad sets":"ads")+" here yet.")+'</div>'; return; }
-  var tot={spend:0,impressions:0,linkClicks:0,results:0}; rows.forEach(function(x){ for(var k in tot) tot[k]+=x.stats[k]||0; });
-  var h='<table><thead><tr><th style="width:52px">On/off</th>'+(ST.level==="ads"?'<th></th>':'')+'<th>Name</th><th>Delivery</th>'+(ST.level!=="ads"?'<th class="n">Budget</th>':'')+
+  var kind=ST.level==="campaigns"?"campaigns":ST.level==="adsets"?"ad sets":"ads";
+  if(!rows.length){ $("table").innerHTML='<div class="empty">'+(ST.items.length?"Nothing matches.":"No "+kind+" here yet.")+'</div>'; return; }
+  var ADS=ST.level==="ads", cols=ADS?11:12;
+  var next=ST.level==="campaigns"?"ad sets":"ads";
+  var h='<table><thead><tr><th style="width:52px">On/off</th><th>'+(ADS?"Ad creative":"Name")+'</th><th>Delivery</th>'+(!ADS?'<th class="n">Budget</th>':'')+
     '<th class="n">Results</th><th class="n">Cost / result</th><th class="n">Spend</th><th class="n">Impressions</th><th class="n">Link clicks</th><th class="n">CTR</th><th class="n">CPC</th><th></th></tr></thead><tbody>';
-  rows.forEach(function(x){
-    var s=x.stats, on=x.status==="ACTIVE";
-    h+='<tr><td><button class="tog'+(on?" on":"")+'" title="'+(on?"Turn off":"Turn on")+'" onclick="toggle(\''+x.id+'\')" '+(x.effective==="ARCHIVED"?"disabled":"")+'></button></td>'+
-      (ST.level==="ads"?'<td>'+(x.creative&&x.creative.thumb?'<img class="thumb" src="'+esc(x.creative.thumb)+'" alt="">':'<div class="thumb"></div>')+'</td>':'')+
-      '<td class="name">'+(ST.level!=="ads"?'<a onclick="drill(\''+x.id+'\')">'+esc(x.name)+'</a>':'<b>'+esc(x.name)+'</b>')+
-        '<div class="muted small">'+esc(x.id)+(x.objective?' · '+esc(x.objective.replace("OUTCOME_","").toLowerCase()):'')+(x.optimization?' · '+esc(x.optimization.replace(/_/g," ").toLowerCase()):'')+
-        (x.creative&&x.creative.link?' · <a href="'+esc(x.creative.link)+'" target="_blank" rel="noopener" style="font-weight:500;color:var(--blue)">link</a>':'')+(x.preview?' · <a href="'+esc(x.preview)+'" target="_blank" rel="noopener" style="font-weight:500;color:var(--blue)">preview</a>':'')+'</div></td>'+
-      '<td>'+delivery(x)+'</td>'+(ST.level!=="ads"?'<td class="n">'+budgetCell(x)+'</td>':'')+
-      '<td class="n">'+num(s.results)+'</td><td class="n">'+(s.costPerResult==null?"—":money(s.costPerResult))+'</td><td class="n"><b>'+money(s.spend)+'</b></td>'+
+  var totRow=function(list,label,cls){ var t={spend:0,impressions:0,linkClicks:0,results:0}; list.forEach(function(x){ for(var k in t) t[k]+=x.stats[k]||0; });
+    return '<tr class="'+cls+'"><td></td><td><b>'+label+'</b></td><td></td>'+(!ADS?'<td></td>':'')+'<td class="n"><b>'+num(t.results)+'</b></td><td class="n">'+(t.results?money(t.spend/t.results):"—")+'</td><td class="n"><b>'+money(t.spend)+'</b></td><td class="n">'+num(t.impressions)+'</td><td class="n">'+num(t.linkClicks)+'</td><td></td><td></td><td></td></tr>'; };
+  var rowHtml=function(x){
+    var s=x.stats, on=x.status==="ACTIVE", dr=!ADS;
+    return '<tr'+(dr?' class="drill" title="Show '+next+'" onclick="drill(\''+x.id+'\')"':'')+'><td onclick="event.stopPropagation()"><button class="tog'+(on?" on":"")+'" title="'+(on?"Turn off":"Turn on")+'" onclick="toggle(\''+x.id+'\')" '+(x.effective==="ARCHIVED"?"disabled":"")+'></button></td>'+
+      '<td class="name">'+(ADS?creativeCell(x)+'<div class="muted small" style="margin-top:6px">'+esc(x.name)+' · '+esc(x.id):'<a>'+esc(x.name)+'</a><span class="chev">›</span><div class="muted small">'+esc(x.id))+
+        (x.objective?' · '+esc(x.objective.replace("OUTCOME_","").toLowerCase()):'')+(x.optimization?' · '+esc(x.optimization.replace(/_/g," ").toLowerCase()):'')+
+        (x.creative&&x.creative.link?' · <a href="'+esc(x.creative.link)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-weight:500;color:var(--blue)">link</a>':'')+(x.preview?' · <a href="'+esc(x.preview)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-weight:500;color:var(--blue)">preview</a>':'')+'</div></td>'+
+      '<td>'+delivery(x)+'</td>'+(!ADS?'<td class="n">'+budgetCell(x)+'</td>':'')+
+      '<td class="n">'+num(s.results)+(x.resultLabel?'<div class="muted small">'+esc(x.resultLabel)+'</div>':'')+'</td><td class="n">'+(s.costPerResult==null?"—":money(s.costPerResult))+'</td><td class="n"><b>'+money(s.spend)+'</b></td>'+
       '<td class="n">'+num(s.impressions)+'</td><td class="n">'+num(s.linkClicks)+'</td><td class="n">'+pct(s.ctr)+'</td><td class="n">'+(s.cpc?money(s.cpc):"—")+'</td>'+
-      '<td class="n"><div class="menu"><button class="ghost" onclick="menu(this)">⋯</button><div class="dd">'+actionsFor(x)+'</div></div></td></tr>';
-  });
-  h+='<tr><td></td>'+(ST.level==="ads"?'<td></td>':'')+'<td><b>Total ('+rows.length+')</b></td><td></td>'+(ST.level!=="ads"?'<td></td>':'')+'<td class="n"><b>'+num(tot.results)+'</b></td><td class="n">'+(tot.results?money(tot.spend/tot.results):"—")+'</td><td class="n"><b>'+money(tot.spend)+'</b></td><td class="n">'+num(tot.impressions)+'</td><td class="n">'+num(tot.linkClicks)+'</td><td></td><td></td><td></td></tr>';
-  $("table").innerHTML=h+'</tbody></table><div class="muted small" style="margin-top:8px">"Results" counts conversions Meta reports for the optimisation event (e.g. InitiateCheckout, or Lead from Spunkstats).</div>';
+      '<td class="n" onclick="event.stopPropagation()"><div class="menu"><button class="ghost" onclick="menu(this)">⋯</button><div class="dd">'+actionsFor(x)+'</div></div></td></tr>';
+  };
+  var live=rows.filter(isLive), off=rows.filter(function(x){ return !isLive(x)&&x.effective!=="ARCHIVED"; }), arch=rows.filter(function(x){ return x.effective==="ARCHIVED"; });
+  var sect=function(list,label,color){ if(!list.length) return "";
+    return '<tr class="sect"><td colspan="'+cols+'"><span class="dot" style="background:'+color+'"></span>'+label+' · '+list.length+'</td></tr>'+list.map(rowHtml).join("")+totRow(list,label+" total","sub"); };
+  h+=sect(live,"Live","#16a34a")+sect(off,"Paused / off","#a1a1aa")+sect(arch,"Archived","#d4d4d8");
+  h+=totRow(rows,"All "+kind+" ("+rows.length+")","");
+  $("table").innerHTML=h+'</tbody></table><div class="muted small" style="margin-top:8px">'+(!ADS?"Click a row to see its "+next+". ":"")+'"Results" counts only the event each ad set optimises for (shown under the number), the same as Ads Manager.</div>';
 }
 function actionsFor(x){
   var b=function(fn,label,cls){ return '<button class="'+(cls||"")+'" onclick="'+fn+'(\''+x.id+'\')">'+label+'</button>'; };

@@ -19,15 +19,16 @@ const SERVE = process.argv.includes("--serve");
 const ACC = "1234567";
 const objs = {
   "111": { type: "campaign", id: "111", account_id: ACC, name: "SRF – Compare", status: "ACTIVE", effective_status: "ACTIVE", objective: "OUTCOME_SALES", daily_budget: "2000", special_ad_categories: ["FINANCIAL_PRODUCTS_SERVICES"], start_time: "2026-11-10T00:00:00+0000" },
-  "222": { type: "adset", id: "222", account_id: ACC, campaign_id: "111", name: "US – FB+IG+AN", status: "ACTIVE", effective_status: "ACTIVE", optimization_goal: "OFFSITE_CONVERSIONS", billing_event: "IMPRESSIONS",
+  "222": { type: "adset", id: "222", account_id: ACC, campaign_id: "111", name: "US – FB+IG+AN", status: "ACTIVE", effective_status: "ACTIVE", optimization_goal: "OFFSITE_CONVERSIONS", billing_event: "IMPRESSIONS", promoted_object: { pixel_id: "1637515158103742", custom_event_type: "LEAD" },
     targeting: { geo_locations: { countries: ["US"] }, age_min: 18, age_max: 65, publisher_platforms: ["facebook", "instagram", "audience_network"], audience_network_positions: ["classic"] }, start_time: "2026-11-10T00:00:00+0000" },
   "333": { type: "ad", id: "333", account_id: ACC, campaign_id: "111", adset_id: "222", name: "Age buttons v1", status: "ACTIVE", effective_status: "ACTIVE",
-    creative: { id: "444", thumbnail_url: "", object_story_spec: { link_data: { link: "https://smartratefind.com/compare-auto-insurance" } }, url_tags: "" } },
+    creative: { id: "444", thumbnail_url: "", body: "Compare car insurance quotes in about a minute.", title: "Same car. Lower rate.", call_to_action_type: "LEARN_MORE", object_story_spec: { link_data: { link: "https://smartratefind.com/compare-auto-insurance" } }, url_tags: "" } },
+  "112": { type: "campaign", id: "112", account_id: ACC, name: "SRF – Old WhatsApp", status: "PAUSED", effective_status: "PAUSED", objective: "OUTCOME_ENGAGEMENT", special_ad_categories: [] },
   "999": { type: "campaign", id: "999", account_id: "7777777", name: "Someone else's", status: "PAUSED" },
 };
 const calls = [];
 let seq = 5000;
-const ins = { data: [{ spend: "41.20", impressions: "9100", reach: "7000", clicks: "180", inline_link_clicks: "120", ctr: "1.98", cpc: "0.34", cpm: "4.5", actions: [{ action_type: "offsite_conversion.fb_pixel_custom", value: "9" }] }] };
+const ins = { data: [{ spend: "41.20", impressions: "9100", reach: "7000", clicks: "180", inline_link_clicks: "120", ctr: "1.98", cpc: "0.34", cpm: "4.5", actions: [{ action_type: "offsite_conversion.fb_pixel_custom", value: "9" }, { action_type: "lead", value: "1" }, { action_type: "offsite_conversion.fb_pixel_lead", value: "1" }, { action_type: "onsite_web_lead", value: "1" }, { action_type: "offsite_lead_add_20_s_calls", value: "1" }] }] };
 function readAll(req) { return new Promise((r) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); }); }
 const graph = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"); const p = u.pathname.replace(/^\/v\d+\.\d+/, "").replace(/^\/+/, "");
@@ -109,6 +110,8 @@ await t("page renders with header", async () => { const h = await (await fetch(B
 await t("account + edit permission", async () => { const r = await get("/api/admin/meta/account"); assert.ok(r.ok, r.error); assert.equal(r.account.currency, "USD"); assert.equal(r.account.canEdit, true); });
 await t("assets: pixels, conversions, pages", async () => { const r = await get("/api/admin/meta/assets"); assert.ok(r.ok, r.error); assert.equal(r.pixels.length, 1); assert.equal(r.conversions[0].name, "OfferClick"); assert.equal(r.pages[0].instagram.username, "smartratefind"); });
 await t("list campaigns with budget in dollars and stats", async () => { const r = await get("/api/admin/meta/list?level=campaigns&preset=last_7d"); assert.ok(r.ok, r.error); const c = r.items.find((x) => x.id === "111"); assert.equal(c.dailyBudget, 20); assert.equal(c.stats.spend, 41.2); assert.equal(c.stats.results, 9); assert.ok(!r.items.some((x) => x.id === "999")); });
+await t("results count one conversion once (Lead filed under 4 action types = 1)", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111&preset=last_7d"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "222"); assert.equal(a.stats.results, 1); assert.equal(a.resultLabel, "Leads"); });
+await t("ads level: creative copy and parent's result type", async () => { const r = await get("/api/admin/meta/list?level=ads&parent=222&preset=last_7d"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "333"); assert.equal(a.creative.title, "Same car. Lower rate."); assert.equal(a.creative.cta, "learn more"); assert.equal(a.stats.results, 1); });
 await t("list ad sets with targeting summary", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111"); assert.ok(r.ok, r.error); assert.deepEqual(r.items[0].targeting.placements.platforms, ["facebook", "instagram", "audience_network"]); });
 await t("list ads with link", async () => { const r = await get("/api/admin/meta/list?level=ads&parent=222"); assert.ok(r.ok, r.error); assert.ok(r.items[0].creative.link.includes("compare-auto-insurance")); });
 await t("start needs confirm", async () => { const r = await post("/api/admin/meta/action", { id: "333", action: "start" }); assert.equal(r.ok, false); assert.match(r.error, /confirm/i); });
