@@ -35,6 +35,12 @@ const graph = http.createServer(async (req, res) => {
   const body = await readAll(req);
   const ctype = req.headers["content-type"] || "";
   const form = ctype.includes("urlencoded") ? Object.fromEntries(new URLSearchParams(body.toString())) : {};
+  if (p.startsWith("v1beta/models/")) {   // fake Gemini for AI suggestions
+    const g = JSON.parse(body.toString() || "{}"); calls.push({ m: "GEMINI", p, sys: (g.systemInstruction || {}).parts, user: ((g.contents || [])[0] || {}).parts });
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ verdict: "One lead so far at a high cost.", fixes: [{ title: "Test a new hook", why: "CTR is low." }],
+      copies: [{ headline: "Compare Before You Renew", primaryText: "See quotes from top insurers in about a minute.", description: "Free to compare", angle: "renewal" }, { headline: "A", primaryText: "B", description: "", angle: "x" }, { headline: "C", primaryText: "D", description: "", angle: "y" }], compliance: [] }) }] } }] }));
+  }
   const tok = u.searchParams.get("access_token") || form.access_token || (ctype.includes("multipart") && body.toString("latin1").includes("good_token") ? "good_token" : "");
   const j = (code, o) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
   if (tok !== "good_token") return j(400, { error: { message: "Invalid OAuth access token" } });
@@ -94,7 +100,7 @@ await new Promise((r) => graph.listen(GPORT, r));
 const dataDir = mkdtempSync(path.join(tmpdir(), "metamgr-"));
 const srv = spawn(process.execPath, ["server.js"], { cwd: path.join(ROOT, "src/server"), stdio: ["ignore", "pipe", "pipe"],
   env: { ...process.env, DATA_DIR: dataDir, PORT: String(SPORT), ADMIN_USER: "admin", ADMIN_PASS: KEY, META_PIXEL_ID: "1111111111111111", META_CAPI_TOKEN: "", LITESTREAM_BUCKET: "",
-    META_ADS_TOKEN: "good_token", META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0` } });
+    META_ADS_TOKEN: "good_token", META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0`, GEMINI_BASE: `http://127.0.0.1:${GPORT}`, GEMINI_API_KEY: "test_gemini" } });
 let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
 for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${SPORT}/`); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
 const B = `http://127.0.0.1:${SPORT}`;
@@ -116,6 +122,17 @@ await t("page renders with header", async () => { const h = await (await fetch(B
 await t("account + edit permission", async () => { const r = await get("/api/admin/meta/account"); assert.ok(r.ok, r.error); assert.equal(r.account.currency, "USD"); assert.equal(r.account.canEdit, true); });
 await t("assets: pixels, conversions, pages", async () => { const r = await get("/api/admin/meta/assets"); assert.ok(r.ok, r.error); assert.equal(r.pixels.length, 1); assert.equal(r.conversions[0].name, "OfferClick"); assert.equal(r.pages[0].instagram.username, "smartratefind"); });
 await t("list campaigns with budget in dollars and stats", async () => { const r = await get("/api/admin/meta/list?level=campaigns&preset=last_7d"); assert.ok(r.ok, r.error); const c = r.items.find((x) => x.id === "111"); assert.equal(c.dailyBudget, 20); assert.equal(c.stats.spend, 41.2); assert.equal(c.stats.results, 9); assert.ok(!r.items.some((x) => x.id === "999")); });
+await t("custom date range asks Meta for exactly those days", async () => {
+  const r = await get("/api/admin/meta/list?level=campaigns&preset=custom&since=2026-11-01&until=2026-11-10"); assert.ok(r.ok, r.error);
+  const c = calls.filter((x) => x.p === `act_${ACC}/campaigns`).pop(); assert.ok(c, "listed");
+  const bad = await get("/api/admin/meta/list?level=campaigns&preset=custom&since=nope&until=2026-11-10"); assert.ok(!bad.ok); assert.match(bad.error, /start and an end/); });
+await t("AI suggestions for an ad: sends its copy and numbers, returns fixes and 3 copies", async () => {
+  const r = await post("/api/admin/meta/suggest", { id: "333", preset: "last_7d" }); assert.ok(r.ok, r.error);
+  assert.equal(r.copies.length, 3); assert.equal(r.fixes[0].title, "Test a new hook");
+  const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(JSON.stringify(g.user), /Old headline|Same car/); assert.match(JSON.stringify(g.sys), /Special Ad Category/); });
+await t("AI suggestions for an ad set: no copies, children included", async () => {
+  const r = await post("/api/admin/meta/suggest", { id: "222", preset: "last_7d" }); assert.ok(r.ok, r.error); assert.equal(r.copies.length, 0);
+  const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(JSON.stringify(g.user), /children/); });
 await t("results count one conversion once (Lead filed under 4 action types = 1)", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111&preset=last_7d"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "222"); assert.equal(a.stats.results, 1); assert.equal(a.resultLabel, "Leads"); });
 await t("ads level: creative copy and parent's result type", async () => { const r = await get("/api/admin/meta/list?level=ads&parent=222&preset=last_7d"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "333"); assert.equal(a.creative.title, "Same car. Lower rate."); assert.equal(a.creative.cta, "learn more"); assert.equal(a.stats.results, 1); });
 await t("list ad sets with targeting summary", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111"); assert.ok(r.ok, r.error); assert.deepEqual(r.items[0].targeting.placements.platforms, ["facebook", "instagram", "audience_network"]); });

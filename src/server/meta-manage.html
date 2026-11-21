@@ -90,8 +90,8 @@
       <div class="sp"></div>
       <select id="preset" style="width:auto">
         <option value="today">Today</option><option value="yesterday">Yesterday</option><option value="last_7d" selected>Last 7 days (incl. today)</option>
-        <option value="last_14d">Last 14 days (incl. today)</option><option value="last_30d">Last 30 days (incl. today)</option><option value="maximum">All time</option>
-      </select>
+        <option value="last_14d">Last 14 days (incl. today)</option><option value="last_30d">Last 30 days (incl. today)</option><option value="maximum">All time</option><option value="custom">Custom…</option>
+      </select><span id="customRange" style="display:none;gap:6px;align-items:center"><input type="date" id="cSince" style="width:auto"><span class="muted small">to</span><input type="date" id="cUntil" style="width:auto"><button onclick="applyCustom()">Apply</button></span>
       <button onclick="openLog()">Change log</button>
       <button onclick="reload()">Refresh</button>
       <button class="primary" id="newBtn" onclick="newFlow()">+ New campaign</button>
@@ -112,7 +112,7 @@
 
 <script>
 (function(){
-var ST={acct:null,assets:null,level:"campaigns",parent:"",trail:[],items:[],preset:"last_7d"};
+var ST={acct:null,assets:null,level:"campaigns",parent:"",trail:[],items:[],preset:"last_7d",since:"",until:""};
 var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function money(n){ if(n==null||isNaN(n)) return "—"; var c=(ST.acct&&ST.acct.currency)||"USD"; try{return Number(n).toLocaleString("en-US",{style:"currency",currency:c,maximumFractionDigits:2});}catch(e){return c+" "+Number(n).toFixed(2);} }
@@ -150,7 +150,17 @@ async function boot(){
   }
 }
 window.reload=function(){ load(); };
-$("preset").onchange=function(){ ST.preset=this.value; load(); };
+function ymd(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+$("preset").onchange=function(){
+  var cr=$("customRange");
+  if(this.value==="custom"){ cr.style.display="inline-flex"; var t=new Date(); if(!$("cUntil").value) $("cUntil").value=ymd(t); if(!$("cSince").value) $("cSince").value=ymd(new Date(t.getTime()-6*86400000)); $("cSince").max=$("cUntil").max=ymd(t); return; }
+  cr.style.display="none"; ST.preset=this.value; load();
+};
+window.applyCustom=function(){
+  var a=$("cSince").value, b=$("cUntil").value; if(!a||!b){ toast("Pick a start and an end date.","warn"); return; }
+  if(a>b){ var x=a; a=b; b=x; $("cSince").value=a; $("cUntil").value=b; }
+  ST.preset="custom"; ST.since=a; ST.until=b; load();
+};
 $("filter").oninput=render; $("show").onchange=render;
 
 /* ---------- list ---------- */
@@ -158,7 +168,7 @@ async function load(){
   $("table").innerHTML='<div class="empty">Loading…</div>';
   renderCrumbs();
   try{
-    var j=await api("list?level="+ST.level+"&parent="+encodeURIComponent(ST.parent)+"&preset="+ST.preset);
+    var j=await api("list?level="+ST.level+"&parent="+encodeURIComponent(ST.parent)+"&preset="+ST.preset+(ST.preset==="custom"?"&since="+ST.since+"&until="+ST.until:""));
     ST.items=j.items; render();
   }catch(e){ $("table").innerHTML='<div class="empty">'+esc(e.message)+'</div>'; }
 }
@@ -229,7 +239,7 @@ function render(){
 }
 function actionsFor(x){
   var b=function(fn,label,cls){ return '<button class="'+(cls||"")+'" onclick="'+fn+'(\''+x.id+'\')">'+label+'</button>'; };
-  var h=(ST.level==="ads"?b("editAdDlg","Edit ad (picture, text, link)"):"")+b("renameDlg","Rename");
+  var h=b("suggestDlg","✨ AI suggestions")+(ST.level==="ads"?b("editAdDlg","Edit ad (picture, text, link)"):"")+b("renameDlg","Rename");
   if(ST.level!=="ads") h+=b("budgetDlg","Edit budget")+b("scheduleDlg","Schedule");
   if(ST.level==="adsets") h+=b("targetDlg","Targeting &amp; placements");
   h+=b("copyDlg","Duplicate");
@@ -311,6 +321,35 @@ window.editAdReview=function(){
   var x=item(EA.id), keep=d;
   confirmBox("Save changes to this ad?",esc(x.name)+'<br>Meta will <b>review the ad again</b> and its <b>learning resets</b>, the same as editing in Ads Manager. It keeps its on/off status, budget and targeting.',rows,
     function(){ return post("edit-ad",body).then(function(){ return "Ad updated. It's back in review with Meta."; }); },"Save changes");
+};
+/* AI SUGGESTIONS: Gemini looks at this item's numbers for the chosen dates (and an ad's picture and copy) and returns
+   fixes plus three compliant copy versions; "Use this" opens Edit ad with that copy filled in, reviewed before saving. */
+var SUG=null;
+window.suggestDlg=async function(id){
+  var x=item(id);
+  modal('<h2>✨ AI suggestions</h2><div class="muted">'+esc(x.name)+'</div><div class="empty" style="padding:28px 0">Gemini is looking at '+(ST.level==="ads"?"the picture, the copy and the numbers":"the numbers")+'… about 10–20 seconds.</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>');
+  try{
+    var r=await post("suggest",{id:id,preset:ST.preset,since:ST.since,until:ST.until});
+    SUG={id:id,data:r};
+    var h='<h2>✨ AI suggestions</h2><div class="muted">'+esc(x.name)+' · '+esc($("preset").selectedOptions[0].text)+(r.sawImage?" · picture read":"")+'</div>'+
+      '<div class="banner ok" style="margin-top:12px">'+esc(r.verdict||"")+'</div>';
+    if(r.compliance&&r.compliance.length) h+='<h3 style="margin:14px 0 6px;font-size:.95rem">⚠️ Could get rejected</h3><ul style="margin:0 0 0 18px;padding:0">'+r.compliance.map(function(c){return '<li style="margin:4px 0">'+esc(c)+'</li>';}).join("")+'</ul>';
+    if(r.fixes&&r.fixes.length) h+='<h3 style="margin:14px 0 6px;font-size:.95rem">What to change</h3>'+r.fixes.map(function(f,i){return '<div style="margin:8px 0"><b>'+(i+1)+'. '+esc(f.title)+'</b><div class="muted small" style="margin-top:2px">'+esc(f.why)+'</div></div>';}).join("");
+    if(r.copies&&r.copies.length) h+='<h3 style="margin:16px 0 6px;font-size:.95rem">New copy to try</h3>'+r.copies.map(function(c,i){
+      return '<div style="border:1px solid var(--line,#e4e4e7);border-radius:10px;padding:12px 14px;margin:8px 0"><div class="muted small">'+esc(c.angle||"")+'</div>'+
+        '<div style="font-weight:800;margin-top:4px">'+esc(c.headline)+'</div><div style="margin-top:4px">'+esc(c.primaryText)+'</div>'+(c.description?'<div class="muted small" style="margin-top:4px">'+esc(c.description)+'</div>':'')+
+        '<div style="margin-top:8px"><button onclick="useCopy('+i+')">Use this → Edit ad</button></div></div>'; }).join("");
+    h+='<div class="muted small" style="margin-top:12px">Suggestions by '+esc(r.model||"Gemini")+'. Nothing changes until you choose to edit and save. Check numbers in Ads Manager before big budget moves.</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>';
+    modal(h);
+  }catch(e){
+    modal('<h2>✨ AI suggestions</h2><div class="banner bad" style="margin-top:12px">'+esc(e.message)+'</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>');
+  }
+};
+window.useCopy=function(i){
+  var c=SUG&&SUG.data.copies[i]; if(!c) return;
+  EA=null; editAdDlg(SUG.id); if(!EA||EA.id!==SUG.id) return;
+  var o=EA.orig;
+  editAdForm({text:c.primaryText||o.text,head:c.headline||o.head,desc:c.description!=null?c.description:o.desc,link:o.link,cta:o.cta,tags:o.tags});
 };
 window.renameDlg=function(id){
   var x=item(id);

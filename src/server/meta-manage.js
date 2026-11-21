@@ -41,6 +41,36 @@ const isId = (v) => /^\d{1,25}$/.test(String(v || ""));
 
 class MetaError extends Error {}
 
+/* ---------- Gemini, for AI suggestions ---------- */
+async function geminiJson({ key, model, system, parts, maxTokens = 2500 }) {
+  const base = process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com";
+  const url = base + "/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
+  let last;
+  for (const extra of [{ thinkingConfig: { thinkingBudget: 0 } }, { maxOutputTokens: maxTokens * 3 }]) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(60000),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }],
+        generationConfig: { temperature: 0.5, maxOutputTokens: maxTokens, responseMimeType: "application/json", ...extra } }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { last = new Error("Gemini " + r.status + ": " + clip(j.error && j.error.message, 200)); if (r.status === 400 && /think/i.test(last.message)) continue; throw last; }
+    const cand = (j.candidates || [])[0] || {};
+    const text = ((cand.content || {}).parts || []).filter((x) => !x.thought).map((x) => x.text || "").join("").trim();
+    if (!text || cand.finishReason === "MAX_TOKENS") { last = new Error("Gemini's answer came back unfinished. Try again."); continue; }
+    try { return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { last = new Error("Gemini's answer wasn't readable. Try again."); }
+  }
+  throw last;
+}
+const SUGGEST_SYSTEM = `You are a senior Meta (Facebook/Instagram) ads strategist for SmartRateFind, a US car insurance COMPARISON site.
+The business is affiliate lead generation: a visitor taps an age button on our landing page, goes to a partner (FastInsureRates) and
+we are paid about $20 for each completed partner form ("Lead" in Meta). InitiateCheckout = a tap through to the partner.
+The campaign runs in Meta's Special Ad Category "Financial products and services": no age, gender or ZIP targeting, minimum 15-mile radius.
+HARD RULES for any copy you write: never assert or imply the viewer's personal attributes ("you're over 50", "your credit", "your rate is"),
+no invented savings figures or percentages, no "free money"/government-program framing, no fake urgency, no brand names of insurers,
+no word salad. Plain American English, short lines, one clear promise per ad. Headline up to 40 characters, primary text up to 125
+characters before "See more", description up to 30 characters. Judge performance on cost per lead, landing page views per link click
+and CTR (link). If the data is too thin to judge, say so plainly instead of guessing.
+Answer ONLY as JSON: {"verdict": "one sentence on how it is doing and why", "fixes": [{"title": "short action", "why": "one or two sentences tied to the numbers or the creative"}], "copies": [{"headline": "...", "primaryText": "...", "description": "...", "angle": "what this version tests"}], "compliance": ["any line in the CURRENT ad that risks rejection, with the reason"]}
+Give 3 to 5 fixes, exactly 3 copies (only when the item is an ad; otherwise an empty list), and an empty compliance list if nothing is risky.`;
+
 export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
   db.exec(`CREATE TABLE IF NOT EXISTS meta_changes (
     id TEXT PRIMARY KEY, at TEXT NOT NULL, action TEXT, object_id TEXT, object_name TEXT, level TEXT,
@@ -194,7 +224,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
       excludedRegions: (x.regions || []).map((r) => ({ key: String(r.key), name: r.name || String(r.key) })),
       ageMin: t.age_min || 18, ageMax: t.age_max || 65, genders: t.genders || [], placements: placementsOf(t) };
   }
-  async function list(level, parent, preset) {
+  async function list(level, parent, preset, since, until) {
     if (!LEVELS[level]) throw new MetaError("Unknown level.");
     const a = await account();
     if (level !== "campaigns") await owned(parent);
@@ -205,7 +235,14 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
        an explicit range ending today, in the ad account's own timezone. today / yesterday / maximum stay presets. */
     const N = { last_7d: 7, last_14d: 14, last_30d: 30 }[p];
     let range = "date_preset(" + p + ")";
-    if (N) {
+    const YMD = /^\d{4}-\d{2}-\d{2}$/;
+    if (preset === "custom") {
+      // a picked range (owner, 2026-11-21: "need a custom date selector"); inclusive days in the ad account's timezone
+      if (!YMD.test(since || "") || !YMD.test(until || "")) throw new MetaError("Pick a start and an end date.");
+      if (since > until) [since, until] = [until, since];
+      if (Date.parse(until) - Date.parse(since) > 1100 * 86400000) throw new MetaError("Pick a range of three years or less.");
+      range = "time_range(" + JSON.stringify({ since, until }) + ")";
+    } else if (N) {
       const tz = a.timezone_name || "UTC";
       const day = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
       range = "time_range(" + JSON.stringify({ since: day(Date.now() - (N - 1) * 86400000), until: day(Date.now()) }) + ")";
@@ -484,6 +521,44 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     } catch (e) { log({ ...entry, after: { text, headline, link: link.toString(), media }, ok: false, error: e.message }); throw e; }
   }
 
+  /* AI SUGGESTIONS (owner, 2026-11-21: "add AI suggestions in ads to make it better"). Gemini reads the item's own numbers
+     for the chosen range (and, for an ad, its picture and copy) and answers with fixes and three compliant copy versions. */
+  async function suggest(b) {
+    const key = getSetting("gemini_api_key") || process.env.GEMINI_API_KEY || "";
+    if (!key) throw new MetaError("Add a Gemini key first (Insights → Ads & creatives → Creative predictor), then try again.");
+    const model = getSetting("strategist_model") || "gemini-3.5-flash";
+    const o = await owned(b.id);
+    const level = o.type === "campaign" ? "campaigns" : o.type === "adset" ? "adsets" : "ads";
+    const parent = o.type === "campaign" ? "" : o.type === "adset" ? o.campaign_id : o.adset_id;
+    const rows = await list(level, parent, b.preset || "last_7d", b.since || "", b.until || "");
+    const me = rows.find((r) => r.id === o.id);
+    if (!me) throw new MetaError("Couldn't read this item's numbers.");
+    const facts = { level: o.type, name: me.name, status: me.status, delivery: me.effective, objective: me.objective, optimization: me.optimization,
+      resultType: me.resultLabel, budget: me.dailyBudget ? me.dailyBudget + " a day" : me.lifetimeBudget ? me.lifetimeBudget + " lifetime" : "", currency: (await account()).currency,
+      range: b.preset === "custom" ? b.since + " to " + b.until : b.preset || "last_7d", stats: me.stats, targeting: me.targeting || null };
+    if (o.type !== "ad") {
+      const kids = await list(o.type === "campaign" ? "adsets" : "ads", o.id, b.preset || "last_7d", b.since || "", b.until || "").catch(() => []);
+      facts.children = kids.slice(0, 15).map((k) => ({ name: k.name, status: k.status, stats: k.stats, copy: k.creative ? { headline: k.creative.title, text: k.creative.body } : undefined }));
+    } else if (me.creative) {
+      facts.creative = { headline: me.creative.title, primaryText: me.creative.body, description: me.creative.description, button: me.creative.cta, link: me.creative.link, video: me.creative.video };
+    }
+    const parts = [{ text: "Item to review (JSON):\n" + JSON.stringify(facts) }];
+    const img = me.creative && (me.creative.image || me.creative.thumb);
+    if (img) {
+      try {
+        const r = await fetch(img, { signal: AbortSignal.timeout(12000) });
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (r.ok && buf.length < 4e6) parts.push({ text: "The ad's picture:" }, { inline_data: { mime_type: (r.headers.get("content-type") || "image/jpeg").split(";")[0], data: buf.toString("base64") } });
+      } catch {}
+    }
+    const out = await geminiJson({ key, model, system: SUGGEST_SYSTEM, parts });
+    const arr = (x) => (Array.isArray(x) ? x : []);
+    return { ok: true, level: o.type, verdict: clip(out.verdict, 400),
+      fixes: arr(out.fixes).slice(0, 6).map((f) => ({ title: clip(f.title, 120), why: clip(f.why, 500) })),
+      copies: o.type === "ad" ? arr(out.copies).slice(0, 3).map((c) => ({ headline: clip(c.headline, 255), primaryText: clip(c.primaryText, 2000), description: clip(c.description, 255), angle: clip(c.angle, 200) })) : [],
+      compliance: arr(out.compliance).slice(0, 6).map((x) => clip(x, 300)), model, sawImage: parts.length > 1 };
+  }
+
   async function searchRegions(q) {
     const r = await call("GET", "search", { type: "adgeolocation", location_types: ["region"], country_code: "US", q: clip(q, 60), limit: 15 });
     return (r.data || []).map((x) => ({ key: String(x.key), name: x.name }));
@@ -514,7 +589,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     try {
       if (method === "GET" && route === "account") { const a = await account(q.get("fresh") === "1"); return ok({ ok: true, account: a }), true; }
       if (method === "GET" && route === "assets") return ok({ ok: true, ...(await assets()) }), true;
-      if (method === "GET" && route === "list") return ok({ ok: true, items: await list(q.get("level") || "campaigns", q.get("parent") || "", q.get("preset") || "last_7d") }), true;
+      if (method === "GET" && route === "list") return ok({ ok: true, items: await list(q.get("level") || "campaigns", q.get("parent") || "", q.get("preset") || "last_7d", q.get("since") || "", q.get("until") || "") }), true;
       if (method === "GET" && route === "regions") return ok({ ok: true, items: await searchRegions(q.get("q") || "") }), true;
       if (method === "GET" && route === "changes") {
         const rows = db.prepare("SELECT at, action, object_id, object_name, level, before, after, ok, error FROM meta_changes ORDER BY at DESC LIMIT 200").all()
@@ -529,6 +604,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
         if (route === "adset") return ok(await createAdset(b, ip)), true;
         if (route === "ad") return ok(await createAd(b, ip)), true;
         if (route === "edit-ad") return ok(await editAd(b, ip)), true;
+        if (route === "suggest") return ok(await suggest(b)), true;
       }
       send(res, 404, { ok: false, error: "not found" }); return true;
     } catch (e) {
