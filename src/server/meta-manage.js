@@ -172,7 +172,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
   // ---- reads -------------------------------------------------------------------------------
   const actionCount = (arr, types) => (arr || []).filter((x) => types.some((t) => x.action_type === t || x.action_type.endsWith("." + t) || x.action_type.includes(t)))
     .reduce((s, x) => s + Number(x.value || 0), 0);
-  /* "Results" = the ONE event the ad set optimises for, like Ads Manager. Meta files a single conversion under several
+  /* "Results" = filled Leads, each counted once (see pickResults). Meta files a single conversion under several
      action types at once (a Lead shows as lead, offsite_conversion.fb_pixel_lead, onsite_web_lead, omni_... all = 1),
      so adding types together counted one sale as 2-4 (owner, 2026-11-21: "it shows 4 results, Meta shows 1"). */
   const PIXEL_EVENT = { LEAD: "lead", PURCHASE: "purchase", INITIATED_CHECKOUT: "initiate_checkout", COMPLETE_REGISTRATION: "complete_registration",
@@ -193,11 +193,25 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     if (opt === "THRUPLAY") return { keys: ["video_view"], label: "video_view" };
     return null;
   }
-  // first matching alias wins, never a sum; with no known goal fall back to the largest of the common conversion types
+  /* Results = filled leads only (owner, 2026-11-21: "only show accurate results, i.e. when a lead is filled"). The old
+     fallback for a row with no goal of its own took the largest of Lead / Purchase / InitiateCheckout / custom events,
+     so a campaign (Meta keeps the goal on its ad sets) showed an age tap as a result: Broad said 1 while its ad set
+     said 0 Leads. Now an ad set optimising for a pixel Lead or an instant form counts that event, and every other
+     goal (traffic, engagement, checkout, custom conversion) or none counts the Leads Meta credits it with, never taps,
+     checkouts, custom events or clicks (those have their own columns). A campaign row (no goal of its own) counts its
+     website Leads plus its instant-form Leads: the two never overlap, so a campaign = the sum of its ad sets. */
+  const LEAD_ONLY = { keys: ["offsite_conversion.fb_pixel_lead", "onsite_conversion.lead_grouped", "lead"], label: "lead" };
+  const leadGoal = (rt) => (rt && (rt.label === "lead" || rt.label === "onsite_lead") ? rt : LEAD_ONLY);
   function pickResults(actions, rt) {
     const get = (k) => { const a = (actions || []).find((x) => x.action_type === k); return a ? Number(a.value || 0) : null; };
-    if (rt) { for (const k of rt.keys) { const v = get(k); if (v != null) return v; } return 0; }
-    return Math.max(0, ...["offsite_conversion.fb_pixel_lead", "offsite_conversion.fb_pixel_purchase", "offsite_conversion.fb_pixel_initiate_checkout", "offsite_conversion.fb_pixel_custom"].map((k) => get(k) || 0));
+    rt = leadGoal(rt);
+    if (rt === LEAD_ONLY) {
+      const web = get("offsite_conversion.fb_pixel_lead"), form = get("onsite_conversion.lead_grouped");
+      return web != null || form != null ? (web || 0) + (form || 0) : (get("lead") || 0);
+    }
+    // the ad set's own Lead goal: first matching alias wins, never a sum (one Lead is filed under several types)
+    for (const k of rt.keys) { const v = get(k); if (v != null) return v; }
+    return 0;
   }
   function shapeInsights(ins, rt) {
     const i = (ins && ins.data && ins.data[0]) || {};
@@ -251,7 +265,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     // what each row's "Results" means: its own promoted object (campaign, ad set); an ad uses its ad set's
     let parentGoal = null;
     if (level === "ads") { try { const as = await call("GET", parent, { fields: "promoted_object,optimization_goal" }); parentGoal = resultTypes(as.promoted_object, as.optimization_goal); } catch {} }
-    const rtOf = (r) => level === "ads" ? parentGoal : resultTypes(r.promoted_object, r.optimization_goal);
+    const rtOf = (r) => leadGoal(level === "ads" ? parentGoal : resultTypes(r.promoted_object, r.optimization_goal));
     return rows.filter((r) => r.effective_status !== "DELETED").map((r) => ({
       id: r.id, name: r.name, status: r.status, effective: r.effective_status, objective: r.objective || "",
       dailyBudget: toMajor(r.daily_budget, a), lifetimeBudget: toMajor(r.lifetime_budget, a), budgetRemaining: toMajor(r.budget_remaining, a),

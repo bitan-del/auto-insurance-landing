@@ -23,12 +23,16 @@ const objs = {
     targeting: { geo_locations: { countries: ["US"] }, age_min: 18, age_max: 65, publisher_platforms: ["facebook", "instagram", "audience_network"], audience_network_positions: ["classic"] }, start_time: "2026-11-10T00:00:00+0000" },
   "333": { type: "ad", id: "333", account_id: ACC, campaign_id: "111", adset_id: "222", name: "Age buttons v1", status: "ACTIVE", effective_status: "ACTIVE",
     creative: { id: "444", thumbnail_url: "", body: "Compare car insurance quotes in about a minute.", title: "Same car. Lower rate.", call_to_action_type: "LEARN_MORE", object_story_spec: { page_id: "55501", link_data: { link: "https://smartratefind.com/compare-auto-insurance", message: "Old text", name: "Old headline", image_hash: "oldhash", call_to_action: { type: "LEARN_MORE", value: { link: "https://smartratefind.com/compare-auto-insurance" } } } }, url_tags: "utm_source=fb" } },
+  // today's case (2026-11-21): a campaign whose people tapped (InitiateCheckout, custom events, clicks) but filled no Lead
+  "113": { type: "campaign", id: "113", account_id: ACC, name: "SRF – Broad", status: "ACTIVE", effective_status: "ACTIVE", objective: "OUTCOME_LEADS", special_ad_categories: [], ins: "tapsOnly" },
+  "224": { type: "adset", id: "224", account_id: ACC, campaign_id: "113", name: "US – Broad traffic", status: "ACTIVE", effective_status: "ACTIVE", optimization_goal: "LINK_CLICKS", billing_event: "IMPRESSIONS", promoted_object: null, targeting: { geo_locations: { countries: ["US"] } }, ins: "tapsOnly" },
   "112": { type: "campaign", id: "112", account_id: ACC, name: "SRF – Old WhatsApp", status: "PAUSED", effective_status: "PAUSED", objective: "OUTCOME_ENGAGEMENT", special_ad_categories: [] },
   "999": { type: "campaign", id: "999", account_id: "7777777", name: "Someone else's", status: "PAUSED" },
 };
 const calls = [];
 let seq = 5000;
 const ins = { data: [{ spend: "41.20", impressions: "9100", reach: "7000", clicks: "180", inline_link_clicks: "120", ctr: "1.98", cpc: "0.34", cpm: "4.5", actions: [{ action_type: "offsite_conversion.fb_pixel_custom", value: "9" }, { action_type: "lead", value: "1" }, { action_type: "offsite_conversion.fb_pixel_lead", value: "1" }, { action_type: "onsite_web_lead", value: "1" }, { action_type: "offsite_lead_add_20_s_calls", value: "1" }] }] };
+const insBy = { tapsOnly: { data: [{ spend: "5.00", impressions: "87", clicks: "1", inline_link_clicks: "1", actions: [{ action_type: "link_click", value: "1" }, { action_type: "landing_page_view", value: "1" }, { action_type: "offsite_conversion.fb_pixel_initiate_checkout", value: "1" }, { action_type: "offsite_conversion.fb_pixel_custom", value: "3" }] }] } };
 function readAll(req) { return new Promise((r) => { const c = []; req.on("data", (d) => c.push(d)); req.on("end", () => r(Buffer.concat(c))); }); }
 const graph = http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"); const p = u.pathname.replace(/^\/v\d+\.\d+/, "").replace(/^\/+/, "");
@@ -57,7 +61,7 @@ const graph = http.createServer(async (req, res) => {
     if (seg.length === 2 && lists[seg[1]]) {
       const owner = seg[0], kind = lists[seg[1]];
       const rows = Object.values(objs).filter((o) => o.type === kind && (owner === "act_" + ACC ? o.account_id === ACC : (o.campaign_id === owner || o.adset_id === owner)));
-      return j(200, { data: rows.map((o) => ({ ...o, insights: ins })) });
+      return j(200, { data: rows.map(({ ins: which, ...o }) => ({ ...o, insights: insBy[which] || ins })) });
     }
     if (seg.length === 2 && seg[1] === "thumbnails") return j(200, { data: [{ uri: "https://example.com/t.jpg", is_preferred: true }] });
     const o = objs[seg[0]];
@@ -121,7 +125,7 @@ await t("page requires login", async () => { const r = await fetch(B + "/admin/m
 await t("page renders with header", async () => { const h = await (await fetch(B + "/admin/meta", { headers: H })).text(); assert.ok(h.includes("FERUM AI") && h.includes("Meta Ads") && h.includes("New campaign")); });
 await t("account + edit permission", async () => { const r = await get("/api/admin/meta/account"); assert.ok(r.ok, r.error); assert.equal(r.account.currency, "USD"); assert.equal(r.account.canEdit, true); });
 await t("assets: pixels, conversions, pages", async () => { const r = await get("/api/admin/meta/assets"); assert.ok(r.ok, r.error); assert.equal(r.pixels.length, 1); assert.equal(r.conversions[0].name, "OfferClick"); assert.equal(r.pages[0].instagram.username, "smartratefind"); });
-await t("list campaigns with budget in dollars and stats", async () => { const r = await get("/api/admin/meta/list?level=campaigns&preset=last_7d"); assert.ok(r.ok, r.error); const c = r.items.find((x) => x.id === "111"); assert.equal(c.dailyBudget, 20); assert.equal(c.stats.spend, 41.2); assert.equal(c.stats.results, 9); assert.ok(!r.items.some((x) => x.id === "999")); });
+await t("list campaigns with budget in dollars and stats", async () => { const r = await get("/api/admin/meta/list?level=campaigns&preset=last_7d"); assert.ok(r.ok, r.error); const c = r.items.find((x) => x.id === "111"); assert.equal(c.dailyBudget, 20); assert.equal(c.stats.spend, 41.2); assert.equal(c.stats.results, 1, "1 Lead, not the 9 custom events"); assert.equal(c.resultLabel, "Leads"); assert.ok(!r.items.some((x) => x.id === "999")); });
 await t("custom date range asks Meta for exactly those days", async () => {
   const r = await get("/api/admin/meta/list?level=campaigns&preset=custom&since=2026-11-01&until=2026-11-10"); assert.ok(r.ok, r.error);
   const c = calls.filter((x) => x.p === `act_${ACC}/campaigns`).pop(); assert.ok(c, "listed");
@@ -134,6 +138,11 @@ await t("AI suggestions for an ad set: no copies, children included", async () =
   const r = await post("/api/admin/meta/suggest", { id: "222", preset: "last_7d" }); assert.ok(r.ok, r.error); assert.equal(r.copies.length, 0);
   const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(JSON.stringify(g.user), /children/); });
 await t("results count one conversion once (Lead filed under 4 action types = 1)", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111&preset=last_7d"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "222"); assert.equal(a.stats.results, 1); assert.equal(a.resultLabel, "Leads"); });
+await t("results only count filled leads: taps, checkouts, custom events and clicks are 0", async () => {
+  const c = (await get("/api/admin/meta/list?level=campaigns&preset=today")).items.find((x) => x.id === "113");
+  assert.equal(c.stats.results, 0); assert.equal(c.stats.costPerResult, null); assert.equal(c.resultLabel, "Leads"); assert.equal(c.stats.linkClicks, 1);
+  const a = (await get("/api/admin/meta/list?level=adsets&parent=113&preset=today")).items.find((x) => x.id === "224");
+  assert.equal(a.stats.results, 0, "a traffic ad set's link click is not a result"); assert.equal(a.resultLabel, "Leads"); });
 await t("ads level: creative copy and parent's result type", async () => { const r = await get("/api/admin/meta/list?level=ads&parent=222&preset=last_7d"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "333"); assert.equal(a.creative.title, "Same car. Lower rate."); assert.equal(a.creative.cta, "learn more"); assert.equal(a.stats.results, 1); });
 await t("list ad sets with targeting summary", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111"); assert.ok(r.ok, r.error); assert.deepEqual(r.items[0].targeting.placements.platforms, ["facebook", "instagram", "audience_network"]); });
 await t("list ads with link", async () => { const r = await get("/api/admin/meta/list?level=ads&parent=222"); assert.ok(r.ok, r.error); assert.ok(r.items[0].creative.link.includes("compare-auto-insurance")); });
