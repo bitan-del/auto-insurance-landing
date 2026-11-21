@@ -35,7 +35,8 @@
     var L=null,opt=navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);
     function hint(h){try{var l=document.createElement("link");l.rel="preconnect";l.href="https://"+h;document.head.appendChild(l);}catch(e){}}
     var WA=!!window.SRF_WA;   // WhatsApp visitors get the WhatsApp shortlink (b); others the Facebook one (a)
-    try{fetch("/api/landing-offer"+(WA?"?ch=wa":"")).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
+    // lp: this page can have its own partner link, set on admin Home > Partner links (else it follows the main link)
+    try{fetch("/api/landing-offer?lp=%2Fcompare-car-rates"+(WA?"&ch=wa":"")).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
     function ck(n){var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+n+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}
     return function(params){
       if(WA){try{params.set("ch","wa");}catch(e){}}

@@ -165,6 +165,9 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - Same card, top: Master swap sends every live partner link (main + WhatsApp + each offers button) to one link; the state
   before is kept in `partner_link_master` and "Swap all back" restores each exactly (a second master swap keeps the first
   "before"; single links changed during a master swap are put back too).
+- /compare-car-rates can have its own partner link (row "own page link", id `page-ccr`, settings `partner_link:page-ccr`):
+  the page fetches /api/landing-offer?lp=/compare-car-rates and taps carry lp, so `offerForPage()` uses its saved link
+  (a + optional WhatsApp b), else the main link ("follows the main link"). Included in master swap.
 
 ## Behavior rules
 - Verify every change locally (desktop 1440 + mobile 375, no sideways scroll) and run the tests before committing.

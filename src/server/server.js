@@ -27589,6 +27589,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .pl-grp td{padding-top:12px!important;font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border-bottom:0!important}
   .pl-sel td{background:var(--bg)}
   .pl-tag{display:inline-block;font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;background:var(--ink);color:#fff;border-radius:6px;padding:1px 6px;vertical-align:1px}
+  .pl-tag.pg{background:#1f8a4c}
   .pl-edit{border:1px solid var(--line-2);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
   .pl-edit-h{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
   .pl-master{border:1px dashed var(--line-2);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;background:var(--bg);margin-bottom:8px}
@@ -33169,13 +33170,14 @@ function homeCustom(){
    Below: every partner button on the offers pages (shown after the forms on Home, /auto-insurance and /get-quotes),
    with the page it is on, where it goes now (last check), clicks and form fills, Change and Swap back. */
 var PL={data:null,at:0,checks:{},msg:{},busy:false,target:"",tdata:null};
-var PL_IDS=["plA","plB","plName","plTA","plTName","plMA","plMName"];
+var PL_IDS=["plA","plB","plName","plTA","plTB","plTName","plMA","plMName"];
 function plShort(u){ return String(u||"").split("https://").join(""); }
 function plWhen(iso){ if(!iso) return ""; try{ return new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return iso; } }
 function plAgo(iso){ if(!iso) return ""; var s=Math.round((Date.now()-new Date(iso).getTime())/1000); if(s<60) return "just now"; if(s<3600) return Math.round(s/60)+" min ago"; if(s<86400) return Math.round(s/3600)+" h ago"; return plWhen(iso); }
 function plVal(id){ var x=document.getElementById(id); return x?String(x.value||"").trim():""; }
 function plMainId(){ return ((PL.data||{}).main||{}).id||""; }
-function plF(t){ return t==="_master"?{a:"plMA",b:"",n:"plMName"}:(t===plMainId()?{a:"plA",b:"plB",n:"plName"}:{a:"plTA",b:"",n:"plTName"}); }
+function plIsPage(t){ return String(t||"").indexOf("page-")===0; }
+function plF(t){ return t==="_master"?{a:"plMA",b:"",n:"plMName"}:(t===plMainId()?{a:"plA",b:"plB",n:"plName"}:(plIsPage(t)?{a:"plTA",b:"plTB",n:"plTName"}:{a:"plTA",b:"",n:"plTName"})); }
 function plKeyOf(t,vals){ var f=plF(t); return (vals[f.a]||"")+" | "+(f.b?(vals[f.b]||""):""); }
 function plKey(t){ var v={}; PL_IDS.forEach(function(id){ v[id]=plVal(id); }); return plKeyOf(t,v); }
 function plTyping(){ return PL_IDS.some(function(id){ return !!plVal(id); }); }
@@ -33213,23 +33215,25 @@ function plGoes(c){
 }
 function plMsgHtml(t){ var m=PL.msg[t]; return m?'<div class="pl-msg '+(m.ok?'ok':'err')+'">'+m.html+'</div>':''; }
 function plFormHtml(t,vals,saved){
-  var main=t===plMainId(), f=plF(t), ck=PL.checks[t], key=plKeyOf(t,vals), ready=ck&&ck.key===key&&vals[f.a];
-  return '<div class="pl-form'+(main?'':' two')+'">'+
-    '<label><span>'+(t==="_master"?'Link for every partner':(main?'New link for Facebook / Meta ads':'New link'))+'</span><input id="'+f.a+'" placeholder="https://fbt.smartratefind.com/…" autocomplete="off" oninput="plEdited(&quot;'+t+'&quot;)"></label>'+
-    (main?'<label><span>New WhatsApp link <span style="font-weight:600">(optional)</span></span><input id="plB" placeholder="Empty = use the same link" autocomplete="off" oninput="plEdited(&quot;'+t+'&quot;)"></label>':'')+
+  var main=t===plMainId(), page=plIsPage(t), f=plF(t), ck=PL.checks[t], key=plKeyOf(t,vals), ready=ck&&ck.key===key&&vals[f.a];
+  var lblA=t==="_master"?'Link for every partner':(main?'New link for Facebook / Meta ads':(page?'New link for '+esc(plNameOf(t)):'New link'));
+  var goTxt=main?'Swap on the whole site':(page?'Swap for this page':'Swap this link');
+  return '<div class="pl-form'+(f.b?'':' two')+'">'+
+    '<label><span>'+lblA+'</span><input id="'+f.a+'" placeholder="https://fbt.smartratefind.com/…" autocomplete="off" oninput="plEdited(&quot;'+t+'&quot;)"></label>'+
+    (f.b?'<label><span>New WhatsApp link <span style="font-weight:600">(optional)</span></span><input id="'+f.b+'" placeholder="Empty = use the same link" autocomplete="off" oninput="plEdited(&quot;'+t+'&quot;)"></label>':'')+
     '<label><span>Name <span style="font-weight:600">(optional)</span></span><input id="'+f.n+'" placeholder="e.g. Spunkstats offer 9282" autocomplete="off"></label></div>'+
     '<div class="pl-btns"><button class="pl-btn ghost" onclick="plTest(&quot;'+t+'&quot;)" '+(PL.busy?'disabled':'')+'>1 · Test the new link</button>'+
     (t==="_master"?'<button class="pl-btn go" data-go="_master" onclick="plMasterSwap()" '+(ready&&!PL.busy?'':'disabled')+' title="Test the link first">2 · Swap all links to this one</button>'
-      :'<button class="pl-btn go" data-go="'+t+'" onclick="plSwap(&quot;'+t+'&quot;)" '+(ready&&!PL.busy?'':'disabled')+' title="Test the link first">2 · '+(main?'Swap on the whole site':'Swap this link')+'</button>')+
-    (saved?'<a class="ah-a" style="margin-left:6px" onclick="plReset(&quot;'+t+'&quot;)">Back to the built-in link</a>':'')+'</div>'+
-    ((ck&&ck.key===key)?'<div class="pl-check">'+plCheckHtml(main?"Facebook / Meta link":"New link",ck.res.a)+(main?plCheckHtml("WhatsApp link",ck.res.b):'')+'</div>':'');
+      :'<button class="pl-btn go" data-go="'+t+'" onclick="plSwap(&quot;'+t+'&quot;)" '+(ready&&!PL.busy?'':'disabled')+' title="Test the link first">2 · '+goTxt+'</button>')+
+    (saved?'<a class="ah-a" style="margin-left:6px" onclick="plReset(&quot;'+t+'&quot;)">'+(page?'Follow the main link again':'Back to the built-in link')+'</a>':'')+'</div>'+
+    ((ck&&ck.key===key)?'<div class="pl-check">'+plCheckHtml(f.b?"Facebook / Meta link":"New link",ck.res.a)+(f.b?plCheckHtml("WhatsApp link",ck.res.b):'')+'</div>':'');
 }
 function plHistHtml(t,h){
   if(!h||!h.length) return "";
   return '<details'+(h.length<=3?' open':'')+'><summary class="ah-a" style="list-style:none">Earlier links ('+h.length+')</summary>'+
     '<table class="ah-t pl-hist" style="margin-top:6px"><thead><tr><th>Link</th><th>Used</th><th class="n">Clicks</th><th class="n">Form fills</th><th></th></tr></thead><tbody>'+
     h.map(function(x,i){ return '<tr><td><div class="pl-small">'+esc(plShort(x.a))+'</div>'+(x.b&&x.b!==x.a?'<div class="b-sub">WhatsApp: '+esc(plShort(x.b))+'</div>':'')+
-      (x.name||x.builtIn?'<div class="b-sub">'+esc(x.name||"Built-in link")+'</div>':'')+'</td>'+
+      (x.name||x.builtIn?'<div class="b-sub">'+esc(x.name||(x.follows?"Followed the main link":"Built-in link"))+'</div>':'')+'</td>'+
       '<td class="b-sub">'+(x.from?esc(plWhen(x.from)):'start')+' – '+esc(plWhen(x.to))+'</td><td class="n">'+hNum(x.clicks)+'</td><td class="n">'+hNum(x.fills)+'</td>'+
       '<td class="n"><button class="pl-btn ghost sm" onclick="plUse(&quot;'+t+'&quot;,'+i+')">Use again</button></td></tr>'; }).join("")+'</tbody></table></details>';
 }
@@ -33258,9 +33262,9 @@ function plRender(){
     :'After the car rates form (Home and /auto-insurance) people see the car rate offers page; the auto warranty and home improvement forms lead to their own offers pages.';
   var lastV="", body=rows.map(function(r){
     var g=r.verticalLabel!==lastV?'<tr class="pl-grp"><td colspan="6">'+esc(r.verticalLabel)+'</td></tr>':''; lastV=r.verticalLabel;
-    return g+'<tr'+(PL.target===r.id?' class="pl-sel"':'')+'><td><b>'+esc(r.name)+'</b>'+(r.main?' <span class="pl-tag">main link</span>':'')+(r.label!==r.name?'<div class="b-sub">shown as “'+esc(r.label)+'”</div>':'')+'</td>'+
+    return g+'<tr'+(PL.target===r.id?' class="pl-sel"':'')+'><td><b>'+esc(r.name)+'</b>'+(r.main?' <span class="pl-tag">main link</span>':'')+(r.page?' <span class="pl-tag pg">own page link</span>':'')+(r.label!==r.name?'<div class="b-sub">shown as “'+esc(r.label)+'”</div>':'')+'</td>'+
       '<td class="b-sub">'+(r.pages||[]).map(esc).join("<br>")+'</td>'+
-      '<td><div class="pl-small">'+esc(plShort(r.a))+'</div>'+(r.b&&r.b!==r.a?'<div class="b-sub">WhatsApp: '+esc(plShort(r.b))+'</div>':'')+'<div class="b-sub">'+((d.master||{}).active&&r.a===d.master.a?'<b>master swap</b>':(r.saved?'changed '+esc(plWhen(r.since)):'built-in'))+'</div></td>'+
+      '<td><div class="pl-small">'+esc(plShort(r.a))+'</div>'+(r.b&&r.b!==r.a?'<div class="b-sub">WhatsApp: '+esc(plShort(r.b))+'</div>':'')+'<div class="b-sub">'+((d.master||{}).active&&r.a===d.master.a?'<b>master swap</b>':(r.follows?'follows the main link':(r.saved?'changed '+esc(plWhen(r.since)):'built-in')))+'</div></td>'+
       '<td>'+plGoes(r.check)+(r.b&&r.b!==r.a?'<div class="b-sub" style="margin-top:4px">WhatsApp: '+(r.checkB&&r.checkB.ok?esc(r.checkB.finalHost):(r.checkB?'✕':'not checked'))+'</div>':'')+'</td>'+
       '<td class="n">'+hNum(r.clicks)+' · '+hNum(r.fills)+'</td>'+
       '<td class="n" style="white-space:nowrap"><button class="pl-btn ghost sm" onclick="plEdit(&quot;'+r.id+'&quot;)">Change</button>'+
@@ -33275,8 +33279,8 @@ function plRender(){
     var T=PL.tdata;
     if(!T||T.id!==PL.target) ed='<div class="pl-edit"><span class="b-sub">Loading…</span></div>';
     else { var tc=T.current||{};
-      ed='<div class="pl-edit" id="plEdit"><div class="pl-edit-h"><div><b>Change the link for '+esc(T.name)+'</b>'+(T.label!==T.name?' <span class="b-sub">(shown as “'+esc(T.label)+'”)</span>':'')+
-        '<div class="b-sub">Shown on '+esc((T.usedOn||[]).join(", "))+' · now '+esc(plShort(tc.a))+' · '+(tc.saved?'changed '+esc(plWhen(tc.since)):'built-in')+'</div></div>'+
+      ed='<div class="pl-edit" id="plEdit"><div class="pl-edit-h"><div><b>'+(T.page?'Own partner link for ':'Change the link for ')+esc(T.name)+'</b>'+(T.label!==T.name?' <span class="b-sub">(shown as “'+esc(T.label)+'”)</span>':'')+
+        '<div class="b-sub">Shown on '+esc((T.usedOn||[]).join(", "))+' · now '+esc(plShort(tc.a))+' · '+(tc.follows?'follows the main link':(tc.saved?'changed '+esc(plWhen(tc.since)):'built-in'))+'</div></div>'+
         '<a class="ah-a" onclick="plEdit(&quot;&quot;)">Close</a></div>'+plMsgHtml(T.id)+plFormHtml(T.id,vals,tc.saved)+plHistHtml(T.id,T.history||[])+'</div>'; }
   }
   var note='<div class="pl-note">Every swap is instant, with no deploy, and every tap records the link it went out on. '+
@@ -33350,12 +33354,14 @@ async function plSwap(t){
 }
 async function plUse(t,i,back){
   var NL=String.fromCharCode(10), h=(t===plMainId()?(PL.data.main||{}).history:((PL.tdata&&PL.tdata.id===t)?PL.tdata.history:null))||[], x=h[i]; if(!x) return;
+  if(x.follows) return plFollow(t);
   if(!confirm((back?"Swap back to the previous link for ":"Use this link again for ")+plNameOf(t)+"?"+NL+NL+x.a+(x.b&&x.b!==x.a?NL+"WhatsApp: "+x.b:""))) return;
   await plPut(t,x,back);
 }
 async function plBack(t){
   if(t===plMainId()) return plUse(t,0,true);
   var r=(((PL.data||{}).all||{}).rows||[]).filter(function(x){ return x.id===t; })[0]; if(!r||!r.prev) return;
+  if(r.prev.follows) return plFollow(t);
   if(!confirm("Swap back to the previous link for "+r.name+"?"+String.fromCharCode(10,10)+r.prev.a)) return;
   await plPut(t,r.prev,true);
 }
@@ -33366,10 +33372,11 @@ async function plPut(t,x,back){
   catch(e){ PL.msg[t===plMainId()||t===PL.target?t:"_all"]={ok:false,html:"Not swapped: "+esc(e.message||String(e))}; }
   PL.busy=false; plRender();
 }
+async function plFollow(t){ return plReset(t); }
 async function plReset(t){
-  if(!confirm("Go back to the link built into the site code for "+plNameOf(t)+"?")) return;
+  if(!confirm(plIsPage(t)?"Make "+plNameOf(t)+" follow the main link again?":"Go back to the link built into the site code for "+plNameOf(t)+"?")) return;
   PL.busy=true; plRender();
-  try{ plApply(await plPost({reset:true,id:t})); PL.msg[t]={ok:true,html:"✓ Back to the built-in link."}; }
+  try{ plApply(await plPost({reset:true,id:t})); PL.msg[t===plMainId()||t===PL.target?t:"_all"]={ok:true,html:plIsPage(t)?"✓ "+esc(plNameOf(t))+" follows the main link again.":"✓ Back to the built-in link."}; }
   catch(e){ PL.msg[t]={ok:false,html:esc(e.message||String(e))}; }
   PL.busy=false; plRender();
 }

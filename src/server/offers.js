@@ -136,6 +136,18 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     if (!sv) return o;
     return o.id === LANDING_OFFER ? { ...o, url: sv.a, urlWhatsapp: sv.b || "", warm: Array.isArray(sv.warm) ? sv.warm : [] } : { ...o, url: sv.a };
   };
+  /* PAGE LINKS (owner, 2026-11-21: "put car rates as a separate page and link"): a landing page that can have its own
+     partner link instead of the main one. Until one is saved it follows the main link; "Back" makes it follow again. */
+  const PAGE_LINKS = { "page-ccr": "/compare-car-rates" };
+  const PAGE_ID = Object.fromEntries(Object.entries(PAGE_LINKS).map(([k, v]) => [v, k]));
+  const isPageId = (id) => Object.prototype.hasOwnProperty.call(PAGE_LINKS, id);
+  const isLinkId = (id) => isPageId(id) || !!offerById(id);
+  // the main offer as a given landing page (?lp=) sends it: that page's own saved link, else the main link
+  const offerForPage = (lp) => {
+    const base = offerFor(LANDING_OFFER) || offerFor("compare");
+    const pid = PAGE_ID[String(lp || "")], sv = pid ? savedLink(pid) : null;
+    return base && sv ? { ...base, url: sv.a, urlWhatsapp: sv.b || "", warm: Array.isArray(sv.warm) ? sv.warm : [] } : base;
+  };
   const cleanLink = (v) => {
     const t = String(v || "").trim();
     if (!t) return "";
@@ -170,22 +182,34 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     keep.forEach((k) => { out[k] = m[k]; });
     setSetting("partner_link_checks", JSON.stringify(out));
   };
-  const linkStats = (urls) => {
+  const linkStats = (urls, landing) => {   // landing: count only taps from that page (a page link)
     urls = [...new Set(urls.filter(Boolean))];
     if (!urls.length) return { clicks: 0, fills: 0 };
     try {
       const r = db.prepare(`SELECT COUNT(DISTINCT c.id) clicks, COUNT(DISTINCT x.id) fills FROM ins_offer_clicks c
         LEFT JOIN ins_conversions x ON x.click_id = c.click_id AND c.click_id <> '' AND x.status <> 'rejected'
-        WHERE c.partner_url IN (${urls.map(() => "?").join(",")})`).get(...urls);
+        WHERE c.partner_url IN (${urls.map(() => "?").join(",")})${landing ? " AND c.landing = ?" : ""}`).get(...urls, ...(landing ? [landing] : []));
       return { clicks: r.clicks || 0, fills: r.fills || 0 };
     } catch { return { clicks: 0, fills: 0 }; }
   };
   const verticalOf = (id) => { for (const [vk, v] of Object.entries(VERTICALS)) if (v.offers.some((o) => o.id === id)) return vk; return ""; };
   const OFFERS_PAGE = { "auto-insurance": "/offers/auto-insurance (after the car rates form on Home and /auto-insurance)",
     "auto-warranty": "/offers/auto-warranty (after the auto warranty form)", "home-improvement": "/offers/home-improvement (after the home improvement form)" };
-  const pagesFor = (id) => (id === LANDING_OFFER ? ["/compare-car-rates", "/compare-auto-insurance", "/your-quotes (WhatsApp link)"] : [])
-    .concat(OFFERS_PAGE[verticalOf(id)] ? [OFFERS_PAGE[verticalOf(id)]] : []);
+  const pagesFor = (id) => {
+    if (isPageId(id)) return [PAGE_LINKS[id]];
+    const main = ["/compare-car-rates", "/compare-auto-insurance", "/your-quotes (WhatsApp link)"]
+      .filter((pg) => !PAGE_ID[pg] || !savedLink(PAGE_ID[pg])).map((pg) => (PAGE_ID[pg] ? pg + " (until it has its own link)" : pg));
+    return (id === LANDING_OFFER ? main : []).concat(OFFERS_PAGE[verticalOf(id)] ? [OFFERS_PAGE[verticalOf(id)]] : []);
+  };
   function linkState(id = LANDING_OFFER) {
+    if (isPageId(id)) {
+      const sv = savedLink(id), m = linkState(LANDING_OFFER).current, hist = readJson(histKey(id), []), pg = PAGE_LINKS[id];
+      const cur = sv ? { a: sv.a, b: sv.b || "", name: sv.name || "", since: sv.at || "", finalHost: sv.finalHost || "", warm: sv.warm || [], saved: true, follows: false }
+        : { a: m.a, b: m.b || "", name: "", since: "", finalHost: m.finalHost || "", warm: m.warm || [], saved: false, follows: true };
+      return { id, name: pg, label: pg, main: false, page: true, usedOn: pagesFor(id),
+        current: { ...cur, ...linkStats([cur.a, cur.b], pg) }, builtIn: { a: m.a, b: m.b || "" },
+        history: (Array.isArray(hist) ? hist : []).slice(0, 20).map((h) => ({ ...h, ...linkStats([h.a, h.b], pg) })) };
+    }
     const bi = offerById(id) || {}, sv = savedLink(id), main = id === LANDING_OFFER;
     const cur = sv ? { a: sv.a, b: main ? sv.b || "" : "", name: sv.name || "", since: sv.at || "", finalHost: sv.finalHost || "", warm: sv.warm || [], saved: true }
       : { a: bi.url || "", b: main ? bi.urlWhatsapp || "" : "", name: "", since: "", finalHost: "", warm: bi.warm || [], saved: false };
@@ -209,20 +233,27 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           a: c.a, b: c.b, saved: c.saved, since: c.since, check: ck[c.a] || null, checkB: c.b && c.b !== c.a ? ck[c.b] || null : null,
           prev: prev ? { a: prev.a, b: prev.b || "", name: prev.name || "", to: prev.to, builtIn: !!prev.builtIn } : null,
           clicks: c.clicks, fills: c.fills });
+        if (o.id === LANDING_OFFER) for (const pid of Object.keys(PAGE_LINKS)) {
+          const ps = linkState(pid), pc = ps.current, pp = ps.history[0];
+          rows.push({ id: pid, name: ps.name, label: ps.label, main: false, page: true, vertical: vk, verticalLabel: v.label, pages: ps.usedOn,
+            a: pc.a, b: pc.b, saved: pc.saved, follows: pc.follows, since: pc.since, check: ck[pc.a] || null, checkB: pc.b && pc.b !== pc.a ? ck[pc.b] || null : null,
+            prev: pp ? { a: pp.a, b: pp.b || "", name: pp.name || "", to: pp.to, builtIn: !!pp.builtIn, follows: !!pp.follows } : null,
+            clicks: pc.clicks, fills: pc.fills });
+        }
       }
     }
     const single = String(getSetting("clickout_url") || process.env.CLICKOUT_URL || "").trim();
     return { rows, formRoute: single ? { mode: "single", url: single } : { mode: "offers" } };
   }
   const plPayload = (id) => ({ main: linkState(LANDING_OFFER), all: overview(), master: masterState(), statsSince: "2026-11-21",
-    ...(id && id !== LANDING_OFFER && offerById(id) ? { target: linkState(id) } : {}) });
+    ...(id && id !== LANDING_OFFER && isLinkId(id) ? { target: linkState(id) } : {}) });
   function saveLink(id, next) {   // next = null: back to the link built into offers-data.js
     const prev = linkState(id).current, now = new Date().toISOString();
     if (next && prev.a === next.a && (prev.b || "") === (next.b || "")) return;
     let hist = readJson(histKey(id), []);
     if (!Array.isArray(hist)) hist = [];
     if (prev.a) hist.unshift({ a: prev.a, b: prev.b || "", name: prev.name || "", from: prev.since || "", to: now, builtIn: !prev.saved,
-      warm: prev.warm || [], finalHost: prev.finalHost || "" });
+      follows: isPageId(id) && !prev.saved, warm: prev.warm || [], finalHost: prev.finalHost || "" });
     setSetting(histKey(id), JSON.stringify(hist.slice(0, 20)));
     setSetting(linkKey(id), next ? JSON.stringify({ ...next, at: now }) : "");
     console.log("[partner-link] " + id + ": " + (next ? "swapped to " + next.a + (next.b ? " / " + next.b : "") : "back to the built-in link"));
@@ -243,7 +274,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       for (const r of rows) { const sv = savedLink(r.id);
         before[r.id] = sv ? { saved: true, a: sv.a, b: sv.b || "", name: sv.name || "", warm: sv.warm || [], finalHost: sv.finalHost || "" } : { saved: false }; }
     }
-    for (const r of rows) saveLink(r.id, { a: next.a, b: "", name: next.name || "Master swap", warm: r.id === LANDING_OFFER ? next.warm : [], finalHost: next.finalHost });
+    for (const r of rows) saveLink(r.id, { a: next.a, b: "", name: next.name || "Master swap", warm: r.id === LANDING_OFFER || isPageId(r.id) ? next.warm : [], finalHost: next.finalHost });
     setSetting("partner_link_master", JSON.stringify({ a: next.a, name: next.name || "", at: new Date().toISOString(), before }));
     console.log("[partner-link] master swap: " + rows.length + " links -> " + next.a);
     return rows.length;
@@ -253,7 +284,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     if (!m || !m.before) return 0;
     let n = 0;
     for (const [id, b] of Object.entries(m.before)) {
-      if (!offerById(id)) continue;
+      if (!isLinkId(id)) continue;
       saveLink(id, b && b.saved ? { a: b.a, b: b.b || "", name: b.name || "", warm: b.warm || [], finalHost: b.finalHost || "" } : null);
       n++;
     }
@@ -439,7 +470,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     /* The landing pages fetch this on load, then send the visitor straight to the partner link on tap (no stop
        at /go/compare) and pre-open connections to the hosts that link redirects through. */
     if (method === "GET" && path === "/api/landing-offer") {
-      const o = offerFor(LANDING_OFFER) || offerFor("compare");
+      const o = offerForPage(new URL(url, "http://x").searchParams.get("lp"));
       const ok = o && /^https:\/\//.test(o.url) && !isLockedOut(req);
       const pick = ok ? linkFor(o, isWaQ(new URL(url, "http://x").searchParams)) : null;
       send(res, 200, ok ? { url: pick.url, link: pick.link, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "private, no-store" });
@@ -448,7 +479,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     // GET: the redirect (fallback when the page couldn't load the link). POST ?beacon=1: record only (sendBeacon on tap).
     if ((method === "GET" || method === "POST") && (path === "/go/compare" || path === "/go/compare/")) {
       if (isLockedOut(req)) { if (method === "POST") { res.writeHead(204); res.end(); } else sendLock(res); return true; }
-      const o = offerFor(LANDING_OFFER) || offerFor("compare");
+      const o = offerForPage(new URL(url, "http://x").searchParams.get("lp"));
       if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: new URL(url, "http://x").searchParams.get("lp") === "/compare-car-rates" ? "/" : "/auto-insurance" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
       const age = ["18-34", "35-44", "45-54", "55-64", "65+"].includes(q.get("age")) ? q.get("age") : "";
@@ -578,8 +609,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         send(res, 200, { ok: true, swapped: n, ...plPayload(String(b.id || "")) }, { "Cache-Control": "no-store" });
         return true;
       }
-      const id = String(b.id || LANDING_OFFER), main = id === LANDING_OFFER;
-      if (!offerById(id)) { send(res, 400, { error: "Unknown partner." }); return true; }
+      const id = String(b.id || LANDING_OFFER), main = id === LANDING_OFFER || isPageId(id);   // main: has a WhatsApp link too
+      if (!isLinkId(id)) { send(res, 400, { error: "Unknown partner." }); return true; }
       if (b.reset === true) { saveLink(id, null); send(res, 200, { ok: true, ...plPayload(id) }, { "Cache-Control": "no-store" }); return true; }
       const a = cleanLink(b.a), w = main ? cleanLink(b.b) : "";
       if (!a) { send(res, 400, { error: "Paste the new link: a full https:// address (not a smartratefind.com page)." }); return true; }
