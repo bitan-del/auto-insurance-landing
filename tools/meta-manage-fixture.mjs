@@ -137,6 +137,16 @@ await t("AI suggestions for an ad: sends its copy and numbers, returns fixes and
 await t("AI suggestions for an ad set: no copies, children included", async () => {
   const r = await post("/api/admin/meta/suggest", { id: "222", preset: "last_7d" }); assert.ok(r.ok, r.error); assert.equal(r.copies.length, 0);
   const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(JSON.stringify(g.user), /children/); });
+await t("our Spunkstats sales are credited to campaign, ad set and ad by the ids on the click", async () => {
+  const { DatabaseSync } = await import("node:sqlite"); const sdb = new DatabaseSync(path.join(dataDir, "nutriherbs.db"));
+  const now = new Date().toISOString();
+  sdb.prepare("INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id, utm_source, utm_campaign, utm_content, ua, detail) VALUES ('ocx', ?, 'fastinsurerates', 'auto-insurance', 'cc_salex1', 'nh_x', 'fb', '111', '333', 'Mozilla', 'age 18-34')").run(now);
+  sdb.prepare("INSERT INTO ins_conversions (id, at, dedupe, click_id, network_click_id, status, payout, currency, offer, raw, ip) VALUES ('cvx', ?, 'spk:x1', 'cc_salex1', 'SPKX', 'approved', 20, 'USD', '1303', '{}', 'spunkstats-api')").run(now);
+  sdb.close();
+  const c = await get("/api/admin/meta/list?level=campaigns&preset=last_7d"); assert.ok(c.ok, c.error); assert.equal(c.items.find((x) => x.id === "111").ours.sales, 1); assert.equal(c.items.find((x) => x.id === "111").ours.payout, 20);
+  const a = await get("/api/admin/meta/list?level=adsets&parent=111&preset=last_7d"); assert.equal(a.items.find((x) => x.id === "222").ours.sales, 1);
+  const d = await get("/api/admin/meta/list?level=ads&parent=222&preset=last_7d"); assert.equal(d.items.find((x) => x.id === "333").ours.sales, 1);
+  const y = await get("/api/admin/meta/list?level=campaigns&preset=yesterday"); assert.equal(y.items.find((x) => x.id === "111").ours.sales, 0); });
 await t("results count one conversion once (Lead filed under 4 action types = 1)", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111&preset=last_7d"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "222"); assert.equal(a.stats.results, 1); assert.equal(a.resultLabel, "Leads"); });
 await t("results only count filled leads: taps, checkouts, custom events and clicks are 0", async () => {
   const c = (await get("/api/admin/meta/list?level=campaigns&preset=today")).items.find((x) => x.id === "113");

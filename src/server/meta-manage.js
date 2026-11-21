@@ -262,6 +262,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
       range = "time_range(" + JSON.stringify({ since: day(Date.now() - (N - 1) * 86400000), until: day(Date.now()) }) + ")";
     }
     const rows = await all(owner + "/" + level, { fields: LEVELS[level] + ",insights." + range + "{" + INSIGHT_FIELDS + "}" });
+    const OURS = await oursInRange(a, p, since, until, level, parent);
     // what each row's "Results" means: its own promoted object (campaign, ad set); an ad uses its ad set's
     let parentGoal = null;
     if (level === "ads") { try { const as = await call("GET", parent, { fields: "promoted_object,optimization_goal" }); parentGoal = resultTypes(as.promoted_object, as.optimization_goal); } catch {} }
@@ -284,7 +285,43 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
       })() : null,
       preview: r.preview_shareable_link || "", campaignId: r.campaign_id || "", adsetId: r.adset_id || "",
       updated: r.updated_time || "", resultLabel: (rtOf(r) && RESULT_LABEL[rtOf(r).label]) || "", stats: shapeInsights(r.insights, rtOf(r)),
-    }));
+    })).map((x) => ({ ...x, ours: oursFor(level, x) }));
+    /* OUR SALES (owner, 2026-11-22: "I got one more sale, but the Meta Ads dashboard isn't showing it"). Meta only
+       knows the sales Spunkstats manages to send it and match; one of three real sales never reached Meta. Every
+       click on our page carries the ad's campaign id (utm_campaign) and ad id (utm_content), so each Spunkstats form
+       fill is credited here to the exact campaign / ad set / ad, whatever Meta received. Counted by when the form was
+       finished, in the ad account's timezone, over the same dates as the row. */
+    function oursFor(lvl, x) {
+      const hit = lvl === "campaigns" ? OURS.byCampaign[x.id] : lvl === "ads" ? OURS.byAd[x.id] : OURS.byAdset[x.id];
+      return hit ? { sales: hit.n, payout: Math.round(hit.payout * 100) / 100 } : { sales: 0, payout: 0 };
+    }
+  }
+  async function oursInRange(a, p, since, until, level, parent) {
+    const out = { byCampaign: {}, byAd: {}, byAdset: {} };
+    if (!db) return out;
+    const tz = a.timezone_name || "UTC";
+    const day = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+    const now = Date.now(), today = day(now);
+    let from = "", to = today;
+    if (p === "custom") { from = since; to = until; }
+    else if (p === "today") from = today;
+    else if (p === "yesterday") { from = day(now - 86400000); to = from; }
+    else if (p !== "maximum") from = day(now - (({ last_7d: 7, last_14d: 14, last_30d: 30 })[p] - 1) * 86400000);
+    let rows = [];
+    try {
+      rows = db.prepare(`SELECT x.at, x.payout, c.utm_campaign camp, c.utm_content ad FROM ins_conversions x
+          JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
+          WHERE x.status <> 'rejected' AND COALESCE(c.utm_campaign,'') <> ''`).all();
+    } catch { return out; }
+    rows = rows.filter((r) => { const d = day(Date.parse(r.at)); return (!from || d >= from) && d <= to; });
+    const add = (m, k, r) => { if (!k) return; const e = m[k] || (m[k] = { n: 0, payout: 0 }); e.n++; e.payout += Number(r.payout || 0); };
+    for (const r of rows) { add(out.byCampaign, String(r.camp), r); add(out.byAd, String(r.ad || ""), r); }
+    // an ad set's sales are its ads' sales: ask Meta once which ads belong to which ad set under this campaign
+    if (level === "adsets" && rows.length) {
+      try { const ads = await all(parent + "/ads", { fields: "id,adset_id", limit: 200 });
+        for (const ad of ads) { const e = out.byAd[ad.id]; if (!e || !ad.adset_id) continue; const t = out.byAdset[ad.adset_id] || (out.byAdset[ad.adset_id] = { n: 0, payout: 0 }); t.n += e.n; t.payout += e.payout; } } catch {}
+    }
+    return out;
   }
   async function assets() {
     const a = await account();
