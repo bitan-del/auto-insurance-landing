@@ -7,7 +7,7 @@
        sends the visitor to the affiliate offer). Kept out of search results. -->
   <meta name="robots" content="noindex, nofollow">
   <title>Compare Offers · SmartRateFind</title>
-  <meta name="description" content="Compare partner offers for auto insurance, debt relief, auto warranty and home improvement. Free to compare.">
+  <meta name="description" content="Compare partner offers for car rates, auto warranty and home improvement. Free to compare.">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
   <link rel="apple-touch-icon" href="/assets/brand/favicon-192.png?v=5">
@@ -349,7 +349,7 @@
     /* Meta funnel events (team spec, 16 Nov 2026). QuoteStarted = the ZIP was accepted (step 1).
        SubmitApplication (was Lead until 2026-11-20; "Lead" is now reserved for the partner conversion Spunkstats sends) = only after the server has SAVED the finished form (step 6), once, with the saved lead's id as
        eventID so the server-side SubmitApplication (Conversions API, leads.js) is counted once with it. A partner click is
-       "InitiateCheckout" (Meta standard event; was the custom OfferClick, which this financial-services pixel restricts). Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
+       "InitiateCheckout" (Meta standard event; was the custom OfferClick until 2026-11-20). Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
     function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
     var fbQuoteStarted=false;
     function fbZipEntered(){
@@ -393,7 +393,7 @@
         <a class="flogo" href="/"><img class="brandlogo" src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="200" height="22"></a>
         <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/contact">Contact</a></nav>
       </div>
-      <p>Sponsored. SmartRateFind is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner or request a quote. Partner fees don&rsquo;t change the price an insurer quotes you, but they can affect which partners we show. Quotes, rates and any savings are provided by the insurers and vary by driver. For US residents aged 18 or older.</p>
+      <p>Sponsored. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner or request an offer. Partner fees don&rsquo;t change the price a provider shows you, but they can affect which partners we show. Rates, prices and any savings are provided by our partners and vary by person. For US residents aged 18 or older.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
@@ -432,7 +432,7 @@
     var zip="";
     var details=$("details");
     function show(el){[step1,step2,blocked,details].forEach(function(x){x.hidden=(x!==el);});}
-    function showBlocked(name){$("blockedTitle").textContent=name?"We can't show quotes in "+name+" yet":"We can't show quotes in your state yet";show(blocked);}
+    function showBlocked(name){$("blockedTitle").textContent=name?"We can't show rates in "+name+" yet":"We can't show rates in your state yet";show(blocked);}
     function restart(){show(step1);zipEl.value="";zipErr.textContent="";zipEl.focus();}
     Array.prototype.forEach.call(document.querySelectorAll("[data-restart]"),function(b){b.addEventListener("click",restart);});
 
@@ -534,7 +534,7 @@
         if(d.length>6)o="("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6);else if(d.length>3)o="("+d.slice(0,3)+") "+d.slice(3);this.value=o;});
       details.addEventListener("submit",function(e){
         e.preventDefault();var st=steps[cur];
-        if(!$("fConsent").checked)return err(st,"Please tick the box to agree, or use the skip link below to see quotes without sharing details.");
+        if(!$("fConsent").checked)return err(st,"Please tick the box to agree, or use the skip link below to see rates without sharing details.");
         if(optedOut()){goOut();return;}
         var sb=$("fSubmit");sb.disabled=true;err(st,"");
         var body={first_name:val("fFirst"),last_name:val("fLast"),email:val("fEmail"),phone:val("fPhone"),address1:val("fAddr1"),address2:val("fAddr2"),
@@ -573,12 +573,11 @@
     <div class="nav-body">
       <p class="nav-sec">Compare</p>
       <a href="/" style="--i:1"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span>Home</a>
-      <a href="/auto-insurance" style="--i:2"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></span>Auto insurance<span class="nav-tag live">Live</span></a>
-      <a href="/get-quotes/debt-relief" style="--i:4"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/></svg></span>Debt relief</a>
+      <a href="/auto-insurance" style="--i:2"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></span>Car rates<span class="nav-tag live">Live</span></a>
       <a href="/get-quotes/auto-warranty" style="--i:5"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9.5C7.4 20.2 4 16.5 4 12V6z"/></svg></span>Auto warranty</a>
       <a href="/get-quotes/home-improvement" style="--i:6"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/></svg></span>Home improvement</a>
       <p class="nav-sec">Learn</p>
-      <a href="/#howTitle" style="--i:7"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span>How to compare quotes</a>
+      <a href="/#howTitle" style="--i:7"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span>How to compare rates</a>
       <a href="/#trustTitle" style="--i:8"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span>Why SmartRateFind</a>
       <a href="/auto-insurance#faq" style="--i:9"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></svg></span>Questions</a>
       <p class="nav-sec">Company</p>
@@ -590,8 +589,8 @@
       <a href="/partners" style="--i:15"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 5.5 2 5.5 5"/></svg></span>Our partners</a>
     </div>
     <div class="nav-foot">
-      <a class="nav-cta" href="/auto-insurance">Compare car insurance</a>
-      <p class="nav-fine">Independent comparison service, not an insurance company. Free, no obligation.</p>
+      <a class="nav-cta" href="/auto-insurance">Compare car rates</a>
+      <p class="nav-fine">Independent comparison service. Free, no obligation.</p>
     </div>
   </nav>
   <script>(function(){
@@ -626,7 +625,7 @@
       document.getElementById("oH1").textContent=d.heading;
       document.getElementById("oIntro").textContent=d.intro;
       document.getElementById("oDisc").textContent=d.disclosure;
-      // insurance ad path: no links to other industries (stricter Meta review for credit/debt pages)
+      // car-rates ad path: no links to other industries (keeps the ad's page to one topic for Meta review)
       if(d.vertical==="auto-insurance"){d.others=[];[].forEach.call(document.querySelectorAll('#siteNav a[href^="/get-quotes/"]'),function(x){x.remove();});}
       var tabs=document.getElementById("oTabs");
       d.others.forEach(function(o){var a=el("a","otab",o.label);a.href="/offers/"+o.key;if(o.key===d.vertical)a.setAttribute("aria-current","page");tabs.appendChild(a);});
@@ -639,7 +638,7 @@
         tx.appendChild(h);if(o.tagline)tx.appendChild(el("p","otag",o.tagline));
         top.appendChild(lg);top.appendChild(tx);c.appendChild(top);
         if(o.features.length){var ul=el("ul","ofeat");o.features.forEach(function(f){var li=el("li");li.appendChild(el("small","","Highlight"));li.appendChild(document.createTextNode(f));ul.appendChild(li);});c.appendChild(ul);}
-        var bot=el("div","obot");bot.appendChild(el("p","ofine",o.fine||"Partner offer. You continue on the partner\u2019s site, where its own terms and privacy policy apply."));
+        var bot=el("div","obot");bot.appendChild(el("p","ofine",o.fine||"Partner offer. You continue on the partner\u2019s site, where its own Terms and Privacy Policy apply."));
         var a=el("a","octa");a.href=o.href+(pass.toString()?"?"+pass.toString():"");a.rel="sponsored noopener";a.setAttribute("data-cta","");
         a.appendChild(document.createTextNode(o.cta+" "));a.insertAdjacentHTML("beforeend",LOCK);bot.appendChild(a);c.appendChild(bot);
         box.appendChild(c);

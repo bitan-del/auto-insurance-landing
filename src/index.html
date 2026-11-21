@@ -4,10 +4,10 @@
   <script>document.documentElement.classList.add('js')</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Brand home page. Hero: pick a category, enter a ZIP, see options. Auto insurance hands the ZIP to the
+  <!-- Brand home page. Hero: pick a category, enter a ZIP, see options. Car rates hands the ZIP to the
        /auto-insurance funnel (ZIP check -> one question -> /go); the other categories have no offer yet. -->
-  <title>SmartRateFind: Compare Auto Insurance, Debt Relief, Auto Warranty and More</title>
-  <meta name="description" content="Compare auto insurance quotes, debt relief, auto warranties and home improvement financing in minutes. Free, no obligation.">
+  <title>SmartRateFind: Compare Car Rates, Auto Warranty, Home Improvement and More</title>
+  <meta name="description" content="Compare car rates, auto warranties and home improvement estimates in minutes. Free, no obligation.">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
@@ -71,7 +71,7 @@
     .sub{margin:26px 0 0;font-size:17px;color:#D9D7FF}
     .sub a{font-weight:700;text-underline-offset:5px}
 
-    /* right side: a person (cut-out photo) and a premium phone showing SmartRateFind's quotes list */
+    /* right side: a person (cut-out photo) and a phone showing SmartRateFind's rates list */
     .art{position:relative;height:560px;max-width:560px;width:100%;justify-self:center}
     .glow{position:absolute;left:0;bottom:0;width:66%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 50% 45%,rgba(139,128,255,.55),rgba(21,10,53,0) 70%)}
     .person{position:absolute;left:10px;bottom:0;height:100%;width:auto;max-width:none}
@@ -567,26 +567,24 @@
       </header>
 
       <div role="tablist" aria-label="What do you want to compare?" class="tabs" id="tabs">
-        <button class="tab" role="tab" type="button" data-cat="auto" aria-selected="true">Auto Insurance</button>
-        <button class="tab" role="tab" type="button" data-cat="debt" aria-selected="false">Debt Relief</button>
+        <button class="tab" role="tab" type="button" data-cat="auto" aria-selected="true">Car Rates</button>
         <button class="tab" role="tab" type="button" data-cat="warranty" aria-selected="false">Auto Warranty</button>
         <button class="tab" role="tab" type="button" data-cat="home" aria-selected="false">Home Improvement</button>
       </div>
 
       <div class="hero-grid" id="compare">
         <div>
-          <h1 id="headline">Compare Car Insurance Quotes <span class="hl">in Minutes</span></h1>
+          <h1 id="headline">Compare Car Rates <span class="hl">in Minutes</span></h1>
           <form class="zipbar" id="zipform" novalidate>
             <div class="zipfield">
               <label for="zip">Enter your ZIP code</label>
               <input id="zip" name="zip" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="postal-code" placeholder="e.g. 75201">
             </div>
-            <button class="go" id="go" type="submit" data-cta>See my quotes</button>
+            <button class="go" id="go" type="submit" data-cta>See my rates</button>
           </form>
           <p class="msg" id="msg" role="alert"></p>
           <div class="verts" id="verts" role="group" aria-label="Choose what to compare">
-            <button class="vert" type="button" data-cat="auto" aria-pressed="true"><img class="vico" src="/assets/icon-car.webp?v=2" alt="" width="46" height="46">Auto Insurance</button>
-            <button class="vert" type="button" data-cat="debt" aria-pressed="false"><img class="vico" src="/assets/icon-coins.webp?v=2" alt="" width="46" height="46">Debt Relief</button>
+            <button class="vert" type="button" data-cat="auto" aria-pressed="true"><img class="vico" src="/assets/icon-car.webp?v=2" alt="" width="46" height="46">Car Rates</button>
             <button class="vert" type="button" data-cat="warranty" aria-pressed="false"><img class="vico" src="/assets/icon-shield.webp?v=2" alt="" width="46" height="46">Auto Warranty</button>
             <button class="vert" type="button" data-cat="home" aria-pressed="false"><img class="vico" src="/assets/icon-house.webp?v=2" alt="" width="46" height="46">Home Improvement</button>
           </div>
@@ -595,7 +593,7 @@
             <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#8B80FF"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>No obligation</li>
             <li><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#8B80FF"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Takes about 2 minutes</li>
           </ul>
-          <p class="sub" id="sub">The same cover can differ by hundreds of dollars a year between carriers.</p>
+          <p class="sub" id="sub">Rates for the same car can differ by hundreds of dollars a year between providers.</p>
         </div>
 
         <div class="art" aria-hidden="true">
@@ -606,10 +604,10 @@
             <div class="screen">
               <div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#15142A"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#15142A"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#15142A"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#15142A"/></svg><svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 2.2c2.2 0 4.2.9 5.7 2.3l1.1-1.2A9.6 9.6 0 0 0 7.5.5C4.9.5 2.5 1.5.7 3.3l1.1 1.2a8 8 0 0 1 5.7-2.3zm0 3.3c1.3 0 2.5.5 3.4 1.3l1.1-1.2a6.6 6.6 0 0 0-9 0l1.1 1.2c.9-.8 2.1-1.3 3.4-1.3zm0 3.3c.5 0 .9.2 1.2.5L7.5 10.6 6.3 9.3c.3-.3.7-.5 1.2-.5z" fill="#15142A"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#15142A" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#15142A"/><rect x="22.6" y="4" width="1.6" height="4" rx=".8" fill="#15142A" opacity=".4"/></svg></span></div>
               <div class="brand"><img class="brandlogo" src="/assets/brand/logo-primary.svg?v=5" alt="SmartRateFind" width="145" height="16"></div>
-              <h4 id="listTitle">Top quotes for you</h4>
+              <h4 id="listTitle">Top rates for you</h4>
               <p class="hint">Free · No obligation</p>
               <ul class="quotes" id="stack"></ul>
-              <div class="see-all">See all quotes</div>
+              <div class="see-all">See all rates</div>
               <div class="homebar"></div>
             </div>
             <img class="frame" src="/assets/phone-frame.webp?v=1" alt="">
@@ -627,32 +625,32 @@
         <h2 id="trustTitle" data-reveal>Why people compare with SmartRateFind</h2>
         <!-- facts only: replace with real traffic numbers once they exist -->
         <ul class="stats" data-reveal style="--d:.1s">
-          <li><b>4</b><span>Insurance partners you can compare</span></li>
+          <li><b>4</b><span>Partners you can compare</span></li>
           <li><b>2<i> min</i></b><span>To see the options in your area</span></li>
           <li><b>$0</b><span>Free to use, with no obligation</span></li>
         </ul>
         <p class="plabel" data-reveal style="--d:.2s">SmartRateFind partners</p>
-        <div class="marquee" aria-label="Our partners: Policy Plug, Liberty Mutual, FastInsureRates, AutoQuote Insurance">
+        <div class="marquee" aria-label="Our partners: Car rate partner, Liberty Mutual, Rate comparison partner, AutoQuote">
           <div class="mtrack" aria-hidden="true">
             <div class="mset">
-            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Policy Plug</span></span>
+            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Car rate partner</span></span>
             <span class="plogo pl-lm"><span class="pm"><em>LM</em></span><span class="pn">Liberty Mutual</span></span>
-            <span class="plogo pl-cc"><span class="pm"><em>FR</em></span><span class="pn">FastInsureRates</span></span>
-            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote<small>Insurance</small></span></span>
-            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Policy Plug</span></span>
+            <span class="plogo pl-cc"><span class="pm"><em>FR</em></span><span class="pn">Rate comparison partner</span></span>
+            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote</span></span>
+            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Car rate partner</span></span>
             <span class="plogo pl-lm"><span class="pm"><em>LM</em></span><span class="pn">Liberty Mutual</span></span>
-            <span class="plogo pl-cc"><span class="pm"><em>FR</em></span><span class="pn">FastInsureRates</span></span>
-            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote<small>Insurance</small></span></span>
+            <span class="plogo pl-cc"><span class="pm"><em>FR</em></span><span class="pn">Rate comparison partner</span></span>
+            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote</span></span>
             </div>
             <div class="mset">
-            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Policy Plug</span></span>
+            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Car rate partner</span></span>
             <span class="plogo pl-lm"><span class="pm"><em>LM</em></span><span class="pn">Liberty Mutual</span></span>
-            <span class="plogo pl-cc"><span class="pm"><em>FR</em></span><span class="pn">FastInsureRates</span></span>
-            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote<small>Insurance</small></span></span>
-            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Policy Plug</span></span>
+            <span class="plogo pl-cc"><span class="pm"><em>FR</em></span><span class="pn">Rate comparison partner</span></span>
+            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote</span></span>
+            <span class="plogo pl-pp"><span class="pm"><em>PP</em></span><span class="pn">Car rate partner</span></span>
             <span class="plogo pl-lm"><span class="pm"><em>LM</em></span><span class="pn">Liberty Mutual</span></span>
-            <span class="plogo pl-cc"><span class="pm"><em>FR</em></span><span class="pn">FastInsureRates</span></span>
-            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote<small>Insurance</small></span></span>
+            <span class="plogo pl-cc"><span class="pm"><em>FR</em></span><span class="pn">Rate comparison partner</span></span>
+            <span class="plogo pl-aq"><span class="pm"><em>AQ</em></span><span class="pn">AutoQuote</span></span>
             </div>
           </div>
         </div>
@@ -663,31 +661,31 @@
   <section class="feat" aria-labelledby="featTitle">
     <div class="wrap">
       <h2 id="featTitle" data-reveal>You drive, we&rsquo;ll help you compare</h2>
-      <p class="lede" data-reveal style="--d:.08s">SmartRateFind puts car insurance partners in one place, so you can see your options quickly and pick the one that suits you.</p>
+      <p class="lede" data-reveal style="--d:.08s">SmartRateFind puts car rate partners in one place, so you can see your options quickly and pick the one that suits you.</p>
       <div class="fgrid">
         <article class="fcard" data-reveal style="--d:0.05s">
-          <h3>Compare Quotes in One Place</h3>
-          <p>See partner insurers side by side and choose who to get a quote from.</p>
-          <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#15142A"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#15142A"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#15142A"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#15142A"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#15142A" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#15142A"/></svg></span></div><div class="fbar"><span class="fb"><img class="brandlogo" src="/assets/brand/logo-primary.svg?v=5" alt="SmartRateFind" width="127" height="14"></span><span class="av">JD</span></div><div class="fpc"><div class="fpt"><i style="background:#2f6db5">PP</i>Policy Plug<b>Quote ›</b></div><span class="sk" style="width:78%"></span><span class="sk" style="width:46%"></span></div><div class="fpc"><div class="fpt"><i style="background:#1a1446">LM</i>Liberty Mutual<b>Quote ›</b></div><span class="sk" style="width:70%"></span><span class="sk" style="width:52%"></span></div><div class="fpc"><div class="fpt"><i style="background:#2bb673">FR</i>FastInsureRates<b>Quote ›</b></div><span class="sk" style="width:74%"></span></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
+          <h3>Compare Rates in One Place</h3>
+          <p>See partners side by side and choose who to get rates from.</p>
+          <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#15142A"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#15142A"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#15142A"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#15142A"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#15142A" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#15142A"/></svg></span></div><div class="fbar"><span class="fb"><img class="brandlogo" src="/assets/brand/logo-primary.svg?v=5" alt="SmartRateFind" width="127" height="14"></span><span class="av">JD</span></div><div class="fpc"><div class="fpt"><i style="background:#2f6db5">PP</i>Car rate partner<b>Rates ›</b></div><span class="sk" style="width:78%"></span><span class="sk" style="width:46%"></span></div><div class="fpc"><div class="fpt"><i style="background:#1a1446">LM</i>Liberty Mutual<b>Rates ›</b></div><span class="sk" style="width:70%"></span><span class="sk" style="width:52%"></span></div><div class="fpc"><div class="fpt"><i style="background:#2449b8">AQ</i>AutoQuote<b>Rates ›</b></div><span class="sk" style="width:74%"></span></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
         </article>
         <article class="fcard" data-reveal style="--d:0.18s">
           <h3>See Your Options in About 2 Minutes</h3>
           <p>Enter your ZIP code and answer a few quick questions, including your contact details.</p>
-          <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#15142A"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#15142A"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#15142A"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#15142A"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#15142A" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#15142A"/></svg></span></div><img class="fico" src="/assets/icon-watch.webp?v=2" alt=""><div class="fstep" style="color:var(--lav-d)"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="color:var(--ink)">ZIP code</span><em>Done</em></div><div class="fstep" style="color:var(--lav-d)"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="color:var(--ink)">Insured now?</span><em>Done</em></div><div class="fstep go"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>See your options</span><em>›</em></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
+          <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#15142A"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#15142A"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#15142A"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#15142A"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#15142A" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#15142A"/></svg></span></div><img class="fico" src="/assets/icon-watch.webp?v=2" alt=""><div class="fstep" style="color:var(--lav-d)"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="color:var(--ink)">ZIP code</span><em>Done</em></div><div class="fstep" style="color:var(--lav-d)"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span style="color:var(--ink)">Have a provider now?</span><em>Done</em></div><div class="fstep go"><span class="ck"><svg width="11" height="11" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>See your options</span><em>›</em></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
         </article>
         <article class="fcard" data-reveal style="--d:0.31s">
           <h3>Free, With No Obligation</h3>
           <p>Comparing costs nothing. You decide which partner to visit, if any.</p>
-          <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#15142A"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#15142A"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#15142A"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#15142A"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#15142A" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#15142A"/></svg></span></div><div class="fprice"><img src="/assets/icon-shield.webp?v=2" alt=""><b>$0</b><small>to compare quotes</small><div class="fchips"><span>No obligation</span><span>No account</span></div><span class="sk" style="width:80%;margin:14px auto 0"></span><span class="sk" style="width:56%;margin:8px auto 0"></span></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
+          <div class="fcrop" aria-hidden="true"><div class="fphone"><div class="fscreen"><div class="status">9:41<span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="#15142A"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="#15142A"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="#15142A"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="#15142A"/></svg><svg width="25" height="12" viewBox="0 0 25 12"><rect x=".5" y=".5" width="21" height="11" rx="3.2" fill="none" stroke="#15142A" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#15142A"/></svg></span></div><div class="fprice"><img src="/assets/icon-shield.webp?v=2" alt=""><b>$0</b><small>to compare rates</small><div class="fchips"><span>No obligation</span><span>No account</span></div><span class="sk" style="width:80%;margin:14px auto 0"></span><span class="sk" style="width:56%;margin:8px auto 0"></span></div></div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div></div>
         </article>
       </div>
-      <a class="fcta" data-cta href="#zipform" onclick="event.preventDefault();document.getElementById('zipform').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.getElementById('zip').focus({preventScroll:true});},600)">Compare Quotes Online <span class="cta-arrow" aria-hidden="true">→</span></a>
+      <a class="fcta" data-cta href="#zipform" onclick="event.preventDefault();document.getElementById('zipform').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.getElementById('zip').focus({preventScroll:true});},600)">Compare Rates Online <span class="cta-arrow" aria-hidden="true">→</span></a>
     </div>
   </section>
 
   <section class="howto" aria-labelledby="howTitle">
     <div class="wrap">
-      <h2 id="howTitle" data-reveal>How to Compare Car Insurance Quotes</h2>
+      <h2 id="howTitle" data-reveal>How to Compare Car Rates</h2>
       <div class="hgrid">
         <div class="hmedia" data-reveal aria-hidden="true">
           <img class="photo" src="/assets/howto-photo.webp?v=1" alt="" loading="lazy">
@@ -696,18 +694,18 @@
             <div class="hlbl">Your location</div>
             <div class="hrow"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7m0 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5"/></svg></span><span>75201<small>Dallas, TX</small></span><em>›</em></div>
             <div class="hlbl">Drivers <i>+</i></div>
-            <div class="hrow"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9m0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5"/></svg></span><span>1 driver<small>Currently insured</small></span><em>›</em></div>
+            <div class="hrow"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9m0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5"/></svg></span><span>1 driver<small>Has a provider now</small></span><em>›</em></div>
             <div class="hlbl">Vehicles <i>+</i></div>
             <div class="hrow"><span class="ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M6.2 6.6A2 2 0 0 1 8.1 5.3h7.8a2 2 0 0 1 1.9 1.3l1.6 4.4H4.6zM3 12.2a1.2 1.2 0 0 1 1.2-1.2h15.6a1.2 1.2 0 0 1 1.2 1.2V17a1 1 0 0 1-1 1h-1v1.5a1 1 0 0 1-1 1h-1.2a1 1 0 0 1-1-1V18H8.2v1.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V18H4a1 1 0 0 1-1-1z"/></svg></span><span>Sedan<small>2022</small></span><em>›</em></div>
-            <div class="hcta">See my quotes</div>
+            <div class="hcta">See my rates</div>
           </div><img class="frame" src="/assets/phone-frame.webp?v=1" alt=""></div>
           <div class="hchip"><b><svg width="16" height="16" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></b>Free · No obligation</div>
         </div>
         <div>
           <ol class="hsteps">
-            <li data-reveal style="--d:.05s"><span class="n">1</span><div><h3>Have your details handy</h3><p>Insurers ask about the car, the drivers and any current cover. Having the vehicle details, driving history and current policy to hand makes each quote more accurate.</p></div></li>
-            <li data-reveal style="--d:.15s"><span class="n">2</span><div><h3>Think about the coverage you need</h3><p>Every state sets its own minimum coverage, and a lender may require more if the car is financed. Weigh the monthly price against what an accident could cost out of pocket.</p></div></li>
-            <li data-reveal style="--d:.25s"><span class="n">3</span><div><h3>Compare more than one quote</h3><p>The same cover can be priced differently by different insurers, so it&rsquo;s worth comparing. Look at coverage limits, deductibles and discounts, not just the price.</p></div></li>
+            <li data-reveal style="--d:.05s"><span class="n">1</span><div><h3>Have your details handy</h3><p>Providers ask about the car, the drivers and your current plan. Having the vehicle details, driving history and current plan to hand makes each rate more accurate.</p></div></li>
+            <li data-reveal style="--d:.15s"><span class="n">2</span><div><h3>Think about what you need</h3><p>Every state sets its own minimum requirements, so check what yours asks for. Weigh the monthly price against what an accident could cost out of pocket.</p></div></li>
+            <li data-reveal style="--d:.25s"><span class="n">3</span><div><h3>Compare more than one rate</h3><p>The same plan can be priced differently by different providers, so it&rsquo;s worth comparing. Look at what&rsquo;s included, the limits and any discounts, not just the price.</p></div></li>
           </ol>
           <a class="hlink" href="#zipform" data-reveal style="--d:.35s" onclick="event.preventDefault();document.getElementById('zipform').scrollIntoView({behavior:'smooth',block:'center'});setTimeout(function(){document.getElementById('zip').focus({preventScroll:true});},600)">Start comparing <span aria-hidden="true">→</span></a>
         </div>
@@ -718,16 +716,16 @@
   <section class="guide" aria-labelledby="guideTitle">
     <div class="wrap">
       <h2 id="guideTitle" data-reveal>Clear guidance at every step</h2>
-      <p class="lede" data-reveal style="--d:.08s">We explain car insurance in plain English, and the insurers and licensed professionals at our partners can answer questions about a specific policy.</p>
+      <p class="lede" data-reveal style="--d:.08s">We explain car rates in plain English, and the licensed professionals at our partners can answer questions about a specific plan.</p>
       <div class="ggrid">
         <div class="gphoto" data-reveal>
           <img class="ph" src="/assets/guide-person.webp?v=2" alt="" loading="lazy">
           <div class="gbadge"><img src="/assets/icon-shield.webp?v=2" alt=""><div><b>Plain-English guidance</b><small>From SmartRateFind</small><i>Free · No sales pressure</i></div></div>
         </div>
         <ul class="gfeats">
-          <li data-reveal style="--d:.05s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg></span><div><h3>Jargon, decoded</h3><p>Deductibles, liability limits, comprehensive and collision, explained simply so comparing quotes feels easier.</p></div></li>
-          <li data-reveal style="--d:.15s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg></span><div><h3>Your choice, no pressure</h3><p>We don&rsquo;t sell policies, so there&rsquo;s no sales script. Compare at your own pace and visit a partner only if it suits you.</p></div></li>
-          <li data-reveal style="--d:.25s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span><div><h3>Licensed help from our partners</h3><p>For advice on a specific policy, the insurers and licensed professionals at our partner sites can help, by phone or online where available.</p></div></li>
+          <li data-reveal style="--d:.05s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></svg></span><div><h3>Jargon, decoded</h3><p>Common terms and options, explained simply so comparing rates feels easier.</p></div></li>
+          <li data-reveal style="--d:.15s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg></span><div><h3>Your choice, no pressure</h3><p>We don&rsquo;t sell anything ourselves, so there&rsquo;s no sales script. Compare at your own pace and visit a partner only if it suits you.</p></div></li>
+          <li data-reveal style="--d:.25s"><span class="gi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span><div><h3>Licensed help from our partners</h3><p>For advice on a specific plan, the licensed professionals at our partner sites can help, by phone or online where available.</p></div></li>
         </ul>
       </div>
     </div>
@@ -736,8 +734,8 @@
   <section class="why" aria-labelledby="whyTitle">
     <span class="blob b1"></span><span class="blob b2"></span>
     <div class="wrap">
-      <h2 id="whyTitle" data-reveal>Insurance shopping, made simple</h2>
-      <p class="lede" data-reveal style="--d:.08s">SmartRateFind is a free comparison service. We bring partner insurers together in one place, so you can see your options and choose with confidence. No fees, no catch.</p>
+      <h2 id="whyTitle" data-reveal>Rate shopping, made simple</h2>
+      <p class="lede" data-reveal style="--d:.08s">SmartRateFind is a free comparison service. We bring partners together in one place, so you can see your options and choose with confidence. No fees, no catch.</p>
       <div class="wgrid">
         <div class="witem" data-reveal style="--d:.05s">
           <img class="wico" src="/assets/icon-form.webp?v=2" alt="" loading="lazy">
@@ -747,9 +745,9 @@
         </div>
         <div class="witem" data-reveal style="--d:.18s">
           <img class="wico" src="/assets/icon-car.webp?v=2" alt="" loading="lazy">
-          <span class="wnum" data-count="5">5</span>
+          <span class="wnum" data-count="3">3</span>
           <h3>Ways to Compare</h3>
-          <p>Auto insurance, debt relief, auto warranty and home improvement, all compared in one place.</p>
+          <p>Car rates, auto warranty and home improvement, all compared in one place.</p>
         </div>
         <div class="witem" data-reveal style="--d:.31s">
           <img class="wico" src="/assets/icon-moon.webp?v=2" alt="" loading="lazy">
@@ -765,9 +763,9 @@
     <div class="wrap">
       <div class="frow">
         <a class="flogo" href="/"><img class="brandlogo" src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="200" height="22"></a>
-        <nav aria-label="Footer"><a href="/auto-insurance">Auto insurance</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/contact">Contact</a></nav>
+        <nav aria-label="Footer"><a href="/auto-insurance">Car rates</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/contact">Contact</a></nav>
       </div>
-      <p>Sponsored. SmartRateFind is an independent comparison service, not an insurance company or agent, and does not quote, sell or underwrite insurance. We may earn a fee when you visit a partner or request a quote. Partner fees don&rsquo;t change the price an insurer quotes you, but they can affect which partners we show. Quotes, rates and any savings are provided by the insurers and vary by driver. For US residents aged 18 or older.</p>
+      <p>Sponsored. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner or request rates. Partner fees don&rsquo;t change the price a partner shows you, but they can affect which partners we show. Rates and any savings are provided by our partners and vary by driver. For US residents aged 18 or older.</p>
       <p>&copy; <span id="fyr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
@@ -787,29 +785,25 @@
     window.addEventListener("pagehide",function(){send("exit",true);});
   }catch(e){}})();</script>
 
-  <!-- Hero: tabs change the headline and the cards; the form sends auto insurance to its funnel. -->
+  <!-- Hero: tabs change the headline and the cards; the form sends car rates to its funnel. -->
   <script>(function(){
     var ICON = {
       car:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M4 17v-4l2-5h12l2 5v4"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/></svg>',
       card:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>',
-      debt:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>',
       shield:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>',
       home:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>'
     };
     // Example tiles only: no real company names or prices are shown.
     var CATS = {
-      auto:{h:"Compare Car Insurance Quotes in Minutes", btn:"See my quotes", badge:"Quotes in your area", ready:true, list:"Top quotes for you",
-        sub:"The same cover can differ by hundreds of dollars a year between carriers.",
-        partners:[["PP","#2f6db5","Policy Plug","Auto insurance"],["LM","#1a1446","Liberty Mutual","Car insurance"],["FR","#2bb673","FastInsureRates","Quotes from several insurers"],["AQ","#2449b8","AutoQuote Insurance","Insurers quoting now"]]},
-      debt:{h:"Compare Debt Relief Options in Minutes", btn:"See my options", badge:"Know the cost upfront",
-        sub:"Settlement programmes and consolidation loans, with what each one costs.",
-        tiles:[["debt","#e8f0ff","#1f5eff","Debt settlement","Programme fee shown","%","fee"],["debt","#e7f6ee","#1d7a3a","Consolidation loan","One monthly payment","APR",""],["debt","#fff3e3","#b4600e","Credit counselling","Management plan","$","/mo"],["debt","#f1ecff","#6b46c1","Balance transfer","Card option","0%","intro"]]},
-      warranty:{h:"Compare Auto Warranty Plans in Minutes", btn:"See my plans", badge:"See what is covered",
-        sub:"What a vehicle service contract covers, and what it leaves out.",
+      auto:{h:"Compare Car Rates in Minutes", btn:"See my rates", badge:"Rates in your area", ready:true, list:"Top rates for you",
+        sub:"Rates for the same car can differ by hundreds of dollars a year between providers.",
+        partners:[["PP","#2f6db5","Car rate partner","Car rates"],["LM","#1a1446","Liberty Mutual","Car rates"],["FR","#2bb673","Rate comparison partner","Rates from several providers"],["AQ","#2449b8","AutoQuote","Providers showing rates now"]]},
+      warranty:{h:"Compare Auto Warranty Plans in Minutes", btn:"See my plans", badge:"See what is included",
+        sub:"What a vehicle service contract includes, and what it leaves out.",
         tiles:[["shield","#e8f0ff","#1f5eff","Powertrain","Engine and transmission","$","/mo"],["shield","#e7f6ee","#1d7a3a","Bumper to bumper","Most parts","$$","/mo"],["shield","#fff3e3","#b4600e","Stated component","Listed parts","$","/mo"],["shield","#f1ecff","#6b46c1","High mileage","Older vehicles","$$","/mo"]]},
-      home:{h:"Compare Home Improvement Financing in Minutes", btn:"See my options", badge:"Projects and financing",
-        sub:"Roofing, windows and remodels, and the ways people finance them.",
-        tiles:[["home","#e8f0ff","#1f5eff","Roofing","Repair or replace","$$","/mo"],["home","#e7f6ee","#1d7a3a","Windows","Energy efficient","$$","/mo"],["home","#fff3e3","#b4600e","Kitchen and bath","Remodel","$$$","/mo"],["home","#f1ecff","#6b46c1","Personal loan","Fixed payments","APR",""]]}
+      home:{h:"Compare Home Improvement Estimates in Minutes", btn:"See my options", badge:"Projects and estimates",
+        sub:"Roofing, windows and remodels, with estimates from local installers.",
+        tiles:[["home","#e8f0ff","#1f5eff","Roofing","Repair or replace","$$","/mo"],["home","#e7f6ee","#1d7a3a","Windows","Energy efficient","$$","/mo"],["home","#fff3e3","#b4600e","Kitchen and bath","Remodel","$$$","/mo"],["home","#f1ecff","#6b46c1","Siding","Exterior update","$$","/mo"]]}
     };
     var cur = "auto", tabs = document.querySelectorAll(".tab"), verts = document.querySelectorAll(".vert"), form = document.getElementById("zipform"), zip = document.getElementById("zip"), msg = document.getElementById("msg");
     function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
@@ -817,13 +811,13 @@
       var c = CATS[cat]; cur = cat; msg.textContent = "";
       tabs.forEach(function(t){ t.setAttribute("aria-selected", String(t.getAttribute("data-cat") === cat)); });
       verts.forEach(function(v){ v.setAttribute("aria-pressed", String(v.getAttribute("data-cat") === cat)); });
-      document.getElementById("headline").innerHTML = esc(c.h).replace(/(in Minutes|on Fees and APR)$/, '<span class="hl">$1</span>');
+      document.getElementById("headline").innerHTML = esc(c.h).replace(/(in Minutes)$/, '<span class="hl">$1</span>');
       document.getElementById("go").textContent = c.btn;
       document.getElementById("sub").textContent = c.sub;
       document.getElementById("badge").textContent = c.badge;
       document.getElementById("listTitle").textContent = c.list || "Options for you";
-      // partner rows (auto) show the partner's name and a quote link, never an invented price
-      var rows = c.partners ? c.partners.map(function(p){ return '<li class="q"><span class="mk" style="background:'+p[1]+'">'+esc(p[0])+'</span><span class="nm">'+esc(p[2])+'<small>'+esc(p[3])+'</small></span><span class="cta">Get quote ›</span></li>'; })
+      // partner rows (auto) show the partner's name and a rates link, never an invented price
+      var rows = c.partners ? c.partners.map(function(p){ return '<li class="q"><span class="mk" style="background:'+p[1]+'">'+esc(p[0])+'</span><span class="nm">'+esc(p[2])+'<small>'+esc(p[3])+'</small></span><span class="cta">See rates ›</span></li>'; })
         : c.tiles.map(function(t){ return '<li class="q"><span class="mk" style="background:'+t[2]+'">'+ICON[t[0]].replace('width="26" height="26"','width="16" height="16"')+'</span><span class="nm">'+esc(t[3])+'<small>'+esc(t[4])+'</small></span><span class="cta">See ›</span></li>'; });
       document.getElementById("stack").innerHTML = rows.join("");
     }
@@ -832,11 +826,11 @@
     zip.addEventListener("input", function(){ zip.value = zip.value.replace(/[^0-9]/g, "").slice(0, 5); msg.textContent = ""; });
     form.addEventListener("submit", function(e){
       e.preventDefault();
-      var OFFERS={debt:"debt-relief",warranty:"auto-warranty",home:"home-improvement"};
+      var OFFERS={warranty:"auto-warranty",home:"home-improvement"};
       if (OFFERS[cur]) { location.assign("/get-quotes/" + OFFERS[cur]); return; }
       if (zip.value.length !== 5) { msg.textContent = "Please enter a valid 5-digit US ZIP code."; zip.focus(); return; }
-      if (!CATS[cur].ready) { msg.textContent = "We're adding " + CATS[cur].h.replace(/^Compare | in Minutes| on Fees and APR/g, "").toLowerCase() + " soon. Auto insurance is open now."; return; }
-      // hand the ZIP (and the ad's parameters) to the auto-insurance funnel, which starts the check at once
+      if (!CATS[cur].ready) { msg.textContent = "We're adding " + CATS[cur].h.replace(/^Compare | in Minutes/g, "").toLowerCase() + " soon. Car rates are open now."; return; }
+      // hand the ZIP (and the ad's parameters) to the /auto-insurance funnel, which starts the check at once
       var q = new URLSearchParams(location.search); q.set("zip", zip.value);
       location.assign("/auto-insurance?" + q.toString());
     });
@@ -878,12 +872,11 @@
     <div class="nav-body">
       <p class="nav-sec">Compare</p>
       <a href="/" style="--i:1" aria-current="page"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></span>Home</a>
-      <a href="/auto-insurance" style="--i:2"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></span>Auto insurance<span class="nav-tag live">Live</span></a>
-      <a href="/get-quotes/debt-relief" style="--i:4"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.5-2.5-1.5M12 6.5v1.5M12 16v1.5"/></svg></span>Debt relief</a>
+      <a href="/auto-insurance" style="--i:2"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg></span>Car rates<span class="nav-tag live">Live</span></a>
       <a href="/get-quotes/auto-warranty" style="--i:5"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9.5C7.4 20.2 4 16.5 4 12V6z"/></svg></span>Auto warranty</a>
       <a href="/get-quotes/home-improvement" style="--i:6"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-6h4v6"/></svg></span>Home improvement</a>
       <p class="nav-sec">Learn</p>
-      <a href="/#howTitle" style="--i:7"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span>How to compare quotes</a>
+      <a href="/#howTitle" style="--i:7"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="4.5" cy="18" r="1.5"/></svg></span>How to compare rates</a>
       <a href="/#trustTitle" style="--i:8"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span>Why SmartRateFind</a>
       <a href="/auto-insurance#faq" style="--i:9"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></svg></span>Questions</a>
       <p class="nav-sec">Company</p>
@@ -895,8 +888,8 @@
       <a href="/partners" style="--i:15"><span class="nav-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 5.5 2 5.5 5"/></svg></span>Our partners</a>
     </div>
     <div class="nav-foot">
-      <a class="nav-cta" href="/auto-insurance">Compare car insurance</a>
-      <p class="nav-fine">Independent comparison service, not an insurance company. Free, no obligation.</p>
+      <a class="nav-cta" href="/auto-insurance">Compare car rates</a>
+      <p class="nav-fine">Independent comparison service. Free, no obligation.</p>
     </div>
   </nav>
   <script>(function(){

@@ -52,13 +52,13 @@ const linkFor = (o, wa) => (wa && o.urlWhatsapp ? { url: o.urlWhatsapp, link: "b
 export const isLockedOut = (req) => readCookie(req, "trg_optout") === "1";
 export const LOCK_PATH = "/quotes-unavailable";
 const LOCK_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-  + '<meta name="robots" content="noindex"><title>Partner Quotes Unavailable · SmartRateFind</title>'
+  + '<meta name="robots" content="noindex"><title>Partner Rates Unavailable · SmartRateFind</title>'
   + '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F4F8F6;color:#17292C}'
   + 'main{max-width:440px;background:#fff;border:1px solid #E3ECE8;border-radius:18px;padding:28px 24px;text-align:center}h1{font-size:1.35rem;line-height:1.25;margin:10px 0 8px}'
   + 'p{margin:0 0 12px;color:#55686B}.ic{width:46px;height:46px;border-radius:50%;background:#EAF6EF;display:inline-grid;place-items:center}a{color:#2A9655;font-weight:600}</style></head>'
   + '<body><main><span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2A9655" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>'
-  + '<h1>Partner quotes aren\u2019t available</h1>'
-  + '<p>You\u2019ve opted out of the sale and sharing of your personal information on this browser. Our partners require that sharing to show you quotes, so we can\u2019t send you on to a partner site.</p>'
+  + '<h1>Partner rates aren\u2019t available</h1>'
+  + '<p>You\u2019ve opted out of the sale and sharing of your personal information on this browser. Our partners require that sharing to show you rates, so we can\u2019t send you on to a partner site.</p>'
   + '<p>You can change this at any time on our <a href="/do-not-sell">Do Not Sell or Share</a> page.</p>'
   + '<p style="margin:0"><a href="/">Back to SmartRateFind</a></p></main></body></html>';
 function sendLock(res) {
@@ -113,8 +113,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
 
   function publicList(key) {
     const v = VERTICALS[key];
-    if (!v) return null;
-    const others = Object.entries(VERTICALS).map(([k, x]) => ({ key: k, label: x.label }));
+    if (!v || v.hidden) return null;
+    const others = Object.entries(VERTICALS).filter(([, x]) => !x.hidden).map(([k, x]) => ({ key: k, label: x.label }));
     return {
       vertical: key, label: v.label, title: v.title, heading: v.heading, intro: v.intro, disclosure: v.disclosure, others,
       offers: v.offers.filter((o) => !o.paused).map((o) => ({
@@ -195,8 +195,9 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   async function handle(req, res, method, url, ip) {
     const path = url.split("?")[0];
     const qs = url.includes("?") ? url.slice(url.indexOf("?")) : "";
-    // Credit cards were removed from the site (2026-11-16): old links and ads land on the home page.
-    if (method === "GET" && /^\/(offers|get-quotes)\/credit-cards\/?$/.test(path)) { res.writeHead(301, { Location: "/" + qs }); res.end(); return true; }
+    // Credit cards (2026-11-16) and debt relief (2026-11-21, no financial services on the site) were removed:
+    // old links and ads land on the home page.
+    if (method === "GET" && /^\/(offers|get-quotes)\/(credit-cards|debt-relief)\/?$/.test(path)) { res.writeHead(301, { Location: "/" + qs }); res.end(); return true; }
     if (method === "GET" && path === "/get-quotes/auto-insurance") { res.writeHead(302, { Location: "/auto-insurance" + qs }); res.end(); return true; }
     if (method === "GET" && path.startsWith("/offers/")) {
       const v = path.slice("/offers/".length).replace(/\/+$/, "");
@@ -215,7 +216,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     if (method === "GET" && path.startsWith("/out/")) {
       if (isLockedOut(req)) { sendLock(res); return true; }
       const o = offerById(path.slice(5));
-      if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/" }); res.end(); return true; }
+      if (!o || VERTICALS[o.vertical]?.hidden || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/" }); res.end(); return true; }
       if (!allowed(req, o.vertical)) { res.writeHead(302, { Location: formUrl(o.vertical), "Cache-Control": "no-store" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
       try {

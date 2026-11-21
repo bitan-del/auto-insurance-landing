@@ -7,8 +7,8 @@
        (server records the click as "whatsapp" and sends them to our partner link).
        Nothing personal is read from the URL or stored here. Kept out of search results. -->
   <meta name="robots" content="noindex, nofollow">
-  <title>Your Quotes Are Ready · SmartRateFind</title>
-  <meta name="description" content="One last step: see your car insurance quotes.">
+  <title>Your Rates Are Ready · SmartRateFind</title>
+  <meta name="description" content="One last step: compare your car rates.">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
   <link rel="apple-touch-icon" href="/assets/brand/favicon-192.png?v=5">
@@ -102,19 +102,19 @@
       <ol class="track" aria-label="Progress">
         <li class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Chat</li>
         <li class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Your details</li>
-        <li class="now" aria-current="step"><span class="dot">3</span>Your quotes</li>
+        <li class="now" aria-current="step"><span class="dot">3</span>Your rates</li>
       </ol>
 
       <span class="wa"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.6 0-3.1-.4-4.4-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2s.8 2.3.9 2.5c.1.2 1.6 2.5 4 3.5 1.5.6 2.1.7 2.8.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.6-.3z"/></svg>Thanks for chatting with us</span>
       <h1>One last step</h1>
-      <p class="sub">See your car insurance quotes and check if you can pay less.</p>
+      <p class="sub">Compare your car rates and check if you can pay less.</p>
 
       <div class="match" id="match" aria-live="polite"><span class="spin" aria-hidden="true"></span>
         <svg class="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6"/></svg>
-        <span id="mtext">Getting your quotes page ready…</span></div>
+        <span id="mtext">Getting your rates page ready…</span></div>
       <div class="bar"><i id="bar"></i></div>
 
-      <button type="button" class="cta pulse" id="go">See my quotes
+      <button type="button" class="cta pulse" id="go">See my rates
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       <ul class="ticks">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Free</li>
@@ -148,11 +148,11 @@
     // a short "matching" moment so the page feels like the next step of the chat
     var bar=document.getElementById("bar"),m=document.getElementById("match"),t=document.getElementById("mtext");
     requestAnimationFrame(function(){bar.style.width="100%";});
-    setTimeout(function(){m.classList.add("ok");t.textContent="Your quotes page is ready";},1600);
+    setTimeout(function(){m.classList.add("ok");t.textContent="Your rates page is ready";},1600);
     var q=new URLSearchParams(location.search),KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"];
     document.getElementById("go").addEventListener("click",function(){
       var b=this,cid="wa_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-      b.disabled=true;b.firstChild.nodeValue="Opening your quotes… ";
+      b.disabled=true;b.firstChild.nodeValue="Opening your rates… ";
       var u=new URLSearchParams({from:"whatsapp",cid:cid,sid:window.NH_SID||"",utm_source:q.get("utm_source")||"whatsapp"});
       KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
       try{if(window.fbq&&!fbOptedOut())fbq("track","InitiateCheckout",{content_name:"whatsapp_quotes_clickout"},{eventID:cid});}catch(e){}

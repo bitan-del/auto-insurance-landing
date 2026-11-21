@@ -145,6 +145,11 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 ## Behavior rules
 - Verify every change locally (desktop 1440 + mobile 375, no sideways scroll) and run the tests before committing.
 - Commit with the Claude co-author line; **deploy only when the owner says "Deploy it"**.
+- **No insurance or financial wording on the public site (owner, 2026-11-21):** no insurance/insurer/insured, coverage, carrier,
+  policy ("Privacy Policy" ok), underwrite, agent/broker, quote(s), premium, deductible, debt, loan, lender, APR, credit, financing.
+  Say compare / car rates / providers / partners / plan / estimates. Addresses (/auto-insurance etc.), code identifiers and
+  Meta event labels stay. /auto-insurance consent = CONSENT.v3. Debt relief hidden (offers-data `hidden: true`, 301 home).
+  FastInsureRates / Policy Plug show as "Rate comparison partner" / "Car rate partner" (`adminName` keeps real names in admin).
 - Check every new line of copy against the Meta policy file; propose honest alternatives instead of copying
   competitor claims.
 - Keep the established look: same palette, radius system, calm motion. The owner notices visual regressions.

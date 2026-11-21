@@ -203,7 +203,7 @@ export function createClickouts({ db, getSetting, setSetting, config, appUrl, is
         record({ ...row, outcome: "no_url" });
         sendHtml(req, res, 503, '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Please try again soon</title>'
           + '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;font:16px/1.5 system-ui,sans-serif;background:#f5f7fb;color:#14213d}main{max-width:420px;text-align:center}a{color:#1f5eff}</style></head>'
-          + '<body><main><h1 style="font-size:1.4rem">Quotes are temporarily unavailable</h1><p>Please try again in a little while.</p><p><a href="/">Back</a></p></main></body></html>');
+          + '<body><main><h1 style="font-size:1.4rem">Rates are temporarily unavailable</h1><p>Please try again in a little while.</p><p><a href="/">Back</a></p></main></body></html>');
         return true;
       }
       const dest = buildDest(template, { ...row, sid: row.session_id });

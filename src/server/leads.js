@@ -37,6 +37,13 @@ export const CONSENT = {
     + "the products I asked about and related reminders. Consent is not a condition of any purchase. Message and data rates "
     + "may apply. I can opt out at any time by replying STOP, using the unsubscribe link in an email, or at "
     + "smartratefind.com/data-privacy. I also agree to the Terms of Use and Privacy Policy.",
+  // /auto-insurance from 2026-11-21 (owner: no insurance wording anywhere on the site); v1 stays for older leads
+  v3: "By checking this box and clicking \"See my rates\", I agree that SmartRateFind and the partners listed at "
+    + "smartratefind.com/partners may contact me at the email address and phone number I provided, including by calls "
+    + "and text messages that may use automated technology or prerecorded or artificial voice messages, about car rates "
+    + "and related reminders. Consent is not a condition of any purchase. Message and data rates may apply. "
+    + "I can opt out at any time by replying STOP, using the unsubscribe link in an email, or at smartratefind.com/data-privacy. "
+    + "I also agree to the Terms of Use and Privacy Policy.",
 };
 
 // Per-industry qualifying questions: answer key -> allowed values (anything else is rejected).

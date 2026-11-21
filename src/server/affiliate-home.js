@@ -100,9 +100,9 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
   for (const [vk, v] of Object.entries(VERTICALS)) {
     VLABEL[vk] = v.label;
     for (const o of v.offers || []) {
-      OFFER[vk + ":" + o.id] = o.name;
-      if (!OFFER[o.id]) OFFER[o.id] = o.name;
-      if (o.paused) pausedOffers++; else activeOffers++;
+      OFFER[vk + ":" + o.id] = o.adminName || o.name;   // the partner's real name in admin
+      if (!OFFER[o.id]) OFFER[o.id] = o.adminName || o.name;
+      if (o.paused || v.hidden) pausedOffers++; else activeOffers++;   // hidden industry (debt relief) = off the site
     }
   }
   const has = (t) => { try { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t); } catch { return false; } };
@@ -267,7 +267,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     const followUps = one(`SELECT COUNT(*) n FROM ins_lead_drafts WHERE completed = 0 AND email <> '' AND updated_at >= ?`, new Date(now - 7 * 86400000).toISOString()).n || 0;
     const nowVisiting = all("SELECT ua FROM visits WHERE last_seen >= ?", new Date(now - 5 * 60000).toISOString()).filter((r) => !BOT.test(r.ua || "")).length;
     const setup = [
-      { key: "offers", ok: activeOffers > 0, label: "Partner offers live", detail: activeOffers + " active across " + Object.keys(VERTICALS).length + " industries" + (pausedOffers ? " · " + pausedOffers + " paused" : "") },
+      { key: "offers", ok: activeOffers > 0, label: "Partner offers live", detail: activeOffers + " active across " + Object.values(VERTICALS).filter((v) => !v.hidden).length + " industries" + (pausedOffers ? " · " + pausedOffers + " paused" : "") },
       { key: "pixel", ok: !!pixelId, label: "Meta pixel", detail: pixelId ? "set" : "not set: Meta can't see visits or leads" },
       { key: "capi", ok: !!capiToken && !k.metaFailed, label: "Meta Conversions API",
         detail: !capiToken ? "not set: leads aren't sent server-side"
