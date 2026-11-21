@@ -153,6 +153,28 @@
        Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
     function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
   </script>
+  <!-- Meta Pixel Code: this page's own pixel 1601120445149088 (owner, 2026-11-21), instead of the site pixel.
+       Because this page loads fbevents.js itself, server.js withMetaPixel does not add the site pixel here.
+       Same opt-out rule as every other page: nothing loads for /do-not-sell (trg_optout) or Global Privacy Control.
+       Server-side events for this page's taps (Conversions API from /go/compare) still go to the site pixel. -->
+  <script>
+  if(!fbOptedOut()){
+  !function(f,b,e,v,n,t,s)
+  {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+  n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];
+  s.parentNode.insertBefore(t,s)}(window, document,'script',
+  'https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', '1601120445149088');
+  fbq('track', 'PageView');
+  }
+  </script>
+  <noscript><img height="1" width="1" style="display:none" alt=""
+  src="https://www.facebook.com/tr?id=1601120445149088&ev=PageView&noscript=1"
+  /></noscript>
+  <!-- End Meta Pixel Code -->
 </head>
 <body>
   <section class="hero">
