@@ -44,6 +44,11 @@ const LANDING_OFFER = "fastinsurerates";
    reports each channel separately (utm_content a / b). WhatsApp = ch=wa from the page, from=whatsapp (/your-quotes)
    or utm_source=whatsapp. */
 const LANDING_PATHS = new Set(["/compare-car-rates"]);
+/* Landing pages with their own Meta pixel (owner, 2026-11-21). The page loads that pixel in the browser
+   (src/compare-car-rates.html, keep the id in sync); here the server sends the same events to it:
+   InitiateCheckout on the tap (same event_id as the browser's, so Meta counts it once) and Lead when the tap
+   turns into a partner form fill (Spunkstats). Everything else keeps the site pixel. */
+const LANDING_PIXEL = { "/compare-car-rates": "1601120445149088" };
 const isWaQ = (q) => q.get("ch") === "wa" || q.get("from") === "whatsapp" || /whatsapp/i.test(q.get("utm_source") || "");
 const linkFor = (o, wa) => (wa && o.urlWhatsapp ? { url: o.urlWhatsapp, link: "b" } : { url: o.url, link: "a" });
 /* Owner's partner requirement (2026-11-19): a visitor who clicked "Do Not Sell or Share" (cookie trg_optout=1)
@@ -82,6 +87,11 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN partner_link TEXT"); } catch {}
   // which landing page the tap came from, when that page says so (lp=...): /compare-car-rates shares the age buttons
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN landing TEXT"); } catch {}
+  // the Meta pixel this tap's events went to when it isn't the site pixel (LANDING_PIXEL), and the browser ids
+  // Meta matches on, kept so the Lead sent later (partner conversion) matches the same person
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN pixel TEXT"); } catch {}
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN fbp TEXT"); } catch {}
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN fbc TEXT"); } catch {}
   /* Conversions reported back by the affiliate network (Spunkstats postback). One row per conversion;
      click_id is ours (from s1/sub1 on the partner link) when the network sends it back. */
   db.exec(`CREATE TABLE IF NOT EXISTS ins_conversions (
@@ -89,6 +99,37 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     payout REAL, currency TEXT, offer TEXT, raw TEXT, ip TEXT)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_insconv_at ON ins_conversions(at)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_insconv_click ON ins_conversions(click_id)");
+  // Lead sent by us to a landing page's own pixel for this conversion: sent / failed / dup / skipped
+  try { db.exec("ALTER TABLE ins_conversions ADD COLUMN capi_lead TEXT"); } catch {}
+
+  /* Lead to a landing page's own pixel (LANDING_PIXEL): for each partner conversion whose tap went to such a
+     pixel, once per tap (event_id lead_<click id>), dated when the conversion happened. Spunkstats keeps
+     sending its own Lead to the pixel set in Spunkstats. Meta takes events up to 7 days old. */
+  let leadsBusy = false;
+  async function sendLandingLeads() {
+    if (leadsBusy) return; leadsBusy = true;
+    try {
+      const since = new Date(Date.now() - 7 * 86400000 + 3600000).toISOString();
+      const rows = db.prepare(`SELECT x.id, x.at, x.payout, x.click_id, MAX(c.pixel) pixel, MAX(c.ip) ip, MAX(c.ua) ua, MAX(c.fbp) fbp,
+          MAX(c.fbc) fbc, MAX(c.session_id) sid, MAX(c.landing) landing, MAX(c.capi_status) capi_status
+        FROM ins_conversions x JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
+        WHERE x.capi_lead IS NULL AND x.status <> 'rejected' AND x.at >= ? AND COALESCE(c.pixel, '') <> ''
+        GROUP BY x.id ORDER BY x.at`).all(since);
+      const mark = db.prepare("UPDATE ins_conversions SET capi_lead = ? WHERE id = ?");
+      const sentFor = db.prepare("SELECT 1 FROM ins_conversions WHERE click_id = ? AND capi_lead = 'sent' LIMIT 1");
+      for (const r of rows) {
+        if (sentFor.get(r.click_id)) { mark.run("dup", r.id); continue; }            // one Lead per tap
+        if (r.capi_status === "skipped") { mark.run("skipped", r.id); continue; }  // visitor opted out: nothing to Meta
+        const t = Math.floor(Date.parse(r.at) / 1000) || undefined;
+        const res = await sendCapiEvent({ config, pixelId: r.pixel, eventName: "Lead", eventId: "lead_" + r.click_id, eventTime: t,
+          eventSourceUrl: "https://smartratefind.com" + (r.landing || "/"),
+          user: { country: "us", ip: r.ip || "", userAgent: r.ua || "", fbp: r.fbp || "", fbc: r.fbc || "", sessionId: r.sid || "" },
+          custom: { content_name: "compare_age_clickout", content_category: "auto_insurance", value: Number(r.payout) || 0, currency: "USD" } });
+        mark.run(res && res.ok ? "sent" : res && res.skipped ? "skipped" : "failed", r.id);
+      }
+    } catch (e) { console.error("[offers] landing Lead failed:", e.message); }
+    finally { leadsBusy = false; }
+  }
   const postbackKey = () => {
     let k = getSetting("postback_key");
     if (!k) { k = crypto.randomBytes(18).toString("base64url"); setSetting("postback_key", k); }
@@ -176,6 +217,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       }
       Object.assign(spk, { lastAt: new Date().toISOString(), lastOk: true, lastError: "", lastNew: added, lastSeen: rows.length });
       if (added) console.log(`[spunkstats] ${added} new conversion(s), ${rows.length} in the last ${days} day(s)`);
+      sendLandingLeads().catch(() => {});
       return { ok: true, seen: rows.length, added };
     } catch (e) {
       Object.assign(spk, { lastAt: new Date().toISOString(), lastOk: false, lastError: String(e.message || e).slice(0, 200) });
@@ -257,6 +299,9 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
         db.prepare("UPDATE ins_offer_clicks SET partner_link = ? WHERE click_id = ? AND offer_id = ?").run(linkFor(o, isWaQ(q)).link, safeId(q.get("cid")), o.id);
         if (LANDING_PATHS.has(q.get("lp"))) db.prepare("UPDATE ins_offer_clicks SET landing = ? WHERE click_id = ? AND offer_id = ?").run(q.get("lp"), safeId(q.get("cid")), o.id);
+        const lpPixel = LANDING_PIXEL[q.get("lp")] || "";
+        if (lpPixel) db.prepare("UPDATE ins_offer_clicks SET pixel = ?, fbp = ?, fbc = ? WHERE click_id = ? AND offer_id = ?")
+          .run(lpPixel, clip(readCookie(req, "_fbp"), 200), clip(readCookie(req, "_fbc") || (q.get("fbclid") ? "fb.1." + Date.now() + "." + clip(q.get("fbclid"), 500) : ""), 700), safeId(q.get("cid")), o.id);
         setSource(safeId(q.get("cid")), o.id, q, req, detail);
         const cid = safeId(q.get("cid"));
         if (cid) {
@@ -266,7 +311,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
             let fbc = readCookie(req, "_fbc");
             const fbclid = clip(q.get("fbclid"), 500);
             if (!fbc && fbclid) fbc = "fb.1." + Date.now() + "." + fbclid;
-            sendCapiEvent({ config, eventName: "InitiateCheckout", eventId: cid, eventSourceUrl: clip(req.headers.referer, 500) || undefined,
+            sendCapiEvent({ config, pixelId: lpPixel || undefined, eventName: "InitiateCheckout", eventId: cid, eventSourceUrl: clip(req.headers.referer, 500) || undefined,
               user: { country: "us", ip: clip(ip, 64), userAgent: clip(req.headers["user-agent"], 300), fbp: readCookie(req, "_fbp"), fbc, sessionId: safeId(q.get("sid")) },
               custom: { content_name: detail === "whatsapp" ? "whatsapp_quotes_clickout" : "compare_age_clickout", content_category: "auto_insurance", ...(age ? { age_range: age } : {}) } })
               .then((r) => mark(r && r.ok ? "sent" : r && r.skipped ? "skipped" : "failed")).catch(() => mark("failed"));
@@ -315,6 +360,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           .run("cv_" + crypto.randomBytes(9).toString("base64url"), new Date().toISOString(), dedupe, clickId, netId, status, payout,
             clip(pick("currency") || "USD", 8).toUpperCase(), pick("offer", "offer_id", "campaign"), JSON.stringify(raw).slice(0, 4000), clip(ip, 64));
         console.log(`[postback] conversion ${status} payout=${payout} click=${clickId || "(not ours)"}`);
+        sendLandingLeads().catch(() => {});
       } catch (e) { console.error("[postback] save failed:", e.message); }
       res.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" }); res.end("ok");
       return true;

@@ -53,15 +53,17 @@ function buildUserData(u = {}) {
    that are NOT a browser action (an RTO score arriving on a webhook, a parcel being delivered days
    later) pass "other" — Meta requires an event_source_url alongside "website", which those events
    have no honest value for. */
-export async function sendCapiEvent({ config, eventName, eventId, eventSourceUrl, user, custom, actionSource }) {
+/* pixelId (optional) sends to another pixel the same token can reach (a landing page with its own pixel);
+   eventTime (optional, unix seconds) dates the event when it happened, e.g. a partner conversion found later. */
+export async function sendCapiEvent({ config, eventName, eventId, eventSourceUrl, user, custom, actionSource, pixelId: pixelOverride, eventTime }) {
   const capi = (config && config.capi) || {};
   const token = capi.token;
-  const pixelId = capi.pixelId;
+  const pixelId = pixelOverride || capi.pixelId;
   if (!token || !pixelId) return { skipped: true, reason: "capi not configured" };
 
   const event = {
     event_name: eventName,
-    event_time: Math.floor(Date.now() / 1000),
+    event_time: eventTime || Math.floor(Date.now() / 1000),
     event_id: eventId,
     action_source: actionSource || "website",
     ...(eventSourceUrl ? { event_source_url: eventSourceUrl } : {}),
@@ -78,10 +80,10 @@ export async function sendCapiEvent({ config, eventName, eventId, eventSourceUrl
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
-      console.error(`[capi] ${eventName} failed:`, (j.error && j.error.message) || r.status);
+      console.error(`[capi] ${eventName} to ${pixelId} failed:`, (j.error && j.error.message) || r.status);
       return { ok: false, error: (j.error && j.error.message) || r.status };
     }
-    console.log(`[capi] ${eventName} sent (event_id=${eventId}) received=${j.events_received ?? "?"}`);
+    console.log(`[capi] ${eventName} sent to ${pixelId} (event_id=${eventId}) received=${j.events_received ?? "?"}`);
     return { ok: true, received: j.events_received };
   } catch (e) {
     console.error(`[capi] ${eventName} error:`, e.message);
