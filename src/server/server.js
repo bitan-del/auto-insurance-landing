@@ -14078,17 +14078,32 @@ const handleRequest = async (req, res) => {
     const swapAdopt = tapPages.some((x) => /^\/glutathione-2$/i.test(x)) ? SWAP_OLD_PATHS : [];
     const PC = "((page IN (SELECT value FROM json_each(?)) AND NOT (page IN (SELECT value FROM json_each(?)) AND at < ?))"
       + " OR (page IN (SELECT value FROM json_each(?)) AND at < ?))";
-    const PA = [want, JSON.stringify(swapOld), PAGE_SWAP_AT, JSON.stringify(swapAdopt), PAGE_SWAP_AT];
-    const total = db.prepare(`SELECT COUNT(*) n FROM heat_clicks WHERE ${PC} AND dev = ? AND at >= ? AND at < ?`)
+    /* WHO (owner, 2026-11-21: "show a filter of people who filled up the lead form"): narrow the map to visitors who
+       went on to do something. Taps, visits and partner clicks share the visitor id (nh_sid / session_id).
+       filled = their partner click became a completed partner form (Spunkstats, not rejected); tapped = they tapped
+       through to the partner offer; ourform = they finished our own quote form. */
+    const who = ["filled", "tapped", "ourform"].includes(p.get("who")) ? p.get("who") : "all";
+    const sidsFor = (w) => { try {
+      if (w === "filled") return db.prepare(`SELECT DISTINCT c.session_id s FROM ins_conversions x JOIN ins_offer_clicks c ON c.click_id = x.click_id
+          WHERE x.click_id <> '' AND x.status <> 'rejected' AND c.session_id <> ''`).all().map((r) => r.s);
+      if (w === "tapped") return db.prepare("SELECT DISTINCT session_id s FROM ins_offer_clicks WHERE session_id <> ''").all().map((r) => r.s);
+      if (w === "ourform") return db.prepare("SELECT DISTINCT session_id s FROM ins_leads WHERE COALESCE(session_id,'') <> ''").all().map((r) => r.s);
+    } catch {} return []; };
+    const whoSids = who === "all" ? null : sidsFor(who);
+    const W = whoSids ? " AND sid IN (SELECT value FROM json_each(?))" : "";
+    const PA = [want, JSON.stringify(swapOld), PAGE_SWAP_AT, JSON.stringify(swapAdopt), PAGE_SWAP_AT, ...(whoSids ? [JSON.stringify(whoSids)] : [])];
+    const PCW = PC + W;
+    const total = db.prepare(`SELECT COUNT(*) n FROM heat_clicks WHERE ${PCW} AND dev = ? AND at >= ? AND at < ?`)
       .get(...PA, dev, fromIso, toIso).n;
-    const pinnedN = db.prepare(`SELECT COUNT(*) n FROM heat_clicks WHERE ${PC} AND dev = ? AND at >= ? AND at < ? AND pinned = 1`)
+    const pinnedN = db.prepare(`SELECT COUNT(*) n FROM heat_clicks WHERE ${PCW} AND dev = ? AND at >= ? AND at < ? AND pinned = 1`)
       .get(...PA, dev, fromIso, toIso).n;
+    const people = whoSids ? (db.prepare(`SELECT COUNT(DISTINCT sid) n FROM heat_clicks WHERE ${PCW} AND dev = ? AND at >= ? AND at < ?`).get(...PA, dev, fromIso, toIso).n || 0) : null;
     // an even sample, never more than 12,000 points to draw
     const every = Math.max(1, Math.ceil(total / 12000));
     const pts = db.prepare(`SELECT x, y FROM (SELECT x, y, ROW_NUMBER() OVER (ORDER BY at) rn FROM heat_clicks
-        WHERE ${PC} AND dev = ? AND at >= ? AND at < ? AND COALESCE(pinned,0) = 0) WHERE rn % ? = 0`)
+        WHERE ${PCW} AND dev = ? AND at >= ? AND at < ? AND COALESCE(pinned,0) = 0) WHERE rn % ? = 0`)
       .all(...PA, dev, fromIso, toIso, every).map((r) => [Math.round(r.x * 1000) / 1000, Math.round(r.y * 10000) / 10000]);
-    const elements = db.prepare(`SELECT el, COUNT(*) n, AVG(y) y, MAX(COALESCE(pinned,0)) pinned FROM heat_clicks WHERE ${PC} AND dev = ?
+    const elements = db.prepare(`SELECT el, COUNT(*) n, AVG(y) y, MAX(COALESCE(pinned,0)) pinned FROM heat_clicks WHERE ${PCW} AND dev = ?
         AND at >= ? AND at < ? AND COALESCE(el,'') <> '' GROUP BY el ORDER BY n DESC LIMIT 15`).all(...PA, dev, fromIso, toIso)
       .map((r) => ({ el: r.el, n: r.n, y: Math.round(r.y * 1000) / 1000, pinned: !!r.pinned }));
     const since = (db.prepare("SELECT MIN(at) t FROM heat_clicks").get() || {}).t || null;
@@ -14097,10 +14112,10 @@ const handleRequest = async (req, res) => {
     if (!view || tapPages === bare) {
       const devSql = dev === "m" ? "device = 'mobile'" : "device IN ('desktop','tablet')";
       const rows = db.prepare(`SELECT MIN(100, MAX(0, COALESCE(max_scroll,0))) s, COUNT(*) n FROM visits
-          WHERE first_seen >= ? AND first_seen < ? AND ${devSql} AND COALESCE(ip_type,'') <> 'datacenter'
+          WHERE first_seen >= ? AND first_seen < ? AND ${devSql} AND COALESCE(ip_type,'') <> 'datacenter'${whoSids ? " AND session_id IN (SELECT value FROM json_each(?))" : ""}
             AND ((nh_page_key(page, site, referrer) IN (SELECT value FROM json_each(?)) AND NOT (nh_page_key(page, site, referrer) IN (SELECT value FROM json_each(?)) AND first_seen < ?))
               OR (nh_page_key(page, site, referrer) IN (SELECT value FROM json_each(?)) AND first_seen < ?)) GROUP BY 1`)
-        .all(fromIso, toIso, JSON.stringify(aliases), JSON.stringify(aliases.filter((x) => SWAP_OLD_PATHS.includes(x))), PAGE_SWAP_AT,
+        .all(fromIso, toIso, ...(whoSids ? [JSON.stringify(whoSids)] : []), JSON.stringify(aliases), JSON.stringify(aliases.filter((x) => SWAP_OLD_PATHS.includes(x))), PAGE_SWAP_AT,
           JSON.stringify(aliases.some((x) => /^\/glutathione-2$/i.test(x)) ? SWAP_OLD_PATHS : []), PAGE_SWAP_AT);
       const visits = rows.reduce((a, r) => a + r.n, 0);
       const reach = [];
@@ -14111,7 +14126,7 @@ const handleRequest = async (req, res) => {
       scroll = { visits, reach };
     }
     return send(res, 200, { ok: true, page, urls: bare, view: tapPages.length === 1 && view ? view : "", dev, startDay, endDay,
-      total, pinned: pinnedN, sampled: every > 1, clicks: pts, elements, subpages, since, scroll }, { "Cache-Control": "no-store" });
+      total, pinned: pinnedN, sampled: every > 1, clicks: pts, elements, subpages, since, scroll, who, people, whoSize: whoSids ? whoSids.length : null }, { "Cache-Control": "no-store" });
   }
 
   /* ----- META CAMPAIGN SWITCHES: list everything with its live status, and pause / start -----
@@ -36383,12 +36398,12 @@ function toggleAdset(id){
 
    Taps exist from the day heat.js shipped; scroll depth comes from the visits
    table and has history. */
-var HM = { dev:'m', mode:'taps', view:'', data:null, key:'', frameKey:'' };
+var HM = { dev:'m', mode:'taps', view:'', who:'all', data:null, key:'', frameKey:'' };
 function hmPage(){
   var sel = document.getElementById('apage'), v = (sel && sel.value) || '';
   return (v && v.indexOf(':') < 0) ? v : '';
 }
-function hmSet(k, v){ HM[k] = v; if (k === 'dev' || k === 'view') loadHeat(); else renderHeat(); }
+function hmSet(k, v){ HM[k] = v; if (k === 'dev' || k === 'view' || k === 'who') loadHeat(); else renderHeat(); }
 async function loadHeat(){
   var panel = document.getElementById('heatPanel'), body = document.getElementById('heatBody');
   if (!panel || !body) return;
@@ -36396,14 +36411,14 @@ async function loadHeat(){
   if (!page){ panel.hidden = true; return; }
   panel.hidden = false;
   var qs = String((typeof LAST_AQS !== 'undefined' && LAST_AQS) || 'days=7').split('&page=')[0];
-  var key = qs + '|' + page + '|' + HM.dev + '|' + HM.view;
-  if (HM.page !== page){ HM.view = ''; HM.page = page; key = qs + '|' + page + '|' + HM.dev + '|'; }
+  var key = qs + '|' + page + '|' + HM.dev + '|' + HM.view + '|' + HM.who;
+  if (HM.page !== page){ HM.view = ''; HM.page = page; key = qs + '|' + page + '|' + HM.dev + '||' + HM.who; }
   HM.key = key;
   var st = document.getElementById('hmStatus'); if (st) st.innerHTML = '<b class="cb-busy">loading…</b>';
   if (!HM.data) body.innerHTML = '<span class="amuted">Loading the heat map…</span>';
   try {
     var r = await fetch(API + '/api/admin/heat?' + qs + '&page=' + encodeURIComponent(page) + '&dev=' + HM.dev
-      + (HM.view ? '&view=' + encodeURIComponent(HM.view) : ''));
+      + (HM.view ? '&view=' + encodeURIComponent(HM.view) : '') + (HM.who !== 'all' ? '&who=' + HM.who : ''));
     var d = await r.json();
     if (HM.key !== key) return;            // a newer page, device or range was picked meanwhile
     HM.data = d;
@@ -36433,7 +36448,9 @@ function renderHeat(){
     + seg('dev', [['m', 'Phone'], ['d', 'Desktop']])
     + seg('mode', [['taps', 'Where they tap'], ['scroll', 'How far they scroll']])
     + (views.length > 1 ? seg('view', views) : '')
-    + '<span class="hm-status" id="hmStatus">' + esc(status) + '</span></div>';
+    + seg('who', [['all', 'Everyone'], ['tapped', 'Tapped the offer'], ['filled', 'Completed the form'], ['ourform', 'Our quote form']])
+    + '<span class="hm-status" id="hmStatus">' + esc(status) + (d.people != null ? ' · ' + d.people + ' visitor' + (d.people === 1 ? '' : 's') + ' in this group' : '') + '</span></div>'
+    + (d.who === 'filled' ? '<div class="amuted" style="margin:-4px 0 10px;font-size:.76rem">Only visitors whose tap to the partner became a <b>completed form</b> (Spunkstats). Compare with “Everyone” to see what the people who convert do differently.</div>' : '');
 
   var side = '';
   if (HM.mode === 'taps'){
