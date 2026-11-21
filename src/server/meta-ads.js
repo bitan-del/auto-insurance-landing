@@ -62,8 +62,26 @@ function purchasesFrom(row) {
   return { purchases: findVal(row.actions), purchaseValue: findVal(row.action_values) };
 }
 
+/* Affiliate funnel counts (owner, 2026-11-21: "make it according to affiliate CPL"). Meta files ONE conversion under
+   several action types (lead, offsite_conversion.fb_pixel_lead, onsite_web_lead, ...), so take the first alias that is
+   present, never a sum. leads = the Spunkstats partner conversion (Lead); checkouts = taps to the partner offer
+   (InitiateCheckout, sent by our pixel and server). */
+function firstAction(arr, keys) {
+  if (!Array.isArray(arr)) return 0;
+  for (const k of keys) { const a = arr.find((x) => x.action_type === k); if (a) return num(a.value); }
+  return 0;
+}
+function funnelFrom(row) {
+  return {
+    leads: firstAction(row.actions, ["offsite_conversion.fb_pixel_lead", "lead", "onsite_web_lead"]),
+    checkouts: firstAction(row.actions, ["offsite_conversion.fb_pixel_initiate_checkout", "initiate_checkout", "omni_initiated_checkout"]),
+    linkClicks: firstAction(row.actions, ["link_click"]),
+  };
+}
+
 function normalizeRow(row) {
   const { purchases, purchaseValue } = purchasesFrom(row);
+  const { leads, checkouts, linkClicks } = funnelFrom(row);
   return {
     campaign: row.campaign_name || row.adset_name || row.ad_name || "",
     campaignId: row.campaign_id || "",
@@ -81,6 +99,7 @@ function normalizeRow(row) {
     frequency: num(row.frequency),     // impressions / reach — creative fatigue
     purchases,
     purchaseValue,
+    leads, checkouts, linkClicks,
   };
 }
 
@@ -387,8 +406,8 @@ export async function fetchMetaAds({ config, days = 7, from, to, excludeCampaign
     let outTotals = totals;
     if (hasFilter) {
       const inc = campaigns.filter((c) => c.included);
-      const t = { spend: 0, impressions: 0, reach: 0, clicks: 0, purchases: 0, purchaseValue: 0 };
-      inc.forEach((c) => { t.spend += c.spend; t.impressions += c.impressions; t.reach += c.reach; t.clicks += c.clicks; t.purchases += c.purchases; t.purchaseValue += c.purchaseValue; });
+      const t = { spend: 0, impressions: 0, reach: 0, clicks: 0, purchases: 0, purchaseValue: 0, leads: 0, checkouts: 0, linkClicks: 0 };
+      inc.forEach((c) => { t.spend += c.spend; t.impressions += c.impressions; t.reach += c.reach; t.clicks += c.clicks; t.purchases += c.purchases; t.purchaseValue += c.purchaseValue; t.leads += c.leads; t.checkouts += c.checkouts; t.linkClicks += c.linkClicks; });
       outTotals = { ...totals, ...t, ctr: t.impressions ? (t.clicks / t.impressions) * 100 : 0, cpc: t.clicks ? t.spend / t.clicks : 0, cpm: t.impressions ? (t.spend / t.impressions) * 1000 : 0 };
     }
 

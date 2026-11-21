@@ -10278,7 +10278,7 @@ const { visitAsOf, leadAdAt, adCameLater } = makeAdAsOf({
 
 const META_CTL_CACHE = new Map();   // campaign-switch lists + the permission check, see /api/admin/meta-controls
 
-const META_SHAPE = "v6";   // v6: ad rows paged past the top 100 (29 Sep 2026)
+const META_SHAPE = "v7";   // v7: leads / checkouts / link clicks per row for the affiliate CPL view (21 Nov 2026); v6: ad rows paged past the top 100 (29 Sep 2026)
 const qHeatIns = db.prepare("INSERT INTO heat_clicks (page, at, dev, x, y, doch, vw, el, sid, pinned) VALUES (?,?,?,?,?,?,?,?,?,?)");
 const _heatCap = { day: "", n: new Map() };
 function heatSweep() {
@@ -28072,7 +28072,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
         <div class="apanel" id="jevPanel"><h3>Creative predictor · which ad will bring more leads? <span class="muted">compare ad images or videos before you spend: Gemini watches each full video with sound, Jev reads the frames, side by side</span></h3><div id="jevBody"></div></div>
         <div class="apanel" id="creativePanel" hidden><h3>Creatives on this page <span class="muted">what is running, how it is doing, and what to do about it</span></h3><div id="creativeBody"></div></div>
         <div class="apanel" id="combinedAdsPanel" hidden><h3>Total ad spend <span class="muted">Meta + Google, with GST &mdash; your true cost per order</span></h3><div id="combinedAdsBody"></div></div>
-        <div class="apanel" id="metaAdsPanel" hidden><h3>Meta Ads <span class="muted">spend, ROAS &amp; profit (Facebook + Instagram)</span></h3><div id="metaAdsBody"></div></div>
+        <div class="apanel" id="metaAdsPanel" hidden><h3>Meta Ads <span class="muted">spend, leads &amp; cost per lead (Facebook + Instagram)</span></h3><div id="metaAdsBody"></div></div>
         <div class="apanel" id="metaCtlPanel" hidden><h3>Campaign switches <span class="muted">pause or start Meta campaigns, ad sets and ads without opening Ads Manager</span></h3><div id="metaCtlBody"></div></div>
         <div class="apanel" id="googleAdsPanel" hidden><h3>Google Ads <span class="muted">spend, ROAS &amp; conversions (Search / Shopping / Pmax)</span></h3><div id="googleAdsBody"></div></div>
       </section>
@@ -38810,18 +38810,63 @@ function cbPageScope(page){
 }
 /* This page's own Meta numbers for the window (every ad pointing at it, whatever campaign) + our orders. */
 function cbPageMeta(m, page){
-  var sc = cbPageScope(page), t = { spend:0, purchases:0, purchaseValue:0, clicks:0, impressions:0, reach:0, ads:0, creatives:0 }, keys = {};
+  var sc = cbPageScope(page), t = { spend:0, purchases:0, purchaseValue:0, clicks:0, impressions:0, reach:0, ads:0, creatives:0, leads:0, checkouts:0, linkClicks:0 }, keys = {};
   ((m && m.ads) || []).forEach(function(a){
     if (!sc.match(a) || !((a.spend || 0) > 0)) return;
     t.spend += a.spend || 0; t.purchases += a.purchases || 0; t.purchaseValue += a.purchaseValue || 0;
     t.clicks += a.clicks || 0; t.impressions += a.impressions || 0; t.reach += a.reach || 0; t.ads++;
+    t.leads += a.leads || 0; t.checkouts += a.checkouts || 0; t.linkClicks += a.linkClicks || 0;
     keys[a.creativeKey || ('ad:' + a.adId)] = 1;
   });
   t.creatives = Object.keys(keys).length;
   t.ours = cbOurTotals(page, sc.want, sc.canon);
   return t;
 }
+/* Affiliate creative board (owner, 2026-11-21): one card per ad pointing at the selected page, judged on cost per
+   lead against what a lead pays, not on sales or ROAS. Verdicts: Scale (leads at or under break-even), Watch,
+   Cut (spent 2x a lead's worth with no lead), Fix the creative (CTR under 0.8% after 1,000 impressions), Too early. */
+function renderCreativeBoardAff(m){
+  var panel = document.getElementById('creativePanel'), body = document.getElementById('creativeBody');
+  if (!panel || !body) return;
+  var sel = document.getElementById('apage'), page = (sel && sel.value) || '';
+  if (!page || page.indexOf(':') >= 0 || !m || !m.ok){ panel.hidden = true; return; }
+  var sc = cbPageScope(page);
+  var ads = (m.ads || []).filter(function(a){ return sc.match(a) && (a.spend || 0) > 0; }).sort(function(a,b){ return (b.spend||0)-(a.spend||0); });
+  panel.hidden = false;
+  var status = '<span class="cb-when">' + esc(cbWindowLabel()) + (window.MADS_LOADING ? ' · <b class="cb-busy">updating Meta numbers…</b>' : '') + '</span>';
+  if (!ads.length){ body.innerHTML = '<div class="cb-toolbar">' + status + '</div><div class="cb-empty"><b>No Meta ad sent traffic to ' + esc(page) + ' in this window.</b>Ads are matched by the destination link on the ad. Widen the date range to see paused ads.</div>'; return; }
+  var fx = affFx(), A = (typeof AD !== "undefined" && AD && AD.affiliate) || null, at = (A && A.totals) || {};
+  var be = (at.fills ? at.payout / at.fills : 20) * fx;   // what one lead pays, in rupees
+  var tot = { spend:0, leads:0, ics:0, lc:0, imp:0 };
+  ads.forEach(function(a){ tot.spend += a.spend||0; tot.leads += a.leads||0; tot.ics += a.checkouts||0; tot.lc += a.linkClicks||a.clicks||0; tot.imp += a.impressions||0; });
+  var verdict = function(a){
+    var sp = a.spend||0, ld = a.leads||0, imp = a.impressions||0, lc = a.linkClicks||a.clicks||0, ctr = imp ? lc/imp*100 : 0;
+    if (ld && sp/ld <= be) return ['scale','Scale','Leads cost '+rupee(Math.round(sp/ld))+', under the '+rupee(Math.round(be))+' a lead pays. Raise its budget 20–30% every 2–3 days.'];
+    if (!ld && sp >= 2*be) return ['kill','Cut','Spent '+rupee(Math.round(sp))+' (over two leads’ worth) with no lead. Turn it off or replace the creative.'];
+    if (imp >= 1000 && ctr < 0.8) return ['soon','Fix the creative','Only '+ctr.toFixed(2)+'% click. The picture or headline isn’t stopping the scroll; test a new one.'];
+    if (ld) return ['watch','Watch','Leads cost '+rupee(Math.round(sp/ld))+', above break-even. Give it 2–3 more days before deciding.'];
+    return ['early','Too early','Not enough spend to judge yet (break-even is '+rupee(Math.round(be))+' a lead).'];
+  };
+  var cards = ads.map(function(a, i){
+    var v = verdict(a), lc = a.linkClicks||a.clicks||0, ctr = a.impressions ? lc/a.impressions*100 : 0;
+    var img = a.thumbnailUrl ? '<img src="'+esc(a.thumbnailUrl)+'" alt="" loading="lazy">' : '';
+    return '<div class="cb-card'+(i===0&&ads.length>2?' hero':'')+'"><div class="cb-shot">'+(a.creativeUrl?'<a href="'+esc(a.creativeUrl)+'" target="_blank" rel="noopener">'+img+'</a>':img)+
+      '<span class="cb-verdict cb-v-'+v[0]+'">'+v[1]+'</span></div><div class="cb-body" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px">'+
+      '<div class="cb-name">'+esc(a.ad||'—')+'</div><div class="cb-sub">'+esc(a.adset||'')+(a.campaign?' · '+esc(a.campaign):'')+'</div>'+
+      '<div class="cb-big"><div><b>'+rupee(Math.round(a.spend||0))+'</b><span class="cb-sub">spend</span></div><div><b>'+(a.leads||0)+'</b><span class="cb-sub">leads</span></div><div><b>'+(a.leads?rupee(Math.round(a.spend/a.leads)):'—')+'</b><span class="cb-sub">cost / lead</span></div></div>'+
+      '<div class="cb-sub">'+lc+' link clicks · '+ctr.toFixed(2)+'% CTR · '+(a.checkouts||0)+' partner clicks'+(a.checkouts?' ('+rupee(Math.round(a.spend/a.checkouts))+' each)':'')+'</div>'+
+      '<div class="cb-sub" style="color:var(--ink)">'+v[2]+'</div></div></div>';
+  }).join('');
+  body.innerHTML = '<div class="cb-toolbar">' + status + '</div>'+
+    '<div class="acards" style="margin:0 0 14px">'+
+      astat(rupee(Math.round(tot.spend)),'Spend on this page',ads.length+' ad'+(ads.length===1?'':'s'))+
+      astat(tot.leads,'Leads (Meta)',tot.ics+' partner clicks',tot.leads?'g':'')+
+      astat(tot.leads?rupee(Math.round(tot.spend/tot.leads)):'—','Cost per lead','break-even ≈ '+rupee(Math.round(be)),tot.leads&&tot.spend/tot.leads<=be?'g':'')+
+      astat(tot.imp?(tot.lc/tot.imp*100).toFixed(2)+'%':'—','CTR',tot.lc+' link clicks')+
+    '</div><div class="cb-grid">'+cards+'</div>';
+}
 function renderCreativeBoard(m){
+  if (typeof affFx === 'function') return renderCreativeBoardAff(m);   // affiliate site: judge creatives on cost per lead
   var panel = document.getElementById('creativePanel'), body = document.getElementById('creativeBody');
   if (!panel || !body) return;
   // a poll must not wipe a cost (or the custom dates) the owner is typing into the Deliveries panel; it redraws on the next one
@@ -39066,6 +39111,8 @@ function renderCreativeBoard(m){
   body.innerHTML = html;
 }
 
+function affFx(){ var v=70; try{ v=Number(localStorage.getItem("srf_usd_inr"))||84; }catch(e){ v=84; } return v>0?v:84; }
+function affFxEdit(){ var v=prompt("Rupees per US dollar (used to turn the $ payout into ₹):",String(affFx())); if(v==null) return; var n=Number(v); if(!(n>0)) return; try{ localStorage.setItem("srf_usd_inr",String(n)); }catch(e){} if(window.MADS_DATA) renderMetaAds(window.MADS_DATA); }
 function renderMetaAds(m){
   var panel=document.getElementById("metaAdsPanel"), body=document.getElementById("metaAdsBody");
   if(!panel||!body) return;
@@ -39096,37 +39143,46 @@ function renderMetaAds(m){
     acctLine='<div class="amuted" style="margin:-6px 0 12px;font-size:.78rem">Ads whose destination is <b>'+esc(selPage)+'</b> ('+pm.ads+' ad'+(pm.ads===1?'':'s')+', any campaign). '
       +'Account-wide, ticked campaigns only: '+rupee(Math.round(spend))+' · '+(fbRoas?fbRoas.toFixed(2)+'x':'—')+' Meta ROAS — that is what the campaign ticks below feed into the P&amp;L.</div>';
     spend=pm.spend; fb=pm.purchaseValue; fbN=pm.purchases; fbRoas=spend?(fb/spend):0;
-    t={ clicks:pm.clicks, impressions:pm.impressions, reach:pm.reach, ctr:pm.impressions?pm.clicks/pm.impressions*100:0, cpc:pm.clicks?pm.spend/pm.clicks:0, cpm:pm.impressions?pm.spend/pm.impressions*1000:0 };
+    t={ leads:pm.leads, checkouts:pm.checkouts, linkClicks:pm.linkClicks, clicks:pm.clicks, impressions:pm.impressions, reach:pm.reach, ctr:pm.impressions?pm.clicks/pm.impressions*100:0, cpc:pm.clicks?pm.spend/pm.clicks:0, cpm:pm.impressions?pm.spend/pm.impressions*1000:0 };
   }
+  /* AFFILIATE CPL (owner, 2026-11-21: "these are made according to product sale, make it according to affiliate CPL").
+     A lead = a completed partner form (Meta's Lead, sent by Spunkstats); a partner click = a tap to the offer
+     (InitiateCheckout). Payout comes from Spunkstats in dollars; the ₹/$ rate below turns it into rupees so cost per
+     lead can be compared with what a lead pays. The rate is the viewer's own setting (localStorage). */
+  var fx=affFx(), A=(typeof AD!=="undefined"&&AD&&AD.affiliate)||null, at=(A&&A.totals)||{};
+  var leads=t.leads||0, ics=t.checkouts||0, lcl=t.linkClicks||t.clicks||0;
+  var cpl=leads?spend/leads:0, payPerLead=(at.fills?at.payout/at.fills:20)*fx, payInr=(at.payout||0)*fx;
   var tiles=
-    astat(rupee(spend),selPage?"Ad spend · this page":"Ad spend",selPage?"ads pointing at this page":((m.account&&m.account.name)||(m.account&&m.account.id)||""))+
-    astat(fbRoas?fbRoas.toFixed(2)+"x":"—","Meta ROAS",fb?rupee(Math.round(fb))+" conv value":"pixel-attributed",fbRoas>=1?"g":"")+
-    astat(fbN||"—","Meta-tracked sales","Pixel-attributed (under-counts COD)")+
-    astat((t.clicks||0).toLocaleString("en-IN"),"Link clicks",(t.ctr?t.ctr.toFixed(2):0)+"% CTR")+
-    astat(rupee(Math.round(t.cpc||0)),"Cost per click",rupee(Math.round(t.cpm||0))+" CPM")+
-    astat((t.impressions||0).toLocaleString("en-IN"),"Impressions",((t.reach||0).toLocaleString("en-IN"))+" reach");
-  var html='<div class="acards" style="margin:0 0 14px">'+tiles+'</div>'+acctLine;
+    astat(rupee(Math.round(spend)),selPage?"Ad spend · this page":"Ad spend",selPage?"ads pointing at this page":((m.account&&m.account.name)||(m.account&&m.account.id)||""))+
+    astat(leads||"0","Leads (Meta)","completed partner forms Meta credits to ads",leads?"g":"")+
+    astat(leads?rupee(Math.round(cpl)):"—","Cost per lead",leads?("break-even ≈ "+rupee(Math.round(payPerLead))+" ($"+(payPerLead/fx).toFixed(0)+" a lead)"):"no lead yet in this range",leads?(cpl<=payPerLead?"g":""):"")+
+    astat(ics||"0","Partner clicks (Meta)",ics?rupee(Math.round(spend/ics))+" per partner click":"InitiateCheckout")+
+    astat(lcl.toLocaleString("en-IN"),"Link clicks",(t.ctr?t.ctr.toFixed(2):0)+"% CTR · "+rupee(Math.round(lcl?spend/lcl:0))+" CPC")+
+    astat(A?("$"+(at.payout||0).toFixed(0)):"—","Payout (Spunkstats)",A?((at.fills||0)+" form fill"+(at.fills===1?"":"s")+" · ≈ "+rupee(Math.round(payInr))+(spend?" · "+(payInr>=spend?rupee(Math.round(payInr-spend))+" profit":rupee(Math.round(spend-payInr))+" loss"):"")):"open Overview first",A&&payInr>=spend&&spend?"g":"");
+  var html='<div class="acards" style="margin:0 0 14px">'+tiles+'</div>'+
+    '<div class="amuted" style="margin:-6px 0 12px;font-size:.78rem">Payout and profit use <b>₹'+fx+'</b> per $ <a href="#" onclick="affFxEdit();return false">change</a>. Payout is every Spunkstats form fill in this range (all traffic sources); leads are only the ones Meta credits to an ad.</div>'+acctLine;
   // Spend/Clicks/CTR/CPC/Meta-sales/Meta-ROAS cells — shared by the campaign, ad set and ad
   // tables below so the numbers can never drift out of sync between them. Spend gets a
   // proportional mini-bar (vs the biggest spender in ITS table) and ROAS a traffic-light
   // pill, so scale-this / kill-this reads at a glance instead of from a wall of numbers.
-  var roasPill=function(cr,spend){
-    if(!spend) return '<span class="amuted">&mdash;</span>';
-    var cls=cr>=3?'up':(cr>=1.5?'mid':'down');
-    return '<span class="roas '+cls+'">'+cr.toFixed(2)+'x</span>';
+  // cost per lead against what a lead pays: green at or under break-even, amber up to 1.5x, red above
+  var cplPill=function(c){
+    if(!c.spend) return '<span class="amuted">&mdash;</span>';
+    if(!c.leads) return '<span class="roas down" title="spent with no lead yet">'+rupee(Math.round(c.spend))+' / 0</span>';
+    var v=c.spend/c.leads, cls=v<=payPerLead?'up':(v<=payPerLead*1.5?'mid':'down');
+    return '<span class="roas '+cls+'">'+rupee(Math.round(v))+'</span>';
   };
   var metaCells=function(c,mx){
-    var cr=c.spend?((c.purchaseValue||0)/c.spend):0;
-    var w=mx?Math.max(3,Math.round((c.spend||0)/mx*100)):0;
+    var w=mx?Math.max(3,Math.round((c.spend||0)/mx*100)):0, lc=c.linkClicks||c.clicks||0;
     return '<td class="num"><div class="mspend"><span>'+rupee(Math.round(c.spend))+'</span><i style="width:'+w+'%"></i></div></td>'+
-      '<td class="num">'+(c.clicks||0)+'</td><td class="num">'+(c.ctr?c.ctr.toFixed(2):0)+'%</td><td class="num">'+rupee(Math.round(c.cpc||0))+'</td>'+
-      '<td class="num">'+(c.purchases||0)+' &middot; <b>'+rupee(Math.round(c.purchaseValue||0))+'</b></td><td class="num">'+roasPill(cr,c.spend)+'</td>';
+      '<td class="num">'+lc+'</td><td class="num">'+(c.ctr?c.ctr.toFixed(2):0)+'%</td><td class="num">'+rupee(Math.round(lc?c.spend/lc:0))+'</td>'+
+      '<td class="num">'+(c.checkouts||0)+'</td><td class="num"><b>'+(c.leads||0)+'</b></td><td class="num">'+cplPill(c)+'</td>';
   };
   var metaTable=function(title,rows,total,extraHead,rowFn){
     if(!rows.length) return '';
     var cap=(total>rows.length)?(' <span style="text-transform:none;letter-spacing:0;font-weight:400">(top '+rows.length+' of '+total+' by spend)</span>'):'';
     return '<div class="submini" style="margin:14px 0 8px">'+esc(title)+cap+'</div>'+
-      '<div style="overflow:auto"><table class="vtable"><thead><tr>'+extraHead+'<th class="num">Spend</th><th class="num">Clicks</th><th class="num">CTR</th><th class="num">CPC</th><th class="num">Meta sales</th><th class="num" title="Meta-attributed purchase value / spend. Green &#8805;3x, amber 1.5&ndash;3x, red &lt;1.5x">Meta ROAS</th></tr></thead><tbody>'+
+      '<div style="overflow:auto"><table class="vtable"><thead><tr>'+extraHead+'<th class="num">Spend</th><th class="num">Link clicks</th><th class="num">CTR</th><th class="num">CPC</th><th class="num" title="Taps to the partner offer (InitiateCheckout)">Partner clicks</th><th class="num" title="Completed partner forms Meta credits to the ad (Lead, from Spunkstats)">Leads</th><th class="num" title="Spend / leads. Green at or under break-even (what a lead pays), amber up to 1.5x, red above">Cost per lead</th></tr></thead><tbody>'+
       rows.map(rowFn).join("")+'</tbody></table></div>';
   };
   var mxOf=function(rows){ return Math.max.apply(null,rows.map(function(x){return x.spend||0;}).concat([0])); };
@@ -39134,7 +39190,7 @@ function renderMetaAds(m){
   // toward Ad spend / ROAS / the P&L (untick the ones that aren't this product).
   var camps=(m.campaigns||[]).filter(function(c){return (c.spend||0)>0;});
   var mxC=mxOf(camps);
-  html+='<div class="amuted" style="margin:12px 0 -4px;font-size:.8rem">Untick a campaign to leave it out of Ad spend, ROAS and the P&L. New campaigns count automatically.'+(m.filtered?' <span class="setyes">some left out</span>':'')+'</div>';
+  html+='<div class="amuted" style="margin:12px 0 -4px;font-size:.8rem">Untick a campaign to leave it out of Ad spend, leads and cost per lead. New campaigns count automatically.'+(m.filtered?' <span class="setyes">some left out</span>':'')+'</div>';
   html+=metaTable("Campaigns",camps,camps.length,'<th>Campaign</th>',function(c){
     var chk='<input type="checkbox" class="mcampchk" data-id="'+esc(String(c.campaignId||""))+'" '+(c.included!==false?'checked':'')+' onchange="nhSaveMetaCampaigns()" title="Include in spend / ROAS / P&L" style="margin-right:8px;vertical-align:middle">';
     var dim=(c.included===false)?' style="opacity:.45"':'';
@@ -39165,17 +39221,17 @@ function renderMetaAds(m){
           var cell=a.creativeUrl?'<a href="'+esc(a.creativeUrl)+'" target="_blank" rel="noopener" title="Open this creative">'+thumb+'</a>':thumb;
           return '<tr><td class="acc-adcell">'+cell+'<span>'+esc(a.ad||"—")+'</span></td>'+metaCells(a,mxK)+'</tr>';
         }).join("");
-        detail='<tr class="acc-detail" data-set="'+esc(id)+'"'+(open?'':' hidden')+'><td colspan="8">'+
-          '<table class="acc-inner"><thead><tr><th>Creative &amp; ad</th><th class="num">Spend</th><th class="num">Clicks</th><th class="num">CTR</th><th class="num">CPC</th><th class="num">Meta sales</th><th class="num">Meta ROAS</th></tr></thead><tbody>'+inner+'</tbody></table></td></tr>';
+        detail='<tr class="acc-detail" data-set="'+esc(id)+'"'+(open?'':' hidden')+'><td colspan="9">'+
+          '<table class="acc-inner"><thead><tr><th>Creative &amp; ad</th><th class="num">Spend</th><th class="num">Link clicks</th><th class="num">CTR</th><th class="num">CPC</th><th class="num">Partner clicks</th><th class="num">Leads</th><th class="num">Cost per lead</th></tr></thead><tbody>'+inner+'</tbody></table></td></tr>';
       }
       return head+detail;
     }).join("");
     html+='<div class="submini" style="margin:14px 0 8px">Ad sets'+cap+' <span class="amuted" style="text-transform:none;letter-spacing:0;font-weight:400">&mdash; click a row to see its ads</span></div>'+
-      '<div style="overflow:auto"><table class="vtable"><thead><tr><th>Ad set</th><th>Campaign</th><th class="num">Spend</th><th class="num">Clicks</th><th class="num">CTR</th><th class="num">CPC</th><th class="num">Meta sales</th><th class="num">Meta ROAS</th></tr></thead><tbody>'+setRows+'</tbody></table></div>';
+      '<div style="overflow:auto"><table class="vtable"><thead><tr><th>Ad set</th><th>Campaign</th><th class="num">Spend</th><th class="num">Link clicks</th><th class="num">CTR</th><th class="num">CPC</th><th class="num">Partner clicks</th><th class="num">Leads</th><th class="num">Cost per lead</th></tr></thead><tbody>'+setRows+'</tbody></table></div>';
   }
   // (The old flat "Ads (creative)" table was removed — the ad-set accordion above already
   //  shows every ad nested under its ad set, so a separate top-25 list just duplicated it.)
-  html+='<p class="amuted" style="margin:10px 2px 0;font-size:.72rem">"Meta ROAS" is Meta&#39;s own Pixel-attributed value &divide; Meta spend (under-counts COD). For the real number across all channels &mdash; total revenue &divide; total ad spend incl. GST &mdash; see the <b>Total ad spend</b> panel below. Click a row in Ad sets to see its ads &amp; creatives.</p>';
+  html+='<p class="amuted" style="margin:10px 2px 0;font-size:.72rem">Leads and partner clicks are what Meta credits to each ad (7-day click / 1-day view). Cost per lead is green when it is at or under what a lead pays you ('+rupee(Math.round(payPerLead))+'), amber up to 1.5x, red above. Click a row in Ad sets to see its ads &amp; creatives.</p>';
   body.innerHTML=html;
   window.MADS_DATA=m; renderCreativeBoard(m); renderAdSpendCombined();
 }
