@@ -3837,23 +3837,148 @@ const isLocalIp = (ip) => {
   return !c || c === "127.0.0.1" || c.startsWith("::1") || c.startsWith("192.168.") ||
          c.startsWith("10.") || /^172\.(1[6-9]|2\d|3[01])\./.test(c) || c.startsWith("169.254.");
 };
+/* One ip-api lookup per IP, shared: ipClassify (tracker) and the bot-block gate (page requests) both
+   ask, and an IP asked by both at once is looked up once. Resolves null when ip-api fails or is over
+   its free limit (45/min); nothing is cached then, so the next ask tries again. */
+const ipTypeInflight = new Map();
+function lookupIpType(clean) {
+  const hit = ipTypeCache.get(clean);
+  if (hit) return Promise.resolve(hit);
+  if (ipTypeInflight.has(clean)) return ipTypeInflight.get(clean);
+  const p = (async () => {
+    // ip-api free tier (no key, http only) exposes the hosting/proxy/mobile booleans
+    const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(clean)}?fields=status,isp,org,as,mobile,proxy,hosting`);
+    const j = await r.json().catch(() => ({}));
+    if (!(j && j.status === "success")) return null;
+    // carrierFlagged: ip-api calls it proxy/hosting but also a mobile carrier (seen: Boost Mobile).
+    // The dashboard still files it under datacenter; the bot block lets it through (see botReason).
+    const c = { type: classifyIp(j, j.isp, j.org), isp: j.isp || "", org: j.org || j.as || "", carrierFlagged: !!j.mobile && !j.hosting };
+    ipCachePut(ipTypeCache, clean, c);
+    botIpLearn(clean, c);
+    return c;
+  })().catch(() => null).finally(() => ipTypeInflight.delete(clean));
+  ipTypeInflight.set(clean, p);
+  return p;
+}
 // Look up the IP's network category (cached per-IP), then stamp it on the visit row.
 async function ipClassify(sid, ip) {
   const clean = String(ip || "").trim();
   if (isLocalIp(clean)) return;
   try {
-    let c = ipTypeCache.get(clean);
-    if (!c) {
-      // ip-api free tier (no key, http only) exposes the hosting/proxy/mobile booleans
-      const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(clean)}?fields=status,isp,org,as,mobile,proxy,hosting`);
-      const j = await r.json().catch(() => ({}));
-      if (j && j.status === "success") {
-        c = { type: classifyIp(j, j.isp, j.org), isp: j.isp || "", org: j.org || j.as || "" };
-        ipCachePut(ipTypeCache, clean, c);
-      }
-    }
+    const c = await lookupIpType(clean);
     if (c) qVisitIp.run({ type: c.type || null, isp: c.isp || null, org: c.org || null, sid });
   } catch { /* classification is best-effort */ }
+}
+
+/* ---------- BOT BLOCK: the owner's on/off switch (2026-11-21) ----------
+   Insights > Visitor network type has a button that sets bot_block. While it is "1", a GET/HEAD for
+   a public page or file is answered 403 (a few bytes, never cached) when it comes from:
+     · Meta's own network (AS32934) or a Meta crawler user agent: ad review (meta-externalads), link
+       previews (facebookexternalhit), the Meta AI web indexer. 44 of the site's datacenter visits
+       11–21 Nov were Meta, all on 2a03:2880::/32;
+     · a user agent that says bot / crawler / spider / headless browser / script, or no user agent;
+     · an IP already classified datacenter (hosting or proxy) by ipClassify.
+   Never blocked: /admin, /api/* (tracker, lead form, and the Shopify / Razorpay / voice webhooks),
+   /mcp, and local addresses (health checks). A NEW IP's first page is still served: whether it is a
+   datacenter needs an ip-api lookup, which the gate starts on that first page so the bot's next
+   request is refused. Waiting for the lookup would slow every real visitor's first page instead.
+   ⚠️ It also refuses Meta's ad review and Google's search crawler, and people on a VPN. The admin
+   button says so before it turns on. */
+const ip4ToInt = (s) => {
+  const p = String(s).split(".");
+  if (p.length !== 4) return -1;
+  let n = 0;
+  for (const x of p) { const v = Number(x); if (x === "" || !(v >= 0 && v <= 255)) return -1; n = n * 256 + v; }
+  return n;
+};
+// Meta Platforms (AS32934) announced ranges
+const META_V4 = [
+  ["31.13.24.0", 21], ["31.13.64.0", 18], ["45.64.40.0", 22], ["66.220.144.0", 20], ["69.63.176.0", 20],
+  ["69.171.224.0", 19], ["74.119.76.0", 22], ["102.132.96.0", 20], ["103.4.96.0", 22], ["129.134.0.0", 16],
+  ["157.240.0.0", 16], ["163.70.128.0", 17], ["173.252.64.0", 18], ["179.60.192.0", 22], ["185.60.216.0", 22],
+  ["185.89.216.0", 22], ["204.15.20.0", 22],
+].map(([a, bits]) => { const lo = ip4ToInt(a); return [lo, lo + 2 ** (32 - bits)]; });
+const META_V6_RE = /^(2a03:2880:|2a03:83e0:|2620:0:1c[0-9a-f]{2}:)/i;
+const isMetaIp = (ip) => {
+  if (META_V6_RE.test(ip)) return true;
+  const n = ip4ToInt(ip);
+  return n >= 0 && META_V4.some(([lo, hi]) => n >= lo && n < hi);
+};
+const META_UA_RE = /facebookexternalhit|facebookcatalog|facebot|meta-external|meta-webindexer/i;
+const BOT_UA_RE = /bot\b|bot\/|crawl|spider|slurp|headlesschrome|phantomjs|puppeteer|playwright|selenium|lighthouse|python-requests|python-urllib|aiohttp|httpx|go-http-client|okhttp|java\/|libwww|scrapy|axios\/|node-fetch|curl\/|wget\//i;
+/* Datacenter IPs we already know, so a bot stays refused after ipTypeCache (cleared at 20k IPs)
+   forgets it and across restarts: warmed from the last 30 days of visits, then fed by lookups. */
+const BOT_IPS_MAX = 50000;
+const botIps = new Set();
+function botIpLearn(ip, c) {
+  if (!c || c.type !== "datacenter" || c.carrierFlagged) return;
+  if (botIps.size >= BOT_IPS_MAX) botIps.clear();
+  botIps.add(ip);
+}
+try {
+  const since = new Date(Date.now() - 30 * 86400000).toISOString();
+  db.prepare("SELECT DISTINCT ip, isp FROM visits WHERE ip_type = 'datacenter' AND first_seen >= ? AND ip IS NOT NULL").all(since)
+    // no ip-api flags on old rows: an ISP that names itself a mobile carrier is skipped, like carrierFlagged
+    .forEach((r) => { if (!MOBILE_RE.test(r.isp || "")) botIpLearn(r.ip, { type: "datacenter" }); });
+} catch (e) { console.error("[bot-block] warm-up failed:", e.message); }
+
+const botBlock = {
+  on: getSetting("bot_block") === "1",
+  since: new Date().toISOString(),          // counters start at switch-on or process start
+  restartedSince: true,                     // the counters did not see what happened before this process
+  total: 0, counts: {}, recent: [],
+};
+function botReason(ip, ua) {
+  const u = String(ua || "");
+  if (isMetaIp(ip) || META_UA_RE.test(u)) return "meta";
+  if (!u.trim()) return "no-browser";
+  if (BOT_UA_RE.test(u) && !/cubot/i.test(u)) return "bot";        // Cubot is a phone brand
+  const c = ipTypeCache.get(ip);
+  if (c ? (c.type === "datacenter" && !c.carrierFlagged) : botIps.has(ip)) return "datacenter";
+  return "";
+}
+// public GET/HEAD only: admin, API calls, webhooks and MCP never pass through the gate
+const botGateApplies = (method, path) =>
+  (method === "GET" || method === "HEAD") && !/^\/(admin|api|mcp)(\/|$)/.test(path);
+const isPageRequest = (path) => !/\.[a-z0-9]{2,5}$/i.test(path) || /\.html?$/i.test(path);
+// true = the request was answered with 403
+function botGate(req, res, url, rawIp) {
+  if (!botBlock.on) return false;
+  const path = url.split("?")[0];
+  if (!botGateApplies(req.method, path)) return false;
+  const ip = String(rawIp || "").replace(/^::ffff:/i, "").toLowerCase();
+  if (isLocalIp(ip)) return false;
+  const ua = req.headers["user-agent"] || "";
+  const why = botReason(ip, ua);
+  if (!why) {
+    // unknown IP opening a page: find out now, so a datacenter bot's next request is refused
+    if (isPageRequest(path) && !ipTypeCache.has(ip) && !botIps.has(ip)) lookupIpType(ip);
+    return false;
+  }
+  botBlock.total++;
+  botBlock.counts[why] = (botBlock.counts[why] || 0) + 1;
+  const c = ipTypeCache.get(ip);
+  botBlock.recent.unshift({ at: new Date().toISOString(), ip, why, path: path.slice(0, 120), ua: String(ua).slice(0, 180), isp: (c && c.isp) || "" });
+  if (botBlock.recent.length > 60) botBlock.recent.length = 60;
+  res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store, private", "Content-Length": 9 });
+  res.end("Forbidden");
+  return true;
+}
+function botBlockStatus() {
+  return {
+    on: botBlock.on, since: botBlock.since, restartedSince: botBlock.restartedSince,
+    total: botBlock.total, counts: botBlock.counts, recent: botBlock.recent.slice(0, 30),
+    knownDatacenterIps: botIps.size,
+  };
+}
+function botBlockSet(on) {
+  botBlock.on = !!on;
+  setSetting("bot_block", on ? "1" : "0");
+  if (on) {   // a fresh count for each time it is switched on
+    botBlock.since = new Date().toISOString();
+    botBlock.restartedSince = false;
+    botBlock.total = 0; botBlock.counts = {}; botBlock.recent = [];
+  }
 }
 
 /* ---------- SYSTEM 2: derive device brand / model / OS / browser ----------
@@ -10373,6 +10498,19 @@ const handleRequest = async (req, res) => {
   const method = req.method === "HEAD" && !/^\/(go|api|out)(\/|\?|$)/.test(url) ? "GET" : req.method;
   const ip = (req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").toString().split(",")[0].trim();
   diagRequest(req, res, url);            // slow-request timing; see the DIAG block above
+
+  // the owner's bot-traffic switch (see BOT BLOCK): first, so a refused bot costs nothing further
+  if (botGate(req, res, url, ip)) return;
+  if (url.split("?")[0] === "/api/admin/bot-block") {
+    if (!requireAuth(req, res)) return;
+    if (method === "POST") {
+      const b = await readBody(req, 1e4);
+      if (typeof b.on !== "boolean") return send(res, 400, { error: "on must be true or false" });
+      botBlockSet(b.on);
+      console.log(`[bot-block] switched ${b.on ? "ON" : "OFF"}`);
+    } else if (method !== "GET") return send(res, 405, { error: "GET or POST" });
+    return send(res, 200, botBlockStatus(), { "Cache-Control": "no-store" });
+  }
 
   if (await clickouts.handle(req, res, method, url, ip)) return;
   if (await leads.handle(req, res, method, url, ip)) return;
@@ -28107,7 +28245,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
         <div class="apanel"><h3>Traffic by source <span class="muted">paid ads, organic search + keyword, AI assistants ("GEO"), social &amp; more — what to optimize</span></h3><div id="aseogeo"></div></div>
         <div class="apanel" id="gscPanel"><h3>Search Console — organic keywords <span class="muted">real Google queries (referrer shows "not provided"; this is the actual search term) · ~2-day lag</span></h3><div id="gscBody"></div></div>
         <div class="agrid two">
-          <div class="apanel"><h3>Visitor network type <span class="muted">datacenter = likely bot / junk click</span></h3><div id="aiptype"></div></div>
+          <div class="apanel"><h3>Visitor network type <span class="muted">datacenter = likely bot / junk click</span></h3><div id="botBlock"></div><div id="aiptype"></div></div>
           <div class="apanel"><h3>Devices &amp; OS <span class="muted">brand · operating system</span></h3><div id="adevices"></div></div>
         </div>
       </section>
@@ -34945,6 +35083,36 @@ function thinkCell(v){
 }
 // SYSTEM 1: network-category badge — a colored dot + label (datacenter=red bot,
 // mobile=green, residential=neutral, corporate=blue)
+/* BOT BLOCK switch (Insights > Visitor network type). The server side, and what it does and does not
+   block, is the BOT BLOCK note in server.js. */
+var BOT_WHY={meta:"Meta","datacenter":"Datacenter","bot":"Bot / script","no-browser":"No browser"};
+function loadBotBlock(){
+  fetch(API+"/api/admin/bot-block").then(function(r){return r.ok?r.json():null;}).then(function(d){ if(d) renderBotBlock(d); }).catch(function(){});
+}
+function setBotBlock(on){
+  if(on&&!confirm("Block bot traffic now? This blocks Meta (including its ad review), datacenter IPs, scripts and search-engine crawlers such as Google. Meta can reject or limit ads whose page it cannot open, and people on a VPN are blocked too. You can turn it off again at any time.")) return;
+  var b=document.getElementById("botBlockBtn"); if(b){ b.disabled=true; b.textContent="Saving…"; }
+  fetch(API+"/api/admin/bot-block",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({on:!!on})})
+    .then(function(r){return r.ok?r.json():null;}).then(function(d){ if(d) renderBotBlock(d); else loadBotBlock(); })
+    .catch(function(){ loadBotBlock(); });
+}
+function renderBotBlock(d){
+  var el=document.getElementById("botBlock"); if(!el) return;
+  var on=!!d.on, q=function(s){return esc(s).replace(/"/g,"&quot;");};
+  var parts=Object.keys(d.counts||{}).sort(function(a,b){return d.counts[b]-d.counts[a];}).map(function(k){return (BOT_WHY[k]||k)+" "+d.counts[k];});
+  var html='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid '+(on?'var(--red)':'var(--line)')+';border-radius:12px;margin:0 0 16px">'+
+    '<div style="flex:1;min-width:180px"><b style="display:flex;align-items:center;gap:8px"><i style="width:9px;height:9px;border-radius:50%;flex:none;background:'+(on?'var(--red)':'var(--green)')+'"></i>'+(on?'Bot traffic is blocked':'Bot traffic is allowed')+'</b>'+
+    '<small style="display:block;color:var(--muted);margin-top:3px">'+(on?'Meta, datacenter IPs, bots and scripts get a 403 on the website. Admin, the lead form and webhooks are never blocked.':'Turn on to refuse Meta, datacenter IPs, bots and scripts on the website.')+'</small></div>'+
+    '<button id="botBlockBtn" type="button" onclick="setBotBlock('+(on?'false':'true')+')" style="padding:9px 16px;border-radius:8px;font-weight:700;cursor:pointer;border:1px solid '+(on?'var(--line)':'var(--red)')+';background:'+(on?'var(--surface)':'var(--red)')+';color:'+(on?'var(--text)':'#fff')+'">'+(on?'Allow bot traffic':'Block bot traffic')+'</button></div>';
+  if(on){
+    html+='<div style="font-size:.8rem;color:var(--muted);margin:-8px 0 12px">'+(d.total||0)+' request(s) blocked since '+fmtS(d.since)+(d.restartedSince?' (server restart)':'')+(parts.length?': '+esc(parts.join(" · ")):'')+'</div>';
+    var rec=d.recent||[];
+    if(rec.length) html+='<details style="margin:0 0 14px"><summary style="cursor:pointer;font-size:.8rem">Last '+Math.min(rec.length,15)+' blocked</summary><div style="overflow:auto"><table class="vtable" style="margin-top:8px;font-size:.76rem"><thead><tr><th>Time</th><th>Why</th><th>Network</th><th>Page</th></tr></thead><tbody>'+
+      rec.slice(0,15).map(function(x){return '<tr><td class="amuted">'+fmtS(x.at)+'</td><td>'+esc(BOT_WHY[x.why]||x.why)+'</td><td title="'+q(x.ua)+'">'+esc(x.isp||x.ip)+'</td><td>'+esc(x.path)+'</td></tr>';}).join("")+
+      '</tbody></table></div></details>';
+  }
+  el.innerHTML=html;
+}
 var NET_META={datacenter:{c:"var(--red)",t:"Datacenter / likely bot"},mobile:{c:"var(--green)",t:"Mobile network"},residential:{c:"var(--muted)",t:"Home broadband"},corporate:{c:"var(--blue)",t:"Corporate / office"}};
 function netBadge(type,isp){
   if(!type) return '<span class="faint">—</span>';
@@ -35012,6 +35180,7 @@ var AN_SEQ=0;               // only the newest analytics request may paint (see 
 var AN_SIDE_AT=0;            // when the four side panels last refreshed
 var AN_SIDE_EVERY=5*60*1000; // their server caches are 5-10 min, so polling them every 15s was waste
 async function loadAnalytics(silent){
+  loadBotBlock();
   var from=document.getElementById("aFrom").value, to=document.getElementById("aTo").value;
   var page=document.getElementById("apage").value||"";
   // a complete From+To custom range wins over the preset dropdown

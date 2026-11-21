@@ -108,6 +108,16 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   **OPEN:** first real run with both keys; label outcomes (cost per lead) to measure accuracy; the old Nutriherbs "Creative
   Forecast" (India vocabulary, RTO) in server.js is still there and irrelevant to auto insurance.
 
+## Bot block switch (2026-11-21)
+- Insights > Traffic > Visitor network type: "Block bot traffic" / "Allow bot traffic" (setting `bot_block`, default off;
+  `GET/POST /api/admin/bot-block`). On = public GET/HEAD answered 403 for Meta's network (AS32934) and Meta crawler UAs,
+  bot/crawler/script/headless UAs or no UA, and IPs already classified datacenter (memory + last 30 days of visits). Never
+  /admin, /api/*, /mcp or local IPs. A brand-new datacenter IP's first page still loads (its lookup starts then).
+- Why the owner wanted it: datacenter visits looked like a bot attack. Analysis 2026-11-21: all 44 Meta-network visits
+  11–21 Nov came within seconds of ad creates/edits (Meta ad review, meta-externalads + disguised 2000×2000 "phones"),
+  plus ~1 unexplained check a day in the IST morning. Turning it on blocks Meta ad review (risk: ad rejection / cloaking
+  flag) and Googlebot.
+
 ## Meta pixel (2026-11-16)
 - Pixel **1637515158103742** = `META_PIXEL_ID` in the VPS `/opt/auto-insurance/.env` (not in git; local record in `.env.vps`).
   The four main pages carry their own snippet (`__META_PIXEL_ID__` filled by `withPixel`); `withMetaPixel` in server.js adds Meta's
