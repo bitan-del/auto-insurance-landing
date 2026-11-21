@@ -27575,6 +27575,8 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .pl-chips{display:flex;gap:6px;flex-wrap:wrap}
   .pl-chip{display:inline-flex;align-items:center;gap:6px;font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
   .pl-chip i{width:7px;height:7px;border-radius:50%;background:#1f8a4c}
+  .pl-back{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .pl-back .pl-btn{padding:7px 12px}
   .pl-used{font-size:.72rem;color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:0 1 260px}
   .pl-used b{color:var(--ink);font-size:.66rem;text-transform:uppercase;letter-spacing:.06em}
   .pl-form{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:10px;margin-top:4px}
@@ -33174,7 +33176,7 @@ function plCheckHtml(lbl,c){
 function plRender(){
   var el=document.getElementById("plCard"), d=PL.data; if(!el||!d) return;
   var keep={a:plVal("plA"),b:plVal("plB"),n:plVal("plName")};
-  var c=d.current||{}, sameB=!c.b||c.b===c.a;
+  var c=d.current||{}, sameB=!c.b||c.b===c.a, h=d.history||[], pv=h[0];
   var chips='<span class="pl-chip"><i></i>'+(c.saved?'Live since '+esc(plWhen(c.since)):'Built-in link')+'</span>'+
     (c.name?'<span class="pl-chip">'+esc(c.name)+'</span>':'')+
     '<span class="pl-chip">'+hNum(c.clicks)+' click'+(c.clicks===1?'':'s')+' · '+hNum(c.fills)+' form fill'+(c.fills===1?'':'s')+' on this link</span>'+
@@ -33183,7 +33185,10 @@ function plRender(){
   var top='<div class="pl-top"><div class="pl-now"><span class="b-lbl">Partner link · the whole site sends people here</span>'+
     '<span class="pl-url">'+esc(plShort(c.a))+'</span>'+
     '<span class="b-sub">WhatsApp: '+(sameB?'same link':'<b>'+esc(plShort(c.b))+'</b>')+'</span>'+
-    '<div class="pl-chips">'+chips+'</div></div>'+used+'</div>';
+    '<div class="pl-chips">'+chips+'</div>'+
+    (pv?'<div class="pl-back"><button class="pl-btn ghost" onclick="plUse(0,true)" '+(PL.busy?'disabled':'')+'>↩ Swap back to the previous link</button>'+
+      '<span class="b-sub">'+esc(plShort(pv.a))+(pv.name||pv.builtIn?' · '+esc(pv.name||"built-in link"):'')+' · used until '+esc(plWhen(pv.to))+'</span></div>':'')+
+    '</div>'+used+'</div>';
   var ready=PL.check && PL.checkKey===plKey() && keep.a;
   var form='<div class="pl-form">'+
     '<label><span>New link for Facebook / Meta ads</span><input id="plA" placeholder="https://fbt.smartratefind.com/…" autocomplete="off" oninput="plEdited()"></label>'+
@@ -33194,7 +33199,6 @@ function plRender(){
     (c.saved?'<a class="ah-a" style="margin-left:6px" onclick="plReset()">Back to the built-in link</a>':'')+'</div>';
   var check=(PL.check && PL.checkKey===plKey())?('<div class="pl-check">'+plCheckHtml("Facebook / Meta link",PL.check.a)+plCheckHtml("WhatsApp link",PL.check.b)+'</div>'):'';
   var msg=PL.msg?'<div class="pl-msg '+(PL.msg.ok?'ok':'err')+'">'+PL.msg.html+'</div>':'';
-  var h=d.history||[];
   var hist=h.length?('<details'+(h.length<=3?' open':'')+'><summary class="ah-a" style="list-style:none">Earlier links ('+h.length+')</summary>'+
     '<table class="ah-t pl-hist" style="margin-top:6px"><thead><tr><th>Link</th><th>Used</th><th class="n">Clicks</th><th class="n">Form fills</th><th></th></tr></thead><tbody>'+
     h.map(function(x,i){ return '<tr><td><div class="pl-small">'+esc(plShort(x.a))+'</div>'+(x.b&&x.b!==x.a?'<div class="b-sub">WhatsApp: '+esc(plShort(x.b))+'</div>':'')+
@@ -33239,11 +33243,11 @@ async function plSwap(){
   }catch(e){ PL.msg={ok:false,html:"Not swapped: "+esc(e.message||String(e))}; }
   PL.busy=false; plRender();
 }
-async function plUse(i){
+async function plUse(i,back){
   var x=((PL.data||{}).history||[])[i]; if(!x) return;
-  if(!confirm("Use this link again on the whole site?"+String.fromCharCode(10,10)+"Facebook / Meta ads: "+x.a+String.fromCharCode(10)+"WhatsApp: "+(x.b&&x.b!==x.a?x.b:"same link"))) return;
+  if(!confirm((back?"Swap back to the previous link on the whole site?":"Use this link again on the whole site?")+String.fromCharCode(10,10)+"Facebook / Meta ads: "+x.a+String.fromCharCode(10)+"WhatsApp: "+(x.b&&x.b!==x.a?x.b:"same link"))) return;
   PL.busy=true; plRender();
-  try{ PL.data=await plPost({a:x.a,b:(x.b&&x.b!==x.a)?x.b:"",name:x.name||"",warm:x.warm||[],finalHost:x.finalHost||""}); PL.at=Date.now(); PL.msg={ok:true,html:"✓ Switched back to <b>"+esc(plShort(x.a))+"</b>."}; }
+  try{ PL.data=await plPost({a:x.a,b:(x.b&&x.b!==x.a)?x.b:"",name:x.name||"",warm:x.warm||[],finalHost:x.finalHost||""}); PL.at=Date.now(); PL.msg={ok:true,html:"✓ Swapped back. The whole site now sends people to <b>"+esc(plShort(x.a))+"</b>"+(x.b&&x.b!==x.a?" (WhatsApp: <b>"+esc(plShort(x.b))+"</b>)":"")+"."}; }
   catch(e){ PL.msg={ok:false,html:"Not switched: "+esc(e.message||String(e))}; }
   PL.busy=false; plRender();
 }
