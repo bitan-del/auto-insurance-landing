@@ -106,6 +106,89 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   // Lead sent by us to a landing page's own pixel for this conversion: sent / failed / dup / skipped
   try { db.exec("ALTER TABLE ins_conversions ADD COLUMN capi_lead TEXT"); } catch {}
 
+  /* PARTNER LINK SWAP (owner, 2026-11-21: "partners keep changing their offer, I need one button that changes the
+     link on the whole website"). The admin Home card saves a new link for the landing offer (LANDING_OFFER):
+     a = Facebook / Meta ads, b = WhatsApp (optional, blank = a). Stored in app_settings partner_link; every lookup
+     goes through offerFor(), so /compare-car-rates, /compare-auto-insurance, /your-quotes, /api/landing-offer,
+     /go/compare and the offers-page button (/out/<id>) all switch at once, with no deploy. The link it replaced goes
+     to partner_link_history (newest first, 20 kept) for a one-click "Use again". Each tap records the exact link it
+     went out on (ins_offer_clicks.partner_url), so the card can show clicks and form fills per link. */
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN partner_url TEXT"); } catch {}
+  const readJson = (k, dflt) => { try { const v = JSON.parse(getSetting(k) || "null"); return v == null ? dflt : v; } catch { return dflt; } };
+  let plCache = { raw: null, val: null };
+  const savedLink = () => {
+    const raw = getSetting("partner_link") || "";
+    if (raw !== plCache.raw) {
+      let v = null; try { v = JSON.parse(raw || "null"); } catch {}
+      plCache = { raw, val: v && /^https:\/\//.test(v.a || "") ? v : null };
+    }
+    return plCache.val;
+  };
+  const offerFor = (id) => {
+    const o = offerById(id);
+    if (!o || o.id !== LANDING_OFFER) return o;
+    const sv = savedLink();
+    return sv ? { ...o, url: sv.a, urlWhatsapp: sv.b || "", warm: Array.isArray(sv.warm) ? sv.warm : [] } : o;
+  };
+  const cleanLink = (v) => {
+    const t = String(v || "").trim();
+    if (!t) return "";
+    let u; try { u = new URL(t); } catch { return null; }
+    if (u.protocol !== "https:" || t.length > 600 || /^(www\.)?smartratefind\.com$/i.test(u.hostname)) return null;   // our own pages would loop
+    return u.toString();
+  };
+  const CHECK_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+  // Opens the link once from the server and follows its redirects (like a phone would), to show where it lands.
+  async function followLink(u) {
+    const hops = []; let cur = u;
+    try {
+      for (let i = 0; i < 10; i++) {
+        const r = await fetch(cur, { redirect: "manual", headers: { "User-Agent": CHECK_UA, Accept: "text/html,*/*" }, signal: AbortSignal.timeout(7000) });
+        const host = new URL(cur).host, loc = r.headers.get("location");
+        hops.push({ host, status: r.status });
+        try { await r.body?.cancel(); } catch {}
+        if (r.status >= 300 && r.status < 400 && loc) { cur = new URL(loc, cur).toString(); continue; }
+        return { ok: r.status < 400, status: r.status, finalHost: host, final: cur.split(/[?#]/)[0].slice(0, 200), hops,
+          tracked: TRACKER_HOSTS.has(new URL(u).host) };   // Spunkstats link: our click id rides along, so form fills match
+      }
+      return { ok: false, error: "too many redirects", hops };
+    } catch (e) { return { ok: false, error: e && e.name === "TimeoutError" ? "no answer within 7 seconds" : String((e && e.message) || e).slice(0, 120), hops }; }
+  }
+  const linkStats = (urls) => {
+    urls = [...new Set(urls.filter(Boolean))];
+    if (!urls.length) return { clicks: 0, fills: 0 };
+    try {
+      const r = db.prepare(`SELECT COUNT(DISTINCT c.id) clicks, COUNT(DISTINCT x.id) fills FROM ins_offer_clicks c
+        LEFT JOIN ins_conversions x ON x.click_id = c.click_id AND c.click_id <> '' AND x.status <> 'rejected'
+        WHERE c.partner_url IN (${urls.map(() => "?").join(",")})`).get(...urls);
+      return { clicks: r.clicks || 0, fills: r.fills || 0 };
+    } catch { return { clicks: 0, fills: 0 }; }
+  };
+  function linkState() {
+    const bi = offerById(LANDING_OFFER) || {}, sv = savedLink();
+    const cur = sv ? { a: sv.a, b: sv.b || "", name: sv.name || "", since: sv.at || "", finalHost: sv.finalHost || "", warm: sv.warm || [], saved: true }
+      : { a: bi.url || "", b: bi.urlWhatsapp || "", name: "", since: "", finalHost: "", warm: bi.warm || [], saved: false };
+    return {
+      current: { ...cur, ...linkStats([cur.a, cur.b]) },
+      builtIn: { a: bi.url || "", b: bi.urlWhatsapp || "" },
+      history: readJson("partner_link_history", []).slice(0, 20).map((h) => ({ ...h, ...linkStats([h.a, h.b]) })),
+      usedOn: ["/compare-car-rates", "/compare-auto-insurance", "/your-quotes (WhatsApp)", "Offers page button (Rate comparison partner)"],
+      statsSince: "2026-11-21",
+    };
+  }
+  function saveLink(next) {   // next = null: back to the link built into offers-data.js
+    const prev = linkState().current, now = new Date().toISOString();
+    const same = next && prev.a === next.a && (prev.b || "") === (next.b || "");
+    if (same) return;
+    let hist = readJson("partner_link_history", []);
+    if (!Array.isArray(hist)) hist = [];
+    if (prev.a) hist.unshift({ a: prev.a, b: prev.b || "", name: prev.name || "", from: prev.since || "", to: now, builtIn: !prev.saved,
+      warm: prev.warm || [], finalHost: prev.finalHost || "" });
+    setSetting("partner_link_history", JSON.stringify(hist.slice(0, 20)));
+    setSetting("partner_link", next ? JSON.stringify({ ...next, at: now }) : "");
+    console.log("[partner-link] " + (next ? "swapped to " + next.a + (next.b ? " / " + next.b : "") : "back to the built-in link"));
+  }
+
   /* (Off, see LANDING_LEAD_FROM_SERVER.) Lead to a landing page's own pixel (LANDING_PIXEL): for each partner conversion whose tap went to such a
      pixel, once per tap (event_id lead_<click id>), dated when the conversion happened. Spunkstats keeps
      sending its own Lead to the pixel set in Spunkstats. Meta takes events up to 7 days old. */
@@ -261,15 +344,17 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     if (method === "GET" && (path === LOCK_PATH || path === LOCK_PATH + "/")) { sendLock(res); return true; }
     if (method === "GET" && path.startsWith("/out/")) {
       if (isLockedOut(req)) { sendLock(res); return true; }
-      const o = offerById(path.slice(5));
+      const o = offerFor(path.slice(5));
       if (!o || VERTICALS[o.vertical]?.hidden || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: "/" }); res.end(); return true; }
       if (!allowed(req, o.vertical)) { res.writeHead(302, { Location: formUrl(o.vertical), "Cache-Control": "no-store" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
       try {
-        qClick.run({ id: "oc_" + crypto.randomBytes(9).toString("base64url"), created_at: new Date().toISOString(),
+        const rowId = "oc_" + crypto.randomBytes(9).toString("base64url");
+        qClick.run({ id: rowId, created_at: new Date().toISOString(),
           offer_id: o.id, vertical: o.vertical, click_id: safeId(q.get("cid")), session_id: safeId(q.get("sid")),
           utm_source: clip(q.get("utm_source")), utm_campaign: clip(q.get("utm_campaign"), 200), utm_content: clip(q.get("utm_content"), 200),
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
+        db.prepare("UPDATE ins_offer_clicks SET partner_url = ? WHERE id = ?").run(o.url, rowId);
         setSource(safeId(q.get("cid")), o.id, q, req, "");
       } catch (e) { console.error("[offers] click record failed:", e.message); }
       res.writeHead(302, { Location: withClickId(withMetaIds(o.url, req), safeId(q.get("cid"))), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
@@ -281,7 +366,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     /* The landing pages fetch this on load, then send the visitor straight to the partner link on tap (no stop
        at /go/compare) and pre-open connections to the hosts that link redirects through. */
     if (method === "GET" && path === "/api/landing-offer") {
-      const o = offerById(LANDING_OFFER) || offerById("compare");
+      const o = offerFor(LANDING_OFFER) || offerFor("compare");
       const ok = o && /^https:\/\//.test(o.url) && !isLockedOut(req);
       const pick = ok ? linkFor(o, isWaQ(new URL(url, "http://x").searchParams)) : null;
       send(res, 200, ok ? { url: pick.url, link: pick.link, warm: Array.isArray(o.warm) ? o.warm : [] } : { url: "" }, { "Cache-Control": "private, no-store" });
@@ -290,7 +375,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     // GET: the redirect (fallback when the page couldn't load the link). POST ?beacon=1: record only (sendBeacon on tap).
     if ((method === "GET" || method === "POST") && (path === "/go/compare" || path === "/go/compare/")) {
       if (isLockedOut(req)) { if (method === "POST") { res.writeHead(204); res.end(); } else sendLock(res); return true; }
-      const o = offerById(LANDING_OFFER) || offerById("compare");
+      const o = offerFor(LANDING_OFFER) || offerFor("compare");
       if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: new URL(url, "http://x").searchParams.get("lp") === "/compare-car-rates" ? "/" : "/auto-insurance" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
       const age = ["18-34", "35-44", "45-54", "55-64", "65+"].includes(q.get("age")) ? q.get("age") : "";
@@ -301,7 +386,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
         const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : "";   // /your-quotes sends from=whatsapp
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
-        db.prepare("UPDATE ins_offer_clicks SET partner_link = ? WHERE click_id = ? AND offer_id = ?").run(linkFor(o, isWaQ(q)).link, safeId(q.get("cid")), o.id);
+        db.prepare("UPDATE ins_offer_clicks SET partner_link = ?, partner_url = ? WHERE click_id = ? AND offer_id = ?").run(linkFor(o, isWaQ(q)).link, linkFor(o, isWaQ(q)).url, safeId(q.get("cid")), o.id);
         if (LANDING_PATHS.has(q.get("lp"))) db.prepare("UPDATE ins_offer_clicks SET landing = ? WHERE click_id = ? AND offer_id = ?").run(q.get("lp"), safeId(q.get("cid")), o.id);
         const lpPixel = LANDING_PIXEL[q.get("lp")] || "";
         if (lpPixel) db.prepare("UPDATE ins_offer_clicks SET pixel = ?, fbp = ?, fbc = ? WHERE click_id = ? AND offer_id = ?")
@@ -388,6 +473,29 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       if (b.disconnect === true) { setSetting("spk_api_key", ""); }
       const result = b.disconnect ? { ok: true } : await spkSync(Number(b.days) || 30);
       send(res, 200, { ...spkStatus(), result }, { "Cache-Control": "no-store" });
+      return true;
+    }
+    // Partner link swap (admin Home card): GET state; POST {check:true,a,b} opens the links and shows where they land;
+    // POST {a,b,name,warm,finalHost} swaps the link everywhere; POST {reset:true} goes back to the built-in link.
+    if (path === "/api/admin/partner-link" && (method === "GET" || method === "POST")) {
+      if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
+      if (method === "GET") { send(res, 200, linkState(), { "Cache-Control": "no-store" }); return true; }
+      const body = await new Promise((r) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 8000) req.destroy(); }); req.on("end", () => r(d)); req.on("error", () => r("")); });
+      let b = {}; try { b = JSON.parse(body || "{}"); } catch {}
+      if (b.reset === true) { saveLink(null); send(res, 200, { ok: true, ...linkState() }, { "Cache-Control": "no-store" }); return true; }
+      const a = cleanLink(b.a), w = cleanLink(b.b);
+      if (!a) { send(res, 400, { error: "Paste the new link for Facebook / Meta ads: a full https:// address (not a smartratefind.com page)." }); return true; }
+      if (w === null) { send(res, 400, { error: "The WhatsApp link must be a full https:// address, or leave it empty to use the same link." }); return true; }
+      if (b.check === true) {
+        const [ra, rb] = await Promise.all([followLink(a), w ? followLink(w) : Promise.resolve(null)]);
+        send(res, 200, { a: ra, b: rb }, { "Cache-Control": "no-store" });
+        return true;
+      }
+      const warm = (Array.isArray(b.warm) ? b.warm : []).map((h) => String(h || "").toLowerCase().trim())
+        .filter((h) => /^[a-z0-9.-]{3,100}(:\d{2,5})?$/.test(h) && !/(^|\.)smartratefind\.com$/.test(h)).slice(0, 8);
+      saveLink({ a, b: w || "", name: String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80), warm: [...new Set(warm)],
+        finalHost: String(b.finalHost || "").replace(/[^a-z0-9.:-]/gi, "").slice(0, 100) });
+      send(res, 200, { ok: true, ...linkState() }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "GET" && path === "/api/admin/offer-clicks") {

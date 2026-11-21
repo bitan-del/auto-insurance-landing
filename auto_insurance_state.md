@@ -152,6 +152,13 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - Owner preference arc on buttons: lavender -> coral (too loud) -> violet-orchid -> **orange** (final);
   pills -> 14px -> **8px**; motion toned down twice.
 
+## Partner link card (2026-11-21)
+- Admin Home, top card "Partner link": paste a new link (Facebook a, optional WhatsApp b, name) -> "Test" (server follows the
+  redirects, shows where it lands, warns if not a Spunkstats link) -> "Swap on the whole site". Saved in app_settings
+  `partner_link`; `offerFor()` in offers.js applies it to /api/landing-offer, /go/compare and /out/<id> (compare pages,
+  /your-quotes, offers-page button). History in `partner_link_history` with Use again; clicks store `partner_url`.
+  A new Spunkstats offer needs both pixels switched ON with Lead on that offer's Meta tab (pixels are per offer).
+
 ## Behavior rules
 - Verify every change locally (desktop 1440 + mobile 375, no sideways scroll) and run the tests before committing.
 - Commit with the Claude co-author line; **deploy only when the owner says "Deploy it"**.

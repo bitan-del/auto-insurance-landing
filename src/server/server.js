@@ -27567,6 +27567,35 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .ah-col span.ah-hide{visibility:hidden}
   .ah-t{width:100%;border-collapse:collapse;font-size:.8rem}
   .ah-t th{text-align:left;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:800;padding:6px 6px 6px 0;border-bottom:1px solid var(--line)}
+  /* Partner link card (admin Home, top): swap the partner link on the whole site in one go */
+  #plWrap{margin-bottom:14px}
+  .pl-top{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-start}
+  .pl-now{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1 1 380px}
+  .pl-url{font:700 .95rem/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;color:var(--ink)}
+  .pl-chips{display:flex;gap:6px;flex-wrap:wrap}
+  .pl-chip{display:inline-flex;align-items:center;gap:6px;font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--muted)}
+  .pl-chip i{width:7px;height:7px;border-radius:50%;background:#1f8a4c}
+  .pl-used{font-size:.72rem;color:var(--muted);display:flex;flex-direction:column;gap:2px;flex:0 1 260px}
+  .pl-used b{color:var(--ink);font-size:.66rem;text-transform:uppercase;letter-spacing:.06em}
+  .pl-form{display:grid;grid-template-columns:1.2fr 1fr .8fr;gap:10px;margin-top:4px}
+  .pl-form label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;font-weight:700;color:var(--muted);min-width:0}
+  .pl-form input{font:inherit;font-size:.84rem;padding:9px 11px;border:1px solid var(--line-2);border-radius:10px;background:var(--surface);color:var(--ink);min-width:0}
+  .pl-form input:focus{outline:2px solid var(--ink);outline-offset:-1px}
+  .pl-btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .pl-btn{border:0;background:var(--ink);color:#fff;padding:9px 15px;border-radius:10px;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
+  .pl-btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line-2)}
+  .pl-btn.go{background:#1f8a4c}
+  .pl-btn:disabled{opacity:.4;cursor:default}
+  .pl-check{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);font-size:.78rem;display:flex;flex-direction:column;gap:8px}
+  .pl-hops{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:.72rem;color:var(--muted);margin-top:3px}
+  .pl-hops span{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .pl-ok{color:#1f8a4c;font-weight:800}.pl-bad{color:#c0392b;font-weight:800}
+  .pl-msg{font-size:.8rem;font-weight:700;padding:8px 11px;border-radius:10px}
+  .pl-msg.ok{background:#e8f6ee;color:#1f6b3d}.pl-msg.err{background:#fdecea;color:#a3271b}
+  .pl-note{font-size:.72rem;color:var(--muted);line-height:1.45}
+  .pl-hist td{vertical-align:top;padding:7px 6px 7px 0;border-bottom:1px solid var(--line)}
+  .pl-hist .pl-small{font:600 .74rem/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
+  @media(max-width:800px){.pl-form{grid-template-columns:1fr}}
   .ah-t td{padding:8px 6px 8px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
   .ah-t tr:last-child td{border-bottom:0}
   .ah-t .n{text-align:right;white-space:nowrap}
@@ -27856,6 +27885,8 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
 </header>
 <main>
   <div id="homeView" class="view">
+    <!-- Partner link card: its own block above the overview, so the 30-second refresh never wipes what is typed -->
+    <div class="bento" id="plWrap"><div class="b span4" id="plCard"><span class="b-lbl">Partner link</span><span class="b-sub">Loading…</span></div></div>
     <div class="bento" id="homeBento"><div class="b span2"><span class="b-lbl">Loading overview…</span></div></div>
   </div>
 
@@ -33114,7 +33145,117 @@ function homeCustom(){
   try{ localStorage.setItem("srf_home_range","custom"); localStorage.setItem("srf_home_from",f); localStorage.setItem("srf_home_to",t); }catch(e){}
   renderHome(true);
 }
+/* PARTNER LINK CARD (owner, 2026-11-21): the partner keeps changing the offer, so one place swaps the link the whole
+   site sends people to: /compare-car-rates, /compare-auto-insurance, /your-quotes and the offers-page button.
+   Test first (the server opens the link and shows where it lands), then swap; earlier links can be used again. */
+var PL={data:null,at:0,check:null,checkKey:"",msg:null,busy:false};
+function plShort(u){ return String(u||"").split("https://").join(""); }
+function plWhen(iso){ if(!iso) return ""; try{ return new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return iso; } }
+function plVal(id){ var x=document.getElementById(id); return x?String(x.value||"").trim():""; }
+function plKey(){ return plVal("plA")+" | "+plVal("plB"); }
+async function plLoad(force){
+  var el=document.getElementById("plCard"); if(!el) return;
+  var typing=!!(plVal("plA")||plVal("plB")||plVal("plName"));
+  if(PL.data && !force && (typing || PL.check || Date.now()-PL.at<60000)) return;
+  try{
+    var r=await fetch(API+"/api/admin/partner-link",{credentials:"same-origin",cache:"no-store"});
+    if(r.status===401){ location.href="/admin/login"; return; }
+    PL.data=await r.json(); PL.at=Date.now(); plRender();
+  }catch(e){ if(!PL.data) el.innerHTML='<span class="b-lbl">Partner link</span><span class="b-sub">Couldn&#39;t load: '+esc(e.message||String(e))+'</span>'; }
+}
+function plCheckHtml(lbl,c){
+  if(!c) return "";
+  var hops=(c.hops||[]).map(function(h){ return '<span>'+esc(h.host)+' · '+esc(String(h.status))+'</span>'; }).join(" → ");
+  var head=c.ok?'<span class="pl-ok">✓ Opens</span> and lands on <b>'+esc(c.finalHost||"")+'</b>'
+    :'<span class="pl-bad">✕ Didn&#39;t open from the server</span>: '+esc(c.error||("answered "+c.status))+'. Some partners refuse servers but still work for real visitors; swap only if you&#39;re sure the link is right.';
+  var trk=(c.tracked===false)?'<div class="pl-bad" style="font-weight:700;margin-top:3px">Not a Spunkstats link (fbt.smartratefind.com or offers.spunkstats.net): your click id won&#39;t ride along, so form fills from it can&#39;t be matched to clicks here.</div>':'';
+  return '<div><b>'+esc(lbl)+'</b> · '+head+(hops?'<div class="pl-hops">'+hops+'</div>':'')+trk+'</div>';
+}
+function plRender(){
+  var el=document.getElementById("plCard"), d=PL.data; if(!el||!d) return;
+  var keep={a:plVal("plA"),b:plVal("plB"),n:plVal("plName")};
+  var c=d.current||{}, sameB=!c.b||c.b===c.a;
+  var chips='<span class="pl-chip"><i></i>'+(c.saved?'Live since '+esc(plWhen(c.since)):'Built-in link')+'</span>'+
+    (c.name?'<span class="pl-chip">'+esc(c.name)+'</span>':'')+
+    '<span class="pl-chip">'+hNum(c.clicks)+' click'+(c.clicks===1?'':'s')+' · '+hNum(c.fills)+' form fill'+(c.fills===1?'':'s')+' on this link</span>'+
+    (c.finalHost?'<span class="pl-chip">lands on '+esc(c.finalHost)+'</span>':'');
+  var used='<div class="pl-used"><b>Used on</b>'+(d.usedOn||[]).map(function(u){ return '<span>'+esc(u)+'</span>'; }).join("")+'</div>';
+  var top='<div class="pl-top"><div class="pl-now"><span class="b-lbl">Partner link · the whole site sends people here</span>'+
+    '<span class="pl-url">'+esc(plShort(c.a))+'</span>'+
+    '<span class="b-sub">WhatsApp: '+(sameB?'same link':'<b>'+esc(plShort(c.b))+'</b>')+'</span>'+
+    '<div class="pl-chips">'+chips+'</div></div>'+used+'</div>';
+  var ready=PL.check && PL.checkKey===plKey() && keep.a;
+  var form='<div class="pl-form">'+
+    '<label><span>New link for Facebook / Meta ads</span><input id="plA" placeholder="https://fbt.smartratefind.com/…" autocomplete="off" oninput="plEdited()"></label>'+
+    '<label><span>New WhatsApp link <span style="font-weight:600">(optional)</span></span><input id="plB" placeholder="Empty = use the same link" autocomplete="off" oninput="plEdited()"></label>'+
+    '<label><span>Name <span style="font-weight:600">(optional)</span></span><input id="plName" placeholder="e.g. Spunkstats offer 9282" autocomplete="off"></label></div>'+
+    '<div class="pl-btns"><button class="pl-btn ghost" onclick="plTest()" '+(PL.busy?'disabled':'')+'>1 · Test the new link</button>'+
+    '<button class="pl-btn go" onclick="plSwap()" '+(ready&&!PL.busy?'':'disabled')+' title="Test the link first">2 · Swap on the whole site</button>'+
+    (c.saved?'<a class="ah-a" style="margin-left:6px" onclick="plReset()">Back to the built-in link</a>':'')+'</div>';
+  var check=(PL.check && PL.checkKey===plKey())?('<div class="pl-check">'+plCheckHtml("Facebook / Meta link",PL.check.a)+plCheckHtml("WhatsApp link",PL.check.b)+'</div>'):'';
+  var msg=PL.msg?'<div class="pl-msg '+(PL.msg.ok?'ok':'err')+'">'+PL.msg.html+'</div>':'';
+  var h=d.history||[];
+  var hist=h.length?('<details'+(h.length<=3?' open':'')+'><summary class="ah-a" style="list-style:none">Earlier links ('+h.length+')</summary>'+
+    '<table class="ah-t pl-hist" style="margin-top:6px"><thead><tr><th>Link</th><th>Used</th><th class="n">Clicks</th><th class="n">Form fills</th><th></th></tr></thead><tbody>'+
+    h.map(function(x,i){ return '<tr><td><div class="pl-small">'+esc(plShort(x.a))+'</div>'+(x.b&&x.b!==x.a?'<div class="b-sub">WhatsApp: '+esc(plShort(x.b))+'</div>':'')+
+      (x.name||x.builtIn?'<div class="b-sub">'+esc(x.name||"Built-in link")+'</div>':'')+'</td>'+
+      '<td class="b-sub">'+(x.from?esc(plWhen(x.from)):'start')+' – '+esc(plWhen(x.to))+'</td><td class="n">'+hNum(x.clicks)+'</td><td class="n">'+hNum(x.fills)+'</td>'+
+      '<td class="n"><button class="pl-btn ghost" style="padding:5px 10px" onclick="plUse('+i+')">Use again</button></td></tr>'; }).join("")+'</tbody></table></details>'):'';
+  var note='<div class="pl-note">The swap is instant, with no deploy, and every tap records the link it went out on. '+
+    '<b>If the new link is a different Spunkstats offer:</b> open that offer in Spunkstats, Meta tab, and switch both pixels ON with event Lead (pixels are set per offer). '+
+    'Testing opens the link once from the server, so Spunkstats counts one click. Clicks and form fills per link are counted from '+esc(d.statsSince||"")+'.</div>';
+  el.innerHTML=top+msg+form+check+hist+note;
+  var ia=document.getElementById("plA"), ib=document.getElementById("plB"), inn=document.getElementById("plName");
+  if(ia) ia.value=keep.a; if(ib) ib.value=keep.b; if(inn) inn.value=keep.n;
+}
+function plEdited(){ if(PL.check && PL.checkKey!==plKey()){ PL.check=null; PL.msg=null; var sw=document.querySelector("#plCard .pl-btn.go"); if(sw) sw.disabled=true; var ck=document.querySelector("#plCard .pl-check"); if(ck) ck.remove(); } }
+async function plPost(body){
+  var r=await fetch(API+"/api/admin/partner-link",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(r.status===401){ location.href="/admin/login"; throw new Error("signed out"); }
+  var j=await r.json().catch(function(){ return {}; });
+  if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
+  return j;
+}
+async function plTest(){
+  if(!plVal("plA")){ PL.msg={ok:false,html:"Paste the new link first."}; plRender(); return; }
+  PL.busy=true; PL.msg={ok:true,html:"Testing… following the link the way a phone would."}; plRender();
+  try{ var j=await plPost({check:true,a:plVal("plA"),b:plVal("plB")}); PL.check=j; PL.checkKey=plKey(); PL.msg=null; }
+  catch(e){ PL.check=null; PL.msg={ok:false,html:esc(e.message||String(e))}; }
+  PL.busy=false; plRender();
+}
+function plWarm(){ var hs=[]; [PL.check&&PL.check.a,PL.check&&PL.check.b].forEach(function(c){ (c&&c.hops||[]).forEach(function(h){ if(hs.indexOf(h.host)<0) hs.push(h.host); }); }); return hs; }
+async function plSwap(){
+  var a=plVal("plA"), b=plVal("plB");
+  if(!PL.check || PL.checkKey!==plKey()){ PL.msg={ok:false,html:"Test the link first."}; plRender(); return; }
+  var bad=(PL.check.a&&!PL.check.a.ok)||(PL.check.b&&!PL.check.b.ok);
+  if(!confirm("Swap the partner link on the whole site?"+String.fromCharCode(10,10)+"Facebook / Meta ads: "+a+String.fromCharCode(10)+"WhatsApp: "+(b||"same link")+String.fromCharCode(10,10)+
+    "Every compare page, /your-quotes and the offers-page button send people here from now on. You can switch back from Earlier links."+(bad?String.fromCharCode(10,10)+"Warning: the test could not open this link.":""))) return;
+  PL.busy=true; plRender();
+  try{
+    var j=await plPost({a:a,b:b,name:plVal("plName"),warm:plWarm(),finalHost:(PL.check.a&&PL.check.a.finalHost)||""});
+    PL.data=j; PL.at=Date.now(); PL.check=null; PL.checkKey="";
+    ["plA","plB","plName"].forEach(function(id){ var x=document.getElementById(id); if(x) x.value=""; });
+    PL.msg={ok:true,html:"✓ Swapped. The whole site now sends people to <b>"+esc(plShort(a))+"</b>"+(b?" (WhatsApp: <b>"+esc(plShort(b))+"</b>)":"")+"."};
+  }catch(e){ PL.msg={ok:false,html:"Not swapped: "+esc(e.message||String(e))}; }
+  PL.busy=false; plRender();
+}
+async function plUse(i){
+  var x=((PL.data||{}).history||[])[i]; if(!x) return;
+  if(!confirm("Use this link again on the whole site?"+String.fromCharCode(10,10)+"Facebook / Meta ads: "+x.a+String.fromCharCode(10)+"WhatsApp: "+(x.b&&x.b!==x.a?x.b:"same link"))) return;
+  PL.busy=true; plRender();
+  try{ PL.data=await plPost({a:x.a,b:(x.b&&x.b!==x.a)?x.b:"",name:x.name||"",warm:x.warm||[],finalHost:x.finalHost||""}); PL.at=Date.now(); PL.msg={ok:true,html:"✓ Switched back to <b>"+esc(plShort(x.a))+"</b>."}; }
+  catch(e){ PL.msg={ok:false,html:"Not switched: "+esc(e.message||String(e))}; }
+  PL.busy=false; plRender();
+}
+async function plReset(){
+  if(!confirm("Go back to the link built into the site code?")) return;
+  PL.busy=true; plRender();
+  try{ PL.data=await plPost({reset:true}); PL.at=Date.now(); PL.msg={ok:true,html:"✓ Back to the built-in link."}; }
+  catch(e){ PL.msg={ok:false,html:esc(e.message||String(e))}; }
+  PL.busy=false; plRender();
+}
 async function renderHome(force){
+  plLoad(force);
   var el=document.getElementById("homeBento"); if(!el) return;
   if(HOME.busy) return;
   if(!force && HOME.data && Date.now()-HOME.at<30000){ return; }

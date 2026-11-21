@@ -339,7 +339,14 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
           converted: r.cv ? { n: r.cv.n, payout: Math.round(r.cv.payout * 100) / 100, status: r.cv.status } : null })),
         untagged: (src.meta_unknown.visitors + src.meta_unknown.clicks) > 0,
         // per Spunkstats shortlink: a = Facebook / Meta ads, b = WhatsApp (clicks before 2026-11-20 all went out on a)
-        links: [["a", "Facebook / Meta ads", "fbt.smartratefind.com/m7DH9aKI"], ["b", "WhatsApp", "fbt.smartratefind.com/OzefkFJA"]].map(([k, label, url]) => {
+        // the links in use now: the one saved from the Partner link card (offers.js partner_link), else the built-in one
+        links: (() => {
+          let sv = null; try { sv = JSON.parse(getSetting("partner_link") || "null"); } catch {}
+          const bi = ((VERTICALS["auto-insurance"] || {}).offers || []).find((o) => o.id === "fastinsurerates") || {};
+          const short = (u) => String(u || "").replace(/^https:\/\//, "");
+          const la = sv && sv.a ? sv.a : bi.url, lb = sv && sv.a ? (sv.b || sv.a) : bi.urlWhatsapp;
+          return [["a", "Facebook / Meta ads", short(la)], ["b", "WhatsApp", short(lb)]];
+        })().map(([k, label, url]) => {
           const cl = crows.filter((r) => (r.partner_link || "a") === k).length, f = (fCur.byLink || {})[k] || { n: 0, payout: 0 };
           return { link: k, label, url, clicks: cl, fills: f.n, payout: Math.round(f.payout * 100) / 100, fillRate: pct(f.n, cl) };
         }),
