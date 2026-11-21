@@ -107,28 +107,34 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   try { db.exec("ALTER TABLE ins_conversions ADD COLUMN capi_lead TEXT"); } catch {}
 
   /* PARTNER LINK SWAP (owner, 2026-11-21: "partners keep changing their offer, I need one button that changes the
-     link on the whole website"). The admin Home card saves a new link for the landing offer (LANDING_OFFER):
-     a = Facebook / Meta ads, b = WhatsApp (optional, blank = a). Stored in app_settings partner_link; every lookup
-     goes through offerFor(), so /compare-car-rates, /compare-auto-insurance, /your-quotes, /api/landing-offer,
-     /go/compare and the offers-page button (/out/<id>) all switch at once, with no deploy. The link it replaced goes
-     to partner_link_history (newest first, 20 kept) for a one-click "Use again". Each tap records the exact link it
-     went out on (ins_offer_clicks.partner_url), so the card can show clicks and form fills per link. */
+     link on the whole website", then "make it valid on the offers people get after filling the form too, and show
+     which link is on which page and where it redirects"). Every partner link can be swapped from the admin Home card:
+     - the main link (LANDING_OFFER): a = Facebook / Meta ads, b = WhatsApp (blank = a). Used by /compare-car-rates,
+       /compare-auto-insurance, /your-quotes and its offers-page button. Settings partner_link / partner_link_history.
+     - every other partner button on the offers pages (/out/<id>, shown after the forms on Home, /auto-insurance and
+       /get-quotes/...). Settings partner_link:<id> / partner_link_history:<id> (newest first, 20 kept).
+     offerFor() applies them, so a swap is live at once with no deploy. Each tap records the exact link it went out on
+     (ins_offer_clicks.partner_url) for clicks and form fills per link. Where each link lands (from a Test or Check)
+     is kept per link address in partner_link_checks. */
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN partner_url TEXT"); } catch {}
   const readJson = (k, dflt) => { try { const v = JSON.parse(getSetting(k) || "null"); return v == null ? dflt : v; } catch { return dflt; } };
-  let plCache = { raw: null, val: null };
-  const savedLink = () => {
-    const raw = getSetting("partner_link") || "";
-    if (raw !== plCache.raw) {
+  const linkKey = (id) => (id === LANDING_OFFER ? "partner_link" : "partner_link:" + id);
+  const histKey = (id) => (id === LANDING_OFFER ? "partner_link_history" : "partner_link_history:" + id);
+  const plCache = {};
+  const savedLink = (id = LANDING_OFFER) => {
+    const raw = getSetting(linkKey(id)) || "";
+    if (!plCache[id] || plCache[id].raw !== raw) {
       let v = null; try { v = JSON.parse(raw || "null"); } catch {}
-      plCache = { raw, val: v && /^https:\/\//.test(v.a || "") ? v : null };
+      plCache[id] = { raw, val: v && /^https:\/\//.test(v.a || "") ? v : null };
     }
-    return plCache.val;
+    return plCache[id].val;
   };
   const offerFor = (id) => {
     const o = offerById(id);
-    if (!o || o.id !== LANDING_OFFER) return o;
-    const sv = savedLink();
-    return sv ? { ...o, url: sv.a, urlWhatsapp: sv.b || "", warm: Array.isArray(sv.warm) ? sv.warm : [] } : o;
+    if (!o) return o;
+    const sv = savedLink(o.id);
+    if (!sv) return o;
+    return o.id === LANDING_OFFER ? { ...o, url: sv.a, urlWhatsapp: sv.b || "", warm: Array.isArray(sv.warm) ? sv.warm : [] } : { ...o, url: sv.a };
   };
   const cleanLink = (v) => {
     const t = String(v || "").trim();
@@ -151,9 +157,19 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         return { ok: r.status < 400, status: r.status, finalHost: host, final: cur.split(/[?#]/)[0].slice(0, 200), hops,
           tracked: TRACKER_HOSTS.has(new URL(u).host) };   // Spunkstats link: our click id rides along, so form fills match
       }
-      return { ok: false, error: "too many redirects", hops };
+      return { ok: false, error: "too many redirects", hops, tracked: TRACKER_HOSTS.has(new URL(u).host) };
     } catch (e) { return { ok: false, error: e && e.name === "TimeoutError" ? "no answer within 7 seconds" : String((e && e.message) || e).slice(0, 120), hops }; }
   }
+  // where each link address landed the last time it was tested or checked (80 newest kept)
+  const checksGet = () => { const m = readJson("partner_link_checks", {}); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; };
+  const checksPut = (pairs) => {
+    const m = checksGet(), at = new Date().toISOString();
+    for (const [url, r] of pairs) if (url && r) m[url] = { ok: !!r.ok, status: r.status || 0, finalHost: r.finalHost || "", error: r.error || "",
+      hops: (r.hops || []).slice(0, 10), tracked: r.tracked, at };
+    const keep = Object.keys(m).sort((x, y) => String(m[y].at).localeCompare(String(m[x].at))).slice(0, 80), out = {};
+    keep.forEach((k) => { out[k] = m[k]; });
+    setSetting("partner_link_checks", JSON.stringify(out));
+  };
   const linkStats = (urls) => {
     urls = [...new Set(urls.filter(Boolean))];
     if (!urls.length) return { clicks: 0, fills: 0 };
@@ -164,29 +180,52 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       return { clicks: r.clicks || 0, fills: r.fills || 0 };
     } catch { return { clicks: 0, fills: 0 }; }
   };
-  function linkState() {
-    const bi = offerById(LANDING_OFFER) || {}, sv = savedLink();
-    const cur = sv ? { a: sv.a, b: sv.b || "", name: sv.name || "", since: sv.at || "", finalHost: sv.finalHost || "", warm: sv.warm || [], saved: true }
-      : { a: bi.url || "", b: bi.urlWhatsapp || "", name: "", since: "", finalHost: "", warm: bi.warm || [], saved: false };
+  const verticalOf = (id) => { for (const [vk, v] of Object.entries(VERTICALS)) if (v.offers.some((o) => o.id === id)) return vk; return ""; };
+  const OFFERS_PAGE = { "auto-insurance": "/offers/auto-insurance (after the car rates form on Home and /auto-insurance)",
+    "auto-warranty": "/offers/auto-warranty (after the auto warranty form)", "home-improvement": "/offers/home-improvement (after the home improvement form)" };
+  const pagesFor = (id) => (id === LANDING_OFFER ? ["/compare-car-rates", "/compare-auto-insurance", "/your-quotes (WhatsApp link)"] : [])
+    .concat(OFFERS_PAGE[verticalOf(id)] ? [OFFERS_PAGE[verticalOf(id)]] : []);
+  function linkState(id = LANDING_OFFER) {
+    const bi = offerById(id) || {}, sv = savedLink(id), main = id === LANDING_OFFER;
+    const cur = sv ? { a: sv.a, b: main ? sv.b || "" : "", name: sv.name || "", since: sv.at || "", finalHost: sv.finalHost || "", warm: sv.warm || [], saved: true }
+      : { a: bi.url || "", b: main ? bi.urlWhatsapp || "" : "", name: "", since: "", finalHost: "", warm: bi.warm || [], saved: false };
+    const hist = readJson(histKey(id), []);
     return {
+      id, name: bi.adminName || bi.name || id, label: bi.name || id, main, usedOn: pagesFor(id),
       current: { ...cur, ...linkStats([cur.a, cur.b]) },
-      builtIn: { a: bi.url || "", b: bi.urlWhatsapp || "" },
-      history: readJson("partner_link_history", []).slice(0, 20).map((h) => ({ ...h, ...linkStats([h.a, h.b]) })),
-      usedOn: ["/compare-car-rates", "/compare-auto-insurance", "/your-quotes (WhatsApp)", "Offers page button (Rate comparison partner)"],
-      statsSince: "2026-11-21",
+      builtIn: { a: bi.url || "", b: main ? bi.urlWhatsapp || "" : "" },
+      history: (Array.isArray(hist) ? hist : []).slice(0, 20).map((h) => ({ ...h, ...linkStats([h.a, h.b]) })),
     };
   }
-  function saveLink(next) {   // next = null: back to the link built into offers-data.js
-    const prev = linkState().current, now = new Date().toISOString();
-    const same = next && prev.a === next.a && (prev.b || "") === (next.b || "");
-    if (same) return;
-    let hist = readJson("partner_link_history", []);
+  // every partner link a visitor can reach: the main link plus each live partner button on the offers pages
+  function overview() {
+    const ck = checksGet(), rows = [];
+    for (const [vk, v] of Object.entries(VERTICALS)) {
+      if (v.hidden) continue;
+      for (const o of v.offers) {
+        if (o.paused) continue;
+        const st = linkState(o.id), c = st.current, prev = st.history[0];
+        rows.push({ id: o.id, name: st.name, label: st.label, main: st.main, vertical: vk, verticalLabel: v.label, pages: st.usedOn,
+          a: c.a, b: c.b, saved: c.saved, since: c.since, check: ck[c.a] || null, checkB: c.b && c.b !== c.a ? ck[c.b] || null : null,
+          prev: prev ? { a: prev.a, b: prev.b || "", name: prev.name || "", to: prev.to, builtIn: !!prev.builtIn } : null,
+          clicks: c.clicks, fills: c.fills });
+      }
+    }
+    const single = String(getSetting("clickout_url") || process.env.CLICKOUT_URL || "").trim();
+    return { rows, formRoute: single ? { mode: "single", url: single } : { mode: "offers" } };
+  }
+  const plPayload = (id) => ({ main: linkState(LANDING_OFFER), all: overview(), statsSince: "2026-11-21",
+    ...(id && id !== LANDING_OFFER && offerById(id) ? { target: linkState(id) } : {}) });
+  function saveLink(id, next) {   // next = null: back to the link built into offers-data.js
+    const prev = linkState(id).current, now = new Date().toISOString();
+    if (next && prev.a === next.a && (prev.b || "") === (next.b || "")) return;
+    let hist = readJson(histKey(id), []);
     if (!Array.isArray(hist)) hist = [];
     if (prev.a) hist.unshift({ a: prev.a, b: prev.b || "", name: prev.name || "", from: prev.since || "", to: now, builtIn: !prev.saved,
       warm: prev.warm || [], finalHost: prev.finalHost || "" });
-    setSetting("partner_link_history", JSON.stringify(hist.slice(0, 20)));
-    setSetting("partner_link", next ? JSON.stringify({ ...next, at: now }) : "");
-    console.log("[partner-link] " + (next ? "swapped to " + next.a + (next.b ? " / " + next.b : "") : "back to the built-in link"));
+    setSetting(histKey(id), JSON.stringify(hist.slice(0, 20)));
+    setSetting(linkKey(id), next ? JSON.stringify({ ...next, at: now }) : "");
+    console.log("[partner-link] " + id + ": " + (next ? "swapped to " + next.a + (next.b ? " / " + next.b : "") : "back to the built-in link"));
   }
 
   /* (Off, see LANDING_LEAD_FROM_SERVER.) Lead to a landing page's own pixel (LANDING_PIXEL): for each partner conversion whose tap went to such a
@@ -475,27 +514,38 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       send(res, 200, { ...spkStatus(), result }, { "Cache-Control": "no-store" });
       return true;
     }
-    // Partner link swap (admin Home card): GET state; POST {check:true,a,b} opens the links and shows where they land;
-    // POST {a,b,name,warm,finalHost} swaps the link everywhere; POST {reset:true} goes back to the built-in link.
+    // Partner links (admin Home card). GET (?id=<offer>): the main link, every partner link, and that offer's details.
+    // POST {checkAll:true}: open every live link once and remember where it lands. POST {check:true,id,a,b}: test new
+    // links. POST {id,a,b,name,warm,finalHost}: swap that offer's link everywhere. POST {reset:true,id}: built-in link.
     if (path === "/api/admin/partner-link" && (method === "GET" || method === "POST")) {
       if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
-      if (method === "GET") { send(res, 200, linkState(), { "Cache-Control": "no-store" }); return true; }
+      if (method === "GET") { send(res, 200, plPayload(new URL(url, "http://x").searchParams.get("id") || ""), { "Cache-Control": "no-store" }); return true; }
       const body = await new Promise((r) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 8000) req.destroy(); }); req.on("end", () => r(d)); req.on("error", () => r("")); });
       let b = {}; try { b = JSON.parse(body || "{}"); } catch {}
-      if (b.reset === true) { saveLink(null); send(res, 200, { ok: true, ...linkState() }, { "Cache-Control": "no-store" }); return true; }
-      const a = cleanLink(b.a), w = cleanLink(b.b);
-      if (!a) { send(res, 400, { error: "Paste the new link for Facebook / Meta ads: a full https:// address (not a smartratefind.com page)." }); return true; }
+      if (b.checkAll === true) {
+        const urls = [...new Set(overview().rows.flatMap((r) => [r.a, r.b]).filter(Boolean))];
+        const results = await Promise.all(urls.map((u) => followLink(u)));
+        checksPut(urls.map((u, i) => [u, results[i]]));
+        send(res, 200, { ok: true, checked: urls.length, ...plPayload(String(b.id || "")) }, { "Cache-Control": "no-store" });
+        return true;
+      }
+      const id = String(b.id || LANDING_OFFER), main = id === LANDING_OFFER;
+      if (!offerById(id)) { send(res, 400, { error: "Unknown partner." }); return true; }
+      if (b.reset === true) { saveLink(id, null); send(res, 200, { ok: true, ...plPayload(id) }, { "Cache-Control": "no-store" }); return true; }
+      const a = cleanLink(b.a), w = main ? cleanLink(b.b) : "";
+      if (!a) { send(res, 400, { error: "Paste the new link: a full https:// address (not a smartratefind.com page)." }); return true; }
       if (w === null) { send(res, 400, { error: "The WhatsApp link must be a full https:// address, or leave it empty to use the same link." }); return true; }
       if (b.check === true) {
         const [ra, rb] = await Promise.all([followLink(a), w ? followLink(w) : Promise.resolve(null)]);
+        checksPut([[a, ra], [w, rb]]);
         send(res, 200, { a: ra, b: rb }, { "Cache-Control": "no-store" });
         return true;
       }
-      const warm = (Array.isArray(b.warm) ? b.warm : []).map((h) => String(h || "").toLowerCase().trim())
+      const warm = !main ? [] : (Array.isArray(b.warm) ? b.warm : []).map((h) => String(h || "").toLowerCase().trim())
         .filter((h) => /^[a-z0-9.-]{3,100}(:\d{2,5})?$/.test(h) && !/(^|\.)smartratefind\.com$/.test(h)).slice(0, 8);
-      saveLink({ a, b: w || "", name: String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80), warm: [...new Set(warm)],
+      saveLink(id, { a, b: w || "", name: String(b.name || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80), warm: [...new Set(warm)],
         finalHost: String(b.finalHost || "").replace(/[^a-z0-9.:-]/gi, "").slice(0, 100) });
-      send(res, 200, { ok: true, ...linkState() }, { "Cache-Control": "no-store" });
+      send(res, 200, { ok: true, ...plPayload(id) }, { "Cache-Control": "no-store" });
       return true;
     }
     if (method === "GET" && path === "/api/admin/offer-clicks") {

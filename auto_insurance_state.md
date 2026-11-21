@@ -158,6 +158,10 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   `partner_link`; `offerFor()` in offers.js applies it to /api/landing-offer, /go/compare and /out/<id> (compare pages,
   /your-quotes, offers-page button). History in `partner_link_history` with Use again; clicks store `partner_url`.
   A new Spunkstats offer needs both pixels switched ON with Lead on that offer's Meta tab (pixels are per offer).
+- Same card, "Every partner link on the site": every live partner button on the offers pages (after the forms on Home,
+  /auto-insurance, /get-quotes) with its page, link now, where it goes (last Test/Check, `partner_link_checks`),
+  clicks/fills, Change (editor) and Swap back; settings `partner_link:<id>` / `partner_link_history:<id>`;
+  "Check where every link goes" opens each link once (one Spunkstats click each).
 
 ## Behavior rules
 - Verify every change locally (desktop 1440 + mobile 375, no sideways scroll) and run the tests before committing.
