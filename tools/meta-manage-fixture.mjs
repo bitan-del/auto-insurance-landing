@@ -57,6 +57,10 @@ const graph = http.createServer(async (req, res) => {
     if (p === `act_${ACC}/adspixels`) return j(200, { data: [{ id: "1637515158103742", name: "SmartRateFind - US Auto Insurance" }] });
     if (p === `act_${ACC}/customconversions`) return j(200, { data: [{ id: "88001", name: "OfferClick", custom_event_type: "OTHER", pixel: { id: "1637515158103742" } }] });
     if (p === `act_${ACC}/promote_pages`) return j(200, { data: [{ id: "55501", name: "SmartRateFind", instagram_business_account: { id: "17841", username: "smartratefind" } }] });
+    if (seg.length === 2 && seg[1] === "insights" && u.searchParams.get("breakdowns") === "hourly_stats_aggregated_by_advertiser_time_zone") {
+      const tr = JSON.parse(u.searchParams.get("time_range") || "{}");
+      return j(200, { data: [{ date_start: tr.since, hourly_stats_aggregated_by_advertiser_time_zone: "00:00:00 - 00:59:59", spend: "12.50", impressions: "300", inline_link_clicks: "4", actions: [{ action_type: "landing_page_view", value: "3" }, { action_type: "offsite_conversion.fb_pixel_lead", value: "1" }] }] });
+    }
     const lists = { campaigns: "campaign", adsets: "adset", ads: "ad" };
     if (seg.length === 2 && lists[seg[1]]) {
       const owner = seg[0], kind = lists[seg[1]];
@@ -147,6 +151,12 @@ await t("our Spunkstats sales are credited to campaign, ad set and ad by the ids
   const a = await get("/api/admin/meta/list?level=adsets&parent=111&preset=last_7d"); assert.equal(a.items.find((x) => x.id === "222").ours.sales, 1);
   const d = await get("/api/admin/meta/list?level=ads&parent=222&preset=last_7d"); assert.equal(d.items.find((x) => x.id === "333").ours.sales, 1);
   const y = await get("/api/admin/meta/list?level=campaigns&preset=yesterday"); assert.equal(y.items.find((x) => x.id === "111").ours.sales, 0); });
+await t("hourly: Meta spend per India hour plus our taps and sales, every hour up to now", async () => {
+  const r = await get("/api/admin/meta/hourly?preset=today"); assert.ok(r.ok, r.error); assert.ok(Array.isArray(r.hours) && r.hours.length >= 1 && r.hours.length <= 24);
+  assert.ok(r.hours.every((h) => typeof h.start === "string" && h.hour >= 0 && h.hour < 24));
+  const g = calls.filter((x) => x.p === `act_${ACC}/insights`).pop(); assert.ok(g, "asked Meta for hourly insights");
+  const c = await get("/api/admin/meta/hourly?preset=today&id=111"); assert.ok(c.ok, c.error); assert.equal(c.scope.type, "campaign");
+  const sales = c.hours.reduce((n, h) => n + h.sales, 0); assert.ok(sales >= 1, "the seeded sale lands in its hour"); });
 await t("results count one conversion once (Lead filed under 4 action types = 1)", async () => { const r = await get("/api/admin/meta/list?level=adsets&parent=111&preset=last_7d"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "222"); assert.equal(a.stats.results, 1); assert.equal(a.resultLabel, "Leads"); });
 await t("results only count filled leads: taps, checkouts, custom events and clicks are 0", async () => {
   const c = (await get("/api/admin/meta/list?level=campaigns&preset=today")).items.find((x) => x.id === "113");

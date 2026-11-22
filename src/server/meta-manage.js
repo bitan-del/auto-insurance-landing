@@ -296,6 +296,74 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
       return hit ? { sales: hit.n, payout: Math.round(hit.payout * 100) / 100 } : { sales: 0, payout: 0 };
     }
   }
+  /* HOUR BY HOUR (owner, 2026-11-22: "track spend hourly; we run from India, sales come in our evening while it is
+     still the previous day in the US"). Meta's spend per hour in the ad account's timezone (India), next to our own
+     taps and Spunkstats sales in the same hours. The page shows each hour in India time and US Eastern time. Scope:
+     the whole account, or one campaign / ad set / ad. Up to 14 days. Meta's hourly figures fill in 1-3 hours late. */
+  async function hourly(q) {
+    const a = await account();
+    const tz = a.timezone_name || "UTC";
+    const fmt = (ms, o) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, hourCycle: "h23", ...o }).format(new Date(ms));
+    const dayOf = (ms) => fmt(ms, { year: "numeric", month: "2-digit", day: "2-digit" });
+    const hourOf = (ms) => Number(fmt(ms, { hour: "2-digit" })) % 24;
+    const now = Date.now(), today = dayOf(now), YMD = /^\d{4}-\d{2}-\d{2}$/;
+    const preset = String(q.get("preset") || "today");
+    let from = today, to = today;
+    if (preset === "custom") { from = q.get("since") || ""; to = q.get("until") || ""; if (!YMD.test(from) || !YMD.test(to)) throw new MetaError("Pick a start and an end date."); if (from > to) [from, to] = [to, from]; }
+    else if (preset === "yesterday") { from = to = dayOf(now - 86400000); }
+    else if (preset !== "today") from = dayOf(now - ((({ last_7d: 7, last_14d: 14, last_30d: 14, maximum: 14 })[preset] || 7) - 1) * 86400000);
+    if (Date.parse(to) - Date.parse(from) > 13 * 86400000) from = dayOf(Date.parse(to + "T12:00:00Z") - 13 * 86400000);
+    const id = String(q.get("id") || "");
+    let scope = { type: "account", name: a.name || "" };
+    if (id) { const o = await owned(id); scope = { type: o.type, name: o.name, id: o.id }; }
+    const rows = await all((id || a.id) + "/insights", { time_range: { since: from, until: to }, time_increment: 1,
+      breakdowns: "hourly_stats_aggregated_by_advertiser_time_zone", fields: "spend,impressions,inline_link_clicks,actions", limit: 500 }, 20);
+    const act = (x, k) => { const f = (x.actions || []).find((y) => y.action_type === k); return f ? Number(f.value || 0) : 0; };
+    const key = (d, h) => d + " " + String(h).padStart(2, "0");
+    const H = {};
+    const cell = (d, h) => H[key(d, h)] || (H[key(d, h)] = { day: d, hour: h, spend: 0, impressions: 0, linkClicks: 0, lpv: 0, checkouts: 0, leads: 0, taps: 0, sales: 0, payout: 0 });
+    for (const x of rows) {
+      const h = Number(String(x.hourly_stats_aggregated_by_advertiser_time_zone || "").slice(0, 2));
+      if (!Number.isFinite(h)) continue;
+      const c = cell(x.date_start, h);
+      c.spend += Number(x.spend || 0); c.impressions += Number(x.impressions || 0); c.linkClicks += Number(x.inline_link_clicks || 0);
+      c.lpv += act(x, "landing_page_view"); c.checkouts += act(x, "offsite_conversion.fb_pixel_initiate_checkout"); c.leads += act(x, "offsite_conversion.fb_pixel_lead");
+    }
+    // our side, in the same hours: taps on the age buttons and Spunkstats sales, limited to the scope's ad ids
+    let adIds = null;
+    if (scope.type === "campaign" || scope.type === "adset") { try { adIds = new Set((await all(id + "/ads", { fields: "id", limit: 200 })).map((r) => r.id)); } catch { adIds = new Set(); } }
+    const inScope = (camp, ad) => scope.type === "account" ? !!camp : scope.type === "ad" ? ad === id : scope.type === "campaign" ? (camp === id || (adIds && adIds.has(ad))) : !!(adIds && adIds.has(ad));
+    const lo = Date.parse(from + "T00:00:00Z") - 86400000, hi = Date.parse(to + "T00:00:00Z") + 2 * 86400000;
+    if (db) {
+      try {
+        for (const r of db.prepare("SELECT created_at at, utm_campaign camp, utm_content ad FROM ins_offer_clicks WHERE created_at >= ? AND created_at < ? AND (COALESCE(detail,'') LIKE 'age %' OR detail = 'whatsapp')")
+          .all(new Date(lo).toISOString(), new Date(hi).toISOString())) {
+          if (!inScope(String(r.camp || ""), String(r.ad || ""))) continue;
+          const t = Date.parse(r.at), d = dayOf(t); if (d < from || d > to) continue; cell(d, hourOf(t)).taps++;
+        }
+        for (const r of db.prepare(`SELECT x.at, x.payout, c.utm_campaign camp, c.utm_content ad FROM ins_conversions x JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
+            WHERE x.status <> 'rejected' AND x.at >= ? AND x.at < ?`).all(new Date(lo).toISOString(), new Date(hi).toISOString())) {
+          if (!inScope(String(r.camp || ""), String(r.ad || ""))) continue;
+          const t = Date.parse(r.at), d = dayOf(t); if (d < from || d > to) continue; const c = cell(d, hourOf(t)); c.sales++; c.payout += Number(r.payout || 0);
+        }
+      } catch {}
+    }
+    // every hour of the range up to now, oldest first, each with the UTC instant it starts at (the page shows US time from it)
+    const offsetMin = (ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+      return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - Math.floor(ms / 60000) * 60000) / 60000; };
+    const out = [];
+    for (let d = from; d <= to; d = new Date(Date.parse(d + "T12:00:00Z") + 86400000).toISOString().slice(0, 10)) {
+      for (let h = 0; h < 24; h++) {
+        const guess = Date.parse(d + "T" + String(h).padStart(2, "0") + ":00:00Z");
+        const start = guess - offsetMin(guess) * 60000;
+        if (start > now) break;
+        const c = H[key(d, h)] || { day: d, hour: h, spend: 0, impressions: 0, linkClicks: 0, lpv: 0, checkouts: 0, leads: 0, taps: 0, sales: 0, payout: 0 };
+        out.push({ ...c, spend: Math.round(c.spend * 100) / 100, payout: Math.round(c.payout * 100) / 100, start: new Date(start).toISOString() });
+      }
+    }
+    return { ok: true, tz, currency: a.currency, from, to, scope, hours: out, lateHours: 3 };
+  }
+
   async function oursInRange(a, p, since, until, level, parent) {
     const out = { byCampaign: {}, byAd: {}, byAdset: {} };
     if (!db) return out;
@@ -641,6 +709,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
       if (method === "GET" && route === "account") { const a = await account(q.get("fresh") === "1"); return ok({ ok: true, account: a }), true; }
       if (method === "GET" && route === "assets") return ok({ ok: true, ...(await assets()) }), true;
       if (method === "GET" && route === "list") return ok({ ok: true, items: await list(q.get("level") || "campaigns", q.get("parent") || "", q.get("preset") || "last_7d", q.get("since") || "", q.get("until") || "") }), true;
+      if (method === "GET" && route === "hourly") return ok(await hourly(q)), true;
       if (method === "GET" && route === "regions") return ok({ ok: true, items: await searchRegions(q.get("q") || "") }), true;
       if (method === "GET" && route === "changes") {
         const rows = db.prepare("SELECT at, action, object_id, object_name, level, before, after, ok, error FROM meta_changes ORDER BY at DESC LIMIT 200").all()

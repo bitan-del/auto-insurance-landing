@@ -58,6 +58,12 @@
   .modal{position:fixed;inset:0;background:rgba(12,12,13,.45);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:40px 16px;overflow:auto}
   .modal.open{display:flex}
   .mbox{background:#fff;border-radius:18px;width:min(720px,100%);padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .mbox.wide{width:min(1100px,100%)}
+  .hr-tbl td,.hr-tbl th{padding:6px 8px;font-size:.8rem;white-space:nowrap}
+  .hr-tbl tr.dayrow td{background:#f4f4f5;font-weight:800;font-size:.74rem;letter-spacing:.04em;text-transform:uppercase;color:#55686b}
+  .hr-bar{display:inline-block;height:8px;border-radius:4px;background:#3CB96C;vertical-align:middle;margin-left:6px}
+  .hr-sale td{background:#ecfdf3}
+  .hr-late td{color:#a1a1aa}
   .mbox h2{margin:0 0 4px;font-size:1.15rem}
   .mfoot{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -93,6 +99,7 @@
         <option value="last_14d">Last 14 days (incl. today)</option><option value="last_30d">Last 30 days (incl. today)</option><option value="maximum">All time</option><option value="custom">Custom…</option>
       </select><span id="customRange" style="display:none;gap:6px;align-items:center"><input type="date" id="cSince" style="width:auto"><span class="muted small">to</span><input type="date" id="cUntil" style="width:auto"><button onclick="applyCustom()">Apply</button></span>
       <button onclick="openLog()">Change log</button>
+      <button onclick="hourlyDlg()" title="Spend, clicks and sales hour by hour, in India time and US time">By hour</button>
       <button onclick="reload()">Refresh</button>
       <button class="primary" id="newBtn" onclick="newFlow()">+ New campaign</button>
     </div>
@@ -254,7 +261,7 @@ function item(id){ return ST.items.find(function(x){return x.id===id;}); }
 function lvlName(){ return ST.level==="campaigns"?"campaign":ST.level==="adsets"?"ad set":"ad"; }
 
 /* ---------- modal + confirm ---------- */
-function modal(html){ $("mbox").innerHTML=html; $("modal").classList.add("open"); }
+function modal(html){ $("mbox").className="mbox"; $("mbox").innerHTML=html; $("modal").classList.add("open"); }
 window.closeModal=function(){ $("modal").classList.remove("open"); };
 $("modal").addEventListener("click",function(e){ if(e.target===this) closeModal(); });
 function diffTable(rows){ return '<table class="diff">'+rows.map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td>'+(r[1]!==undefined?'<span class="old">'+esc(r[1])+'</span> → ':'')+'<span class="new">'+esc(r[2])+'</span></td></tr>'; }).join("")+'</table>'; }
@@ -352,6 +359,67 @@ window.useCopy=function(i){
   var o=EA.orig;
   editAdForm({text:c.primaryText||o.text,head:c.headline||o.head,desc:c.description!=null?c.description:o.desc,link:o.link,cta:o.cta,tags:o.tags});
 };
+/* BY HOUR: spend, link clicks and landing page views per hour (Meta, in the ad account's India time) beside our own
+   age-button taps and Spunkstats sales, each hour shown in India time and US Eastern time. Scope follows where you are:
+   all campaigns, the campaign you opened, or the ad set you opened. */
+var HR={view:"timeline"};
+window.hourlyDlg=async function(){
+  var id=ST.level==="campaigns"?"":ST.parent;
+  var scopeName=ST.level==="campaigns"?"All campaigns":(ST.trail[ST.trail.length-1]||{}).name;
+  var preset=ST.preset==="custom"?"custom":ST.preset;
+  modal('<h2>By hour</h2><div class="empty" style="padding:24px 0">Loading hour-by-hour numbers from Meta…</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>');
+  $("mbox").classList.add("wide");
+  try{
+    var r=await api("hourly?preset="+encodeURIComponent(preset)+(preset==="custom"?"&since="+ST.since+"&until="+ST.until:"")+(id?"&id="+id:""));
+    HR.data=r; HR.scopeName=scopeName; drawHourly();
+  }catch(e){ modal('<h2>By hour</h2><div class="banner bad" style="margin-top:12px">'+esc(e.message)+'</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>'); }
+};
+window.hrView=function(v){ HR.view=v; drawHourly(); };
+function drawHourly(){
+  var r=HR.data, hs=r.hours||[], now=Date.now();
+  var et=function(iso,o){ return new Date(iso).toLocaleString("en-US",Object.assign({timeZone:"America/New_York"},o)); };
+  var ist=function(iso,o){ return new Date(iso).toLocaleString("en-IN",Object.assign({timeZone:r.tz||"Asia/Kolkata"},o)); };
+  var T={spend:0,linkClicks:0,lpv:0,taps:0,sales:0,payout:0,leads:0};
+  hs.forEach(function(h){ for(var k in T) T[k]+=h[k]||0; });
+  var h='<h2>By hour <span class="muted" style="font-weight:600;font-size:.9rem">· '+esc(HR.scopeName||"")+' · '+esc(r.from===r.to?r.from:r.from+" → "+r.to)+' (India dates)</span></h2>'+
+    '<div class="row" style="gap:18px;margin:8px 0 12px;flex-wrap:wrap">'+
+      '<div><b style="font-size:1.25rem">'+money(T.spend)+'</b><div class="muted small">spend (no GST)</div></div>'+
+      '<div><b style="font-size:1.25rem">'+num(T.linkClicks)+'</b><div class="muted small">link clicks</div></div>'+
+      '<div><b style="font-size:1.25rem">'+num(T.lpv)+'</b><div class="muted small">page views</div></div>'+
+      '<div><b style="font-size:1.25rem">'+num(T.taps)+'</b><div class="muted small">age-button taps (ours)</div></div>'+
+      '<div><b style="font-size:1.25rem">'+num(T.sales)+'</b><div class="muted small">sales (ours)'+(T.payout?' · $'+T.payout.toFixed(0):'')+'</div></div>'+
+      '<div><b style="font-size:1.25rem">'+(T.sales?money(T.spend/T.sales):"—")+'</b><div class="muted small">cost per sale</div></div>'+
+    '</div>'+
+    '<div class="row" style="gap:8px;margin-bottom:8px"><button class="'+(HR.view==="timeline"?"primary":"")+'" onclick="hrView(&quot;timeline&quot;)">Hour by hour</button><button class="'+(HR.view==="hod"?"primary":"")+'" onclick="hrView(&quot;hod&quot;)">Best hours (all days added up)</button></div>';
+  var mx=1; hs.forEach(function(x){ mx=Math.max(mx,x.spend); });
+  var bar=function(v,m){ return '<span class="hr-bar" style="width:'+Math.max(v?3:0,Math.round(v/m*90))+'px"></span>'; };
+  var head='<table class="hr-tbl"><thead><tr><th>India time</th><th>US Eastern time</th><th class="n">Spend</th><th class="n">Running total</th><th class="n">Link clicks</th><th class="n">Page views</th><th class="n">Taps (ours)</th><th class="n">Sales (ours)</th><th class="n">Leads (Meta)</th></tr></thead><tbody>';
+  var body="";
+  if(HR.view==="timeline"){
+    var run=0, lastDay="";
+    var rows=hs.map(function(x){ run+=x.spend; return Object.assign({},x,{run:run}); }).reverse();
+    rows.forEach(function(x){
+      if(x.day!==lastDay){ lastDay=x.day; body+='<tr class="dayrow"><td colspan="9">'+esc(ist(x.start,{weekday:"long",day:"numeric",month:"short"}))+' (India) — US Eastern: '+esc(et(x.start,{weekday:"short",day:"numeric",month:"short"}))+'</td></tr>'; }
+      var late=(now-Date.parse(x.start))<(r.lateHours||3)*3600000;
+      body+='<tr class="'+(x.sales?"hr-sale":"")+(late?" hr-late":"")+'"><td><b>'+esc(ist(x.start,{hour:"numeric",hour12:true}))+'</b></td><td>'+esc(et(x.start,{weekday:"short",hour:"numeric",hour12:true}))+'</td>'+
+        '<td class="n">'+money(x.spend)+bar(x.spend,mx)+'</td><td class="n muted">'+money(x.run)+'</td><td class="n">'+num(x.linkClicks)+'</td><td class="n">'+num(x.lpv)+'</td><td class="n">'+num(x.taps)+'</td>'+
+        '<td class="n">'+(x.sales?'<b>'+x.sales+'</b> · $'+x.payout.toFixed(0):'0')+'</td><td class="n">'+num(x.leads)+'</td></tr>';
+    });
+  } else {
+    var hod=[]; for(var i=0;i<24;i++) hod.push({hour:i,spend:0,linkClicks:0,lpv:0,taps:0,sales:0,payout:0,leads:0,start:null});
+    hs.forEach(function(x){ var o=hod[x.hour]; for(var k in T) o[k]+=x[k]||0; if(!o.start) o.start=x.start; });
+    var mh=1; hod.forEach(function(o){ mh=Math.max(mh,o.spend); });
+    hod.forEach(function(o){
+      var lab=o.start?esc(ist(o.start,{hour:"numeric",hour12:true})):(o.hour+":00");
+      body+='<tr class="'+(o.sales?"hr-sale":"")+'"><td><b>'+lab+'</b></td><td>'+(o.start?esc(et(o.start,{hour:"numeric",hour12:true})):"")+'</td><td class="n">'+money(o.spend)+bar(o.spend,mh)+'</td><td class="n muted">'+(o.sales?money(o.spend/o.sales)+" / sale":"")+'</td>'+
+        '<td class="n">'+num(o.linkClicks)+'</td><td class="n">'+num(o.lpv)+'</td><td class="n">'+num(o.taps)+'</td><td class="n">'+(o.sales?'<b>'+o.sales+'</b> · $'+o.payout.toFixed(0):'0')+'</td><td class="n">'+num(o.leads)+'</td></tr>';
+    });
+  }
+  h+='<div class="tablewrap" style="max-height:58vh;overflow:auto">'+head+body+'</tbody></table></div>'+
+    '<div class="muted small" style="margin-top:8px">Spend, link clicks, page views and Leads come from Meta by the hour in your ad account\'s time (India). Meta fills in the last '+(r.lateHours||3)+' hours late, so those rows are greyed out. Taps and sales are our own records, dated when they happened. Green rows had a sale. Up to 14 days at a time.</div>'+
+    '<div class="mfoot"><button onclick="closeModal()">Close</button></div>';
+  modal(h); $("mbox").classList.add("wide");
+}
 window.renameDlg=function(id){
   var x=item(id);
   modal('<h2>Rename '+lvlName()+'</h2><label class="f">Name</label><input id="rn" value="'+esc(x.name)+'"><div id="cErr"></div><div class="mfoot"><button onclick="closeModal()">Cancel</button><button class="primary" id="rnGo">Save</button></div>');
