@@ -41,6 +41,7 @@ const graph = http.createServer(async (req, res) => {
   const form = ctype.includes("urlencoded") ? Object.fromEntries(new URLSearchParams(body.toString())) : {};
   if (p.startsWith("v1beta/models/")) {   // fake Gemini for AI suggestions
     const g = JSON.parse(body.toString() || "{}"); if (p.includes("gemini-4-neon") && process.env.FAKE_NEON_DOWN) { calls.push({ m: "GEMINI", p }); res.writeHead(503, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: { message: "overloaded" } })); }
+    if (p.includes("gemini-4-neon") && process.env.FAKE_NEON_DELAY) await new Promise((r) => setTimeout(r, +process.env.FAKE_NEON_DELAY));   // --serve: see the quick take first
     calls.push({ m: "GEMINI", p, cfg: g.generationConfig, sys: (g.systemInstruction || {}).parts, user: ((g.contents || [])[0] || {}).parts });
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ verdict: "One lead so far at a high cost.", fixes: [{ title: "Test a new hook", why: "CTR is low." }],
@@ -142,8 +143,15 @@ await t("AI suggestions for an ad: sends its copy and numbers, returns fixes and
   assert.match(g.p, /gemini-4-neon/); assert.equal(g.cfg.thinkingConfig.thinkingLevel, "high"); assert.equal(r.model, "gemini-4-neon"); });
 await t("AI suggestions fall back to Gemini 4 Argon when Neon is down", async () => {
   process.env.FAKE_NEON_DOWN = "1";
-  try { const r = await post("/api/admin/meta/suggest", { id: "333", preset: "last_7d" }); assert.ok(r.ok, r.error); assert.equal(r.model, "gemini-4-argon"); }
+  try { const r = await post("/api/admin/meta/suggest", { id: "333", preset: "last_7d", fresh: true }); assert.ok(r.ok, r.error); assert.equal(r.model, "gemini-4-argon"); }
   finally { delete process.env.FAKE_NEON_DOWN; } });
+await t("AI suggestions: deep review kept for the same ad and dates; quick take uses Flash without thinking", async () => {
+  const n0 = calls.filter((x) => x.m === "GEMINI").length;
+  const c = await post("/api/admin/meta/suggest", { id: "333", preset: "last_7d" }); assert.ok(c.ok, c.error); assert.ok(c.cachedAt, "second deep ask should come from the 6-hour store");
+  assert.equal(calls.filter((x) => x.m === "GEMINI").length, n0, "no new Gemini call for a kept review");
+  const q = await post("/api/admin/meta/suggest", { id: "333", preset: "last_7d", mode: "quick" }); assert.ok(q.ok, q.error);
+  assert.equal(q.mode, "quick"); assert.equal(q.model, "gemini-3.5-flash");
+  const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(g.p, /gemini-3\.5-flash/); assert.equal(g.cfg.thinkingConfig.thinkingBudget, 0); });
 await t("AI suggestions for an ad set: no copies, children included", async () => {
   const r = await post("/api/admin/meta/suggest", { id: "222", preset: "last_7d" }); assert.ok(r.ok, r.error); assert.equal(r.copies.length, 0);
   const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(JSON.stringify(g.user), /children/); });

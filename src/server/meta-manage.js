@@ -45,20 +45,24 @@ class MetaError extends Error {}
    Owner, 2026-11-23: "use the latest google model which is best for reasoning". Default gemini-4-neon (Google's newest, released
    18 Nov 2026, listed by the live key's ListModels) at thinkingLevel "high" (Gemini 4 needs thinkingLevel; thinking can't be off).
    Measured on the live key: about 16 s for a short review. If Neon errors (5xx, 404, overloaded) it falls back to gemini-4-argon.
-   Setting meta_suggest_model overrides the first choice; GEMINI_BASE overrides the endpoint (tests). */
+   Setting meta_suggest_model overrides the first choice; GEMINI_BASE overrides the endpoint (tests).
+   Owner, 2026-11-23: "it's taking very long to respond". Measured on a real ad (picture + numbers): Neon takes 30-37 s at any
+   thinking level (low 23 s), so the dialog asks twice at once: a QUICK take from gemini-3.5-flash with thinking off (about 3 s)
+   shows first, and Neon's DEEP review replaces it when ready. Deep reviews are kept 6 hours per item and date range. */
 const SUGGEST_MODEL = "gemini-4-neon";
 const SUGGEST_FALLBACK = "gemini-4-argon";
-async function geminiJson({ key, model, system, parts, maxTokens = 2500 }) {
+const SUGGEST_QUICK = "gemini-3.5-flash";
+async function geminiJson({ key, model, system, parts, maxTokens = 2500, quick = false }) {
   const base = process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com";
-  const models = [...new Set([model, SUGGEST_FALLBACK])];
+  const models = quick ? [model] : [...new Set([model, SUGGEST_FALLBACK])];
   let last;
   for (const m of models) {
     const url = base + "/v1beta/models/" + encodeURIComponent(m) + ":generateContent?key=" + encodeURIComponent(key);
-    for (const level of ["high", null]) {
-      const thinking = level ? { thinkingConfig: { thinkingLevel: level } } : {};
+    for (const level of quick ? ["off", null] : ["high", null]) {
+      const thinking = level === "off" ? { thinkingConfig: { thinkingBudget: 0 } } : level ? { thinkingConfig: { thinkingLevel: level } } : {};
       let r, j;
       try {
-        r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(150000),
+        r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(quick ? 30000 : 150000),
           body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }],
             /* thinking tokens count against maxOutputTokens, so leave plenty of room above the answer itself */
             generationConfig: { temperature: 1, maxOutputTokens: maxTokens + 24000, responseMimeType: "application/json", ...thinking } }) });
@@ -656,27 +660,31 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
       await call("POST", ad.id, { creative: { creative_id: cr.id } });
       const after = { creative: cr.id, text, headline, description: desc, link: link.toString(), cta, urlTags, media };
       log({ ...entry, after, ok: true });
+      for (const k of SUG_DEEP.keys()) if (k.startsWith(ad.id + "|")) SUG_DEEP.delete(k);   /* the copy changed: old review is stale */
       return { ok: true, creativeId: cr.id, after };
     } catch (e) { log({ ...entry, after: { text, headline, link: link.toString(), media }, ok: false, error: e.message }); throw e; }
   }
 
   /* AI SUGGESTIONS (owner, 2026-11-21: "add AI suggestions in ads to make it better"). Gemini reads the item's own numbers
      for the chosen range (and, for an ad, its picture and copy) and answers with fixes and three compliant copy versions. */
-  async function suggest(b) {
-    const key = getSetting("gemini_api_key") || process.env.GEMINI_API_KEY || "";
-    if (!key) throw new MetaError("Add a Gemini key first (Insights → Ads & creatives → Creative predictor), then try again.");
-    const model = getSetting("meta_suggest_model") || SUGGEST_MODEL;
+  /* the quick and deep requests arrive together: they share one read of Meta (2 minutes); deep answers are kept 6 hours */
+  const SUG_FACTS = new Map(), SUG_DEEP = new Map();
+  async function suggestInput(b) {
     const o = await owned(b.id);
     const level = o.type === "campaign" ? "campaigns" : o.type === "adset" ? "adsets" : "ads";
     const parent = o.type === "campaign" ? "" : o.type === "adset" ? o.campaign_id : o.adset_id;
-    const rows = await list(level, parent, b.preset || "last_7d", b.since || "", b.until || "");
+    const preset = b.preset || "last_7d";
+    const [rows, acct, kids] = await Promise.all([
+      list(level, parent, preset, b.since || "", b.until || ""),
+      account(),
+      o.type !== "ad" ? list(o.type === "campaign" ? "adsets" : "ads", o.id, preset, b.since || "", b.until || "").catch(() => []) : Promise.resolve([]),
+    ]);
     const me = rows.find((r) => r.id === o.id);
     if (!me) throw new MetaError("Couldn't read this item's numbers.");
     const facts = { level: o.type, name: me.name, status: me.status, delivery: me.effective, objective: me.objective, optimization: me.optimization,
-      resultType: me.resultLabel, budget: me.dailyBudget ? me.dailyBudget + " a day" : me.lifetimeBudget ? me.lifetimeBudget + " lifetime" : "", currency: (await account()).currency,
-      range: b.preset === "custom" ? b.since + " to " + b.until : b.preset || "last_7d", stats: me.stats, targeting: me.targeting || null };
+      resultType: me.resultLabel, budget: me.dailyBudget ? me.dailyBudget + " a day" : me.lifetimeBudget ? me.lifetimeBudget + " lifetime" : "", currency: acct.currency,
+      range: b.preset === "custom" ? b.since + " to " + b.until : preset, stats: me.stats, targeting: me.targeting || null };
     if (o.type !== "ad") {
-      const kids = await list(o.type === "campaign" ? "adsets" : "ads", o.id, b.preset || "last_7d", b.since || "", b.until || "").catch(() => []);
       facts.children = kids.slice(0, 15).map((k) => ({ name: k.name, status: k.status, stats: k.stats, copy: k.creative ? { headline: k.creative.title, text: k.creative.body } : undefined }));
     } else if (me.creative) {
       facts.creative = { headline: me.creative.title, primaryText: me.creative.body, description: me.creative.description, button: me.creative.cta, link: me.creative.link, video: me.creative.video };
@@ -690,12 +698,29 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
         if (r.ok && buf.length < 4e6) parts.push({ text: "The ad's picture:" }, { inline_data: { mime_type: (r.headers.get("content-type") || "image/jpeg").split(";")[0], data: buf.toString("base64") } });
       } catch {}
     }
-    const out = await geminiJson({ key, model, system: SUGGEST_SYSTEM, parts });
+    return { type: o.type, parts };
+  }
+  async function suggest(b) {
+    const key = getSetting("gemini_api_key") || process.env.GEMINI_API_KEY || "";
+    if (!key) throw new MetaError("Add a Gemini key first (Insights → Ads & creatives → Creative predictor), then try again.");
+    const quick = b.mode === "quick";
+    const model = quick ? SUGGEST_QUICK : getSetting("meta_suggest_model") || SUGGEST_MODEL;
+    const ck = [b.id, b.preset || "last_7d", b.since || "", b.until || ""].join("|");
+    const now = Date.now();
+    for (const [k, v] of SUG_FACTS) if (now - v.at > 120000) SUG_FACTS.delete(k);
+    for (const [k, v] of SUG_DEEP) if (now - v.at > 6 * 3600000) SUG_DEEP.delete(k);
+    if (!quick && !b.fresh && SUG_DEEP.has(ck)) { const c = SUG_DEEP.get(ck); return { ...c.out, cachedAt: new Date(c.at).toISOString() }; }
+    let f = SUG_FACTS.get(ck);
+    if (!f) { f = { at: now, p: suggestInput(b) }; SUG_FACTS.set(ck, f); f.p.catch(() => SUG_FACTS.delete(ck)); }
+    const { type, parts } = await f.p;
+    const out = await geminiJson({ key, model, system: SUGGEST_SYSTEM, parts, quick });
     const arr = (x) => (Array.isArray(x) ? x : []);
-    return { ok: true, level: o.type, verdict: clip(out.verdict, 400),
+    const res = { ok: true, level: type, mode: quick ? "quick" : "deep", verdict: clip(out.verdict, 400),
       fixes: arr(out.fixes).slice(0, 6).map((f) => ({ title: clip(f.title, 120), why: clip(f.why, 500) })),
-      copies: o.type === "ad" ? arr(out.copies).slice(0, 3).map((c) => ({ headline: clip(c.headline, 255), primaryText: clip(c.primaryText, 2000), description: clip(c.description, 255), angle: clip(c.angle, 200) })) : [],
+      copies: type === "ad" ? arr(out.copies).slice(0, 3).map((c) => ({ headline: clip(c.headline, 255), primaryText: clip(c.primaryText, 2000), description: clip(c.description, 255), angle: clip(c.angle, 200) })) : [],
       compliance: arr(out.compliance).slice(0, 6).map((x) => clip(x, 300)), model: out.__model || model, sawImage: parts.length > 1 };
+    if (!quick) SUG_DEEP.set(ck, { at: Date.now(), out: res });
+    return res;
   }
 
   async function searchRegions(q) {

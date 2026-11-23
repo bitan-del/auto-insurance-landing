@@ -85,6 +85,11 @@
   .empty{padding:30px;text-align:center;color:var(--muted)}
   .log td{font-size:.8rem;vertical-align:top} .log pre{margin:0;white-space:pre-wrap;font-size:.74rem;color:#52525b;max-width:360px}
   @media (max-width:720px){main{padding:14px}.grid2{grid-template-columns:1fr}}
+.sug-wait{display:flex;gap:10px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:10px;background:#f4f4f5;font-size:.86rem}
+.sug-spin{flex:none;width:14px;height:14px;border:2px solid #d4d4d8;border-top-color:#18181b;border-radius:50%;animation:sugspin .8s linear infinite}
+@keyframes sugspin{to{transform:rotate(360deg)}}
+.sug-tag{display:inline-block;margin-top:12px;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:99px}
+.sug-tag.q{background:#fff4e0;color:#8a5300}.sug-tag.d{background:#e6f6ec;color:#127a3c}
 </style>
 </head>
 <body>
@@ -333,28 +338,42 @@ window.editAdReview=function(){
 /* AI SUGGESTIONS: Gemini looks at this item's numbers for the chosen dates (and an ad's picture and copy) and returns
    fixes plus three compliant copy versions; "Use this" opens Edit ad with that copy filled in, reviewed before saving. */
 var SUG=null;
-window.suggestDlg=async function(id){
-  var x=item(id);
-  modal('<h2>✨ AI suggestions</h2><div class="muted">'+esc(x.name)+'</div><div class="empty" style="padding:28px 0">Gemini is looking at '+(ST.level==="ads"?"the picture, the copy and the numbers":"the numbers")+' and thinking it through… about 20–60 seconds.</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>');
-  try{
-    var r=await post("suggest",{id:id,preset:ST.preset,since:ST.since,until:ST.until});
-    SUG={id:id,data:r};
-    var h='<h2>✨ AI suggestions</h2><div class="muted">'+esc(x.name)+' · '+esc($("preset").selectedOptions[0].text)+(r.sawImage?" · picture read":"")+'</div>'+
-      '<div class="banner ok" style="margin-top:12px">'+esc(r.verdict||"")+'</div>';
-    if(r.compliance&&r.compliance.length) h+='<h3 style="margin:14px 0 6px;font-size:.95rem">⚠️ Could get rejected</h3><ul style="margin:0 0 0 18px;padding:0">'+r.compliance.map(function(c){return '<li style="margin:4px 0">'+esc(c)+'</li>';}).join("")+'</ul>';
-    if(r.fixes&&r.fixes.length) h+='<h3 style="margin:14px 0 6px;font-size:.95rem">What to change</h3>'+r.fixes.map(function(f,i){return '<div style="margin:8px 0"><b>'+(i+1)+'. '+esc(f.title)+'</b><div class="muted small" style="margin-top:2px">'+esc(f.why)+'</div></div>';}).join("");
-    if(r.copies&&r.copies.length) h+='<h3 style="margin:16px 0 6px;font-size:.95rem">New copy to try</h3>'+r.copies.map(function(c,i){
-      return '<div style="border:1px solid var(--line,#e4e4e7);border-radius:10px;padding:12px 14px;margin:8px 0"><div class="muted small">'+esc(c.angle||"")+'</div>'+
-        '<div style="font-weight:800;margin-top:4px">'+esc(c.headline)+'</div><div style="margin-top:4px">'+esc(c.primaryText)+'</div>'+(c.description?'<div class="muted small" style="margin-top:4px">'+esc(c.description)+'</div>':'')+
-        '<div style="margin-top:8px"><button onclick="useCopy('+i+')">Use this → Edit ad</button></div></div>'; }).join("");
-    h+='<div class="muted small" style="margin-top:12px">Suggestions by '+esc(r.model||"Gemini")+'. Nothing changes until you choose to edit and save. Check numbers in Ads Manager before big budget moves.</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>';
-    modal(h);
-  }catch(e){
-    modal('<h2>✨ AI suggestions</h2><div class="banner bad" style="margin-top:12px">'+esc(e.message)+'</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>');
-  }
+/* AI suggestions: a quick take (Gemini 3.5 Flash, about 3-6 s) shows first while Gemini 4 Neon thinks (30-40 s); Neon's
+   deep review replaces it when ready. A deep review is kept 6 hours for the same item and dates ("Ask again" refreshes). */
+var SUGT=null;
+function sugHtml(x,r,st){
+  var h='<h2>✨ AI suggestions</h2><div class="muted">'+esc(x.name)+' · '+esc($("preset").selectedOptions[0].text)+(r&&r.sawImage?" · picture read":"")+'</div>';
+  if(st.waiting) h+='<div class="sug-wait"><span class="sug-spin"></span><span>'+(r?'Quick take below. <b>Gemini 4 Neon</b> is still thinking it through for a deeper review':'Reading '+(ST.level==="ads"?"the picture, the copy and the numbers":"the numbers")+'…')+' · <b id="sugSec">'+st.sec+'s</b></span></div>';
+  if(st.err) h+='<div class="banner bad" style="margin-top:12px">'+esc(st.err)+'</div>';
+  if(!r) return h+'<div class="mfoot"><button onclick="closeModal()">Close</button></div>';
+  h+='<div class="sug-tag '+(r.mode==="quick"?"q":"d")+'">'+(r.mode==="quick"?"Quick take · "+esc(r.model):"Deep review · "+esc(r.model)+(r.cachedAt?" · from "+new Date(r.cachedAt).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):""))+'</div>'+
+    '<div class="banner ok" style="margin-top:8px">'+esc(r.verdict||"")+'</div>';
+  if(r.compliance&&r.compliance.length) h+='<h3 style="margin:14px 0 6px;font-size:.95rem">⚠️ Could get rejected</h3><ul style="margin:0 0 0 18px;padding:0">'+r.compliance.map(function(c){return '<li style="margin:4px 0">'+esc(c)+'</li>';}).join("")+'</ul>';
+  if(r.fixes&&r.fixes.length) h+='<h3 style="margin:14px 0 6px;font-size:.95rem">What to change</h3>'+r.fixes.map(function(f,i){return '<div style="margin:8px 0"><b>'+(i+1)+'. '+esc(f.title)+'</b><div class="muted small" style="margin-top:2px">'+esc(f.why)+'</div></div>';}).join("");
+  if(r.copies&&r.copies.length) h+='<h3 style="margin:16px 0 6px;font-size:.95rem">New copy to try</h3>'+r.copies.map(function(c,i){
+    return '<div style="border:1px solid var(--line,#e4e4e7);border-radius:10px;padding:12px 14px;margin:8px 0"><div class="muted small">'+esc(c.angle||"")+'</div>'+
+      '<div style="font-weight:800;margin-top:4px">'+esc(c.headline)+'</div><div style="margin-top:4px">'+esc(c.primaryText)+'</div>'+(c.description?'<div class="muted small" style="margin-top:4px">'+esc(c.description)+'</div>':'')+
+      '<div style="margin-top:8px"><button onclick="useCopy('+i+')">Use this → Edit ad</button></div></div>'; }).join("");
+  h+='<div class="muted small" style="margin-top:12px">Nothing changes until you choose to edit and save. Check numbers in Ads Manager before big budget moves.</div>'+
+    '<div class="mfoot">'+(r.mode==="deep"&&!st.waiting?'<button onclick="suggestDlg(&quot;'+esc(SUG.id)+'&quot;,true)">Ask again</button>':'')+'<button onclick="closeModal()">Close</button></div>';
+  return h;
+}
+window.suggestDlg=function(id,fresh){
+  var x=item(id), tok={}, t0=Date.now(), st={waiting:true,sec:0,err:""}, shown=null, deepDone=false, quickErr="";
+  SUGT=tok; SUG={id:id,data:null};
+  var mine=function(){ return SUGT===tok && $("modal").classList.contains("open"); };
+  var draw=function(first){ if(!first&&!mine()) return; var sc=$("mbox").scrollTop; modal(sugHtml(x,shown,st)); $("mbox").scrollTop=sc; };
+  draw(true);
+  var timer=setInterval(function(){ if(!mine()||!st.waiting){ clearInterval(timer); return; } st.sec=Math.round((Date.now()-t0)/1000); var e=$("sugSec"); if(e) e.textContent=st.sec+"s"; },1000);
+  var body={id:id,preset:ST.preset,since:ST.since,until:ST.until};
+  post("suggest",Object.assign({mode:"deep",fresh:!!fresh},body)).then(function(r){ deepDone=true; st.waiting=false; shown=r; SUG.data=r; draw(); })
+    .catch(function(e){ deepDone=true; st.waiting=false; st.err=shown?"The deep review didn't finish ("+e.message+"). The quick take is below.":e.message+(quickErr?"":""); draw(); });
+  post("suggest",Object.assign({mode:"quick"},body)).then(function(r){ if(deepDone) return; shown=r; SUG.data=r; draw(); })
+    .catch(function(e){ quickErr=e.message; });
 };
 window.useCopy=function(i){
-  var c=SUG&&SUG.data.copies[i]; if(!c) return;
+  var c=SUG&&SUG.data&&SUG.data.copies[i]; if(!c) return;
+  SUGT=null;   /* a late deep review must not cover the edit dialog */
   EA=null; editAdDlg(SUG.id); if(!EA||EA.id!==SUG.id) return;
   var o=EA.orig;
   editAdForm({text:c.primaryText||o.text,head:c.headline||o.head,desc:c.description!=null?c.description:o.desc,link:o.link,cta:o.cta,tags:o.tags});
@@ -535,7 +554,7 @@ window.openLog=async function(){
   }catch(e){ $("logBody").textContent=e.message; }
 };
 $("modal").addEventListener("transitionend",function(){});
-var _close=window.closeModal; window.closeModal=function(){ $("mbox").style.width=""; _close(); };
+var _close=window.closeModal; window.closeModal=function(){ $("mbox").style.width=""; SUGT=null; _close(); };
 
 /* ---------- new campaign / ad set / ad ---------- */
 var W=null;
