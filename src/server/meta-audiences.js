@@ -17,6 +17,9 @@
            "already sent" and skip those people, and a stopped push resumes by simply pushing again.
    API     POST /api/audience/push with  Authorization: Bearer <key>  (key made in the panel, stored only as a hash):
            JSON people, or a CSV / ZIP body. Goes straight to the set. GET /api/audience/push/<id> for progress.
+           Whether repeats and opt-outs go too is the panel's "What to include" (settings skipSent / dropOptouts, both on by
+           default = skip / hold back); a sender can't override it (owner, 2026-11-23: "add a check box: do we want to include
+           this data or not").
 
    Uploads go through Cloudflare (100 MB per request, 100 s to answer), so the panel sends big files in 32 MB parts:
    a CSV is scanned part by part, a zip is joined and opened after its last part.
@@ -589,8 +592,9 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
               if (!people.length) throw new AudError("people is empty.");
               scanObjects(s, people, label || "API (JSON)");
             } else await scanPart(s, req, { upload: "api", name: label || "API upload", last: true });
-            const o = options(src, conf());
-            const dry = ["1", "true"].includes(String(src.dry_run ?? src.dryRun ?? "").toLowerCase()) || src.dry_run === true;
+            /* repeats and opt-outs follow the panel's "What to include" (owner, 2026-11-23); a sender can only pick one audience */
+            const o = options({ audience: src.audience }, conf());
+            const dry =["1", "true"].includes(String(src.dry_run ?? src.dryRun ?? "").toLowerCase()) || src.dry_run === true;
             const sum = await summary(s, o);
             if (dry) { SCANS.delete(s.id); return j(200, { ok: true, dry_run: true, summary: sum }), true; }
             if (!sum.ready) { rememberHeld(s); SCANS.delete(s.id); return j(200, { ok: true, push_id: null, note: "Nobody new to send: everyone is held back or already sent.", summary: sum }), true; }

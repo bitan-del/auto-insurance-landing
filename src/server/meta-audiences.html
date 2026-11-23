@@ -93,6 +93,13 @@
   details.fl{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:10px 14px} details.fl summary{cursor:pointer;font-weight:700;font-size:.84rem}
   details.fl .fx{padding:8px 0;border-top:1px solid var(--line);margin-top:8px}
 
+  /* what to include */
+  .incl{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:12px 14px 4px}
+  .chk{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;margin-top:10px}
+  .chk+.chk{margin-top:0}
+  .chk input{flex:none;width:16px;height:16px;margin:3px 0 0;accent-color:var(--blue);cursor:pointer}
+  .chk b{display:block;font-size:.86rem} .chk .muted{display:block;font-size:.8rem;margin-top:1px}
+
   /* api */
   pre.code{background:#0f1115;color:#e6e6e6;border-radius:12px;padding:14px 16px;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;margin:8px 0 0;white-space:pre}
   .codewrap{position:relative} .codewrap button{position:absolute;top:8px;right:8px;font-size:.72rem;padding:4px 10px;background:#262a33;color:#e6e6e6;border-color:#3a3f4b}
@@ -154,9 +161,16 @@
   <div class="card">
     <div class="sh"><div style="flex:1"><h2>Your audience set</h2><div class="muted small">New people are split across the ticked audiences by their email, so the same person always goes to the same audience. Sizes are Meta's own estimates and update a few hours after a push.</div></div></div>
     <div class="tablewrap" id="setTable"><div class="muted small">Loading…</div></div>
+    <div class="incl">
+      <b class="small">What to include</b>
+      <div class="muted small">Decides every API push (a sender can't change it), and is where the switches start for files you drop here.</div>
+      <label class="chk"><input type="checkbox" id="inclSent" onchange="optWarn()"><span><b>Include people already sent (repeats)</b><span class="muted" id="inclSentTx"></span></span></label>
+      <label class="chk"><input type="checkbox" id="inclOpt" onchange="optWarn()"><span><b>Include unsubscribed, bounced and complained</b><span class="muted" id="inclOptTx"></span></span></label>
+      <div id="optWarn"></div>
+    </div>
     <div class="foot" style="justify-content:space-between">
       <label class="small muted" style="display:flex;gap:8px;align-items:center">Country for rows without one <select id="country"><option value="us">United States (us)</option><option value="">Leave empty</option></select></label>
-      <button class="primary" id="saveSet" onclick="saveSet()">Save set</button>
+      <button class="primary" id="saveSet" onclick="saveSet()">Save settings</button>
     </div>
   </div>
 
@@ -204,8 +218,19 @@ $("modal").addEventListener("click",function(e){ if(e.target===this) closeModal(
 async function refresh(fresh){
   try{ S.ov=await api("audience-overview"+(fresh?"?fresh=1":"")); if(fresh) banner("ok","Sizes refreshed from Meta."); }
   catch(e){ banner("bad",esc(e.message)); return; }
-  S.setDraft=null; renderStrip(); renderSet(); renderKey(); renderHistory(); watchPushes();
+  if(!S.scanId){ S.opts.dropOptouts=S.ov.defaults.dropOptouts; S.opts.skipSent=S.ov.defaults.skipSent; }
+  S.setDraft=null; renderStrip(); renderSet(); renderIncl(); renderKey(); renderHistory(); watchPushes();
 }
+/* "What to include" (owner, 2026-11-23): the saved choice decides every API push */
+function renderIncl(){ var d=S.ov.defaults; $("inclSent").checked=!d.skipSent; $("inclOpt").checked=!d.dropOptouts; optWarn(); }
+window.optWarn=function(){
+  $("inclSentTx").textContent=$("inclSent").checked?"On: people already sent go again. Meta ignores repeats, so this only adds time."
+    :"Off: anyone already sent to these audiences is skipped. Meta ignores repeats anyway.";
+  $("inclOptTx").textContent=$("inclOpt").checked?"On: people flagged on any list are added to your audiences too."
+    :"Off: anyone flagged on any list, in this file or an earlier one, is held back. Turn on only if you may advertise to people who opted out of your emails.";
+  $("optWarn").innerHTML=$("inclOpt").checked?'<div class="banner warn" style="margin:4px 0 10px">People who unsubscribed, bounced or complained will be added to your Meta audiences and can see your ads.'+
+    (S.ov&&S.ov.defaults.dropOptouts?' Press <b>Save settings</b> to apply.':'')+'</div>':"";
+};
 window.refresh=refresh;
 function inSet(){ var o=S.ov; return o?o.audiences.filter(function(a){ return o.set.indexOf(a.id)>=0; }):[]; }
 function renderStrip(){
@@ -233,7 +258,10 @@ function renderSet(){
 window.toggleSet=function(id,on){ var d=(S.setDraft||S.ov.set).slice(), i=d.indexOf(id); if(on&&i<0) d.push(id); if(!on&&i>=0) d.splice(i,1); S.setDraft=d; };
 window.saveSet=async function(){
   var b=$("saveSet"); b.disabled=true;
-  try{ S.ov=await post("audience-set",{ids:S.setDraft||S.ov.set,country:$("country").value}); S.setDraft=null; renderStrip(); renderSet(); banner("ok","Audience set saved."); if(S.scanId) recheck(); }
+  try{ S.ov=await post("audience-set",{ids:S.setDraft||S.ov.set,country:$("country").value,skipSent:!$("inclSent").checked,dropOptouts:!$("inclOpt").checked});
+    S.setDraft=null; renderStrip(); renderSet(); renderIncl();
+    var d=S.ov.defaults; banner("ok","Settings saved. API pushes now "+(d.skipSent?"skip":"include")+" people already sent and "+(d.dropOptouts?"hold back":"include")+" opt-outs.");
+    if(S.scanId) recheck(); else { S.opts.dropOptouts=d.dropOptouts; S.opts.skipSent=d.skipSent; } }
   catch(e){ banner("bad",esc(e.message)); } b.disabled=false;
 };
 
@@ -329,8 +357,10 @@ function renderCheck(){
   var dest='<select onchange="setDest(this.value)" style="width:100%;margin-top:6px"><option value="">Split across your set ('+(S.ov?S.ov.set.length:0)+')</option>'+
     set.map(function(a){ return '<option value="'+esc(a.id)+'"'+(S.opts.audience===a.id?" selected":"")+'>Only '+esc(a.name)+'</option>'; }).join("")+'</select>';
   var opts='<div><b class="small">Options</b>'+
-    '<div class="opt"><button class="tog'+(s.options.dropOptouts?" on":"")+'" onclick="setOpt(\'dropOptouts\')" aria-label="Leave out opt-outs"></button><div class="tx"><b>Leave out unsubscribed, bounced and complaints</b><span class="muted">Anyone flagged on any row, in any file, or in an earlier upload.</span></div></div>'+
-    '<div class="opt"><button class="tog'+(s.options.skipSent?" on":"")+'" onclick="setOpt(\'skipSent\')" aria-label="Skip already sent"></button><div class="tx"><b>Skip people already sent</b><span class="muted">Meta ignores repeats anyway; skipping saves time.</span></div></div>'+
+    '<div class="opt"><button class="tog'+(!s.options.dropOptouts?" on":"")+'" onclick="setOpt(\'dropOptouts\')" aria-label="Include opt-outs"></button><div class="tx"><b>Include unsubscribed, bounced and complained</b><span class="muted">'+
+      (s.options.dropOptouts?"Off: "+num(h.total)+" flagged on any row, in any file or an earlier upload, are held back.":"On: they will be added to your audiences.")+'</span></div></div>'+
+    '<div class="opt"><button class="tog'+(!s.options.skipSent?" on":"")+'" onclick="setOpt(\'skipSent\')" aria-label="Include people already sent"></button><div class="tx"><b>Include people already sent (repeats)</b><span class="muted">'+
+      (s.options.skipSent?"Off: "+num(s.sentBefore)+" already sent are skipped. Meta ignores repeats anyway.":"On: they are sent again (Meta ignores repeats).")+'</span></div></div>'+
     '<div class="opt"><div class="tx"><b>Where they go</b>'+dest+'</div></div></div>';
   var split=s.split.length?'<div class="tablewrap" style="margin-top:16px"><table><thead><tr><th>Audience</th><th class="n">Size now (Meta)</th><th class="n">Adding</th></tr></thead><tbody>'+
     s.split.map(function(a){ return '<tr><td><b>'+esc(a.name)+'</b></td><td class="n">'+range(a)+'</td><td class="n"><b>+'+num(a.people)+'</b></td></tr>'; }).join("")+'</tbody></table></div>'
@@ -418,11 +448,11 @@ function renderDoc(){
     '<p class="small muted" style="margin:12px 0 0">The audiences in the set:</p>'+code("c6",'curl '+O+'/api/audience/set -H "Authorization: Bearer '+K+'"');
   else h='<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Field or option</th><th>What it does</th></tr></thead><tbody>'+
     [["email · phone","At least one per person. Phone with country code; a 10-digit US number is fine."],["first_name · last_name · name","Names (a full name is split into first and last)."],
-     ["city · state · zip · country","Better matching. Country defaults to the panel setting (us)."],["unsubscribed · bounced · complained · status","Opt-out flags (yes / true / 1, or a status like \"unsubscribed\"). Flagged people are held back and remembered."],
+     ["city · state · zip · country","Better matching. Country defaults to the panel setting (us)."],["unsubscribed · bounced · complained · status","Opt-out flags (yes / true / 1, or a status like \"unsubscribed\"). Flagged people are remembered, and held back unless What to include says otherwise."],
      ["dry_run=true","Check only: returns the summary, sends nothing."],["audience=<id>","Send everyone to one audience instead of splitting across the set."],
-     ["skip_sent=false","Send people again even if they were sent before."],["drop_optouts=false","Include opt-outs (not recommended)."],["label=<text>","A name for the push in the history."]]
+     ["label=<text>","A name for the push in the history."]]
     .map(function(r){ return '<tr><td><code class="i">'+esc(r[0])+'</code></td><td class="small">'+esc(r[1])+'</td></tr>'; }).join("")+
-    '</tbody></table></div><p class="small muted">Options go in the JSON body or the query string. Field names are matched loosely: <code class="i">Email Address</code>, <code class="i">first name</code> and <code class="i">FirstName</code> all work. Wrong or missing key: 401.</p>';
+    '</tbody></table></div><p class="small muted">Repeats and opt-outs follow <b>What to include</b> above; a sender can\'t change that. Options go in the JSON body or the query string. Field names are matched loosely: <code class="i">Email Address</code>, <code class="i">first name</code> and <code class="i">FirstName</code> all work. Wrong or missing key: 401.</p>';
   $("apiDoc").innerHTML=h;
 }
 

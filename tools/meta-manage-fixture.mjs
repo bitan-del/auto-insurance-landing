@@ -411,6 +411,18 @@ await t("audience set: save two audiences, split follows; other accounts' or non
   assert.deepEqual(r.set, ["6012", "6014"]); assert.equal(r.saved, true);
   const s = await scanUp("name=two.csv", "email\nn1@ex.com\nn2@ex.com\nn3@ex.com\n"); assert.equal(s.scan.split.length, 2);
   assert.match((await post("/api/admin/meta/audience-set", { ids: ["6002"] })).error, /at least one/); });
+await t("What to include: the saved checkboxes decide API pushes; a sender's own options are ignored", async () => {
+  const k = await post("/api/admin/meta/audience-key", { confirm: true }); assert.ok(k.ok, k.error);
+  const api = (body) => fetch(B + "/api/audience/push", { method: "POST", headers: { Authorization: "Bearer " + k.apiKey, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  const people = [{ email: "ann@ex.com" }, { email: "kim2@ex.com", unsubscribed: "yes" }, { email: "fresh9@ex.com" }];
+  let r = await api({ people, dry_run: true, skip_sent: false, drop_optouts: false });           // sender tries to include both: ignored
+  assert.equal(r.summary.options.skipSent, true); assert.equal(r.summary.options.dropOptouts, true); assert.equal(r.summary.ready, 1);
+  const s = await post("/api/admin/meta/audience-set", { skipSent: false, dropOptouts: false }); assert.ok(s.ok, s.error);
+  assert.equal(s.defaults.skipSent, false); assert.equal(s.defaults.dropOptouts, false);
+  r = await api({ people, dry_run: true, skip_sent: true, drop_optouts: true });                  // sender tries to exclude: ignored too
+  assert.equal(r.summary.options.skipSent, false); assert.equal(r.summary.ready, 3, "repeat and opt-out included");
+  const back = await post("/api/admin/meta/audience-set", { skipSent: true, dropOptouts: true }); assert.equal(back.defaults.skipSent, true); assert.equal(back.defaults.dropOptouts, true);
+  await post("/api/admin/meta/audience-key", { confirm: true, revoke: true }); });
 await t("change log has every write, with failures", async () => { const r = await get("/api/admin/meta/changes"); assert.ok(r.ok); const acts = r.items.map((x) => x.action); for (const a of ["pause", "start", "budget", "rename", "targeting", "copy", "create_campaign", "create_adset", "create_ad", "upload_image", "archive", "delete"]) assert.ok(acts.includes(a), "log has " + a); assert.ok(r.items.some((x) => !x.ok)); });
 
 console.log(`\n# pass ${passed}\n# fail ${failed}`);
