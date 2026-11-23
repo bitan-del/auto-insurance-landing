@@ -10485,7 +10485,7 @@ const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, se
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 // Trending ads: daily Meta Ad Library scans per category, ranked 4 ways (trends.js + the scanner container).
 const trends = createTrends({ db, isAuthed, send, readBody, getSetting, setSetting });
-const metaManage = createMetaManage({ db, isAuthed, send, getSetting, config });
+const metaManage = createMetaManage({ db, isAuthed, send, getSetting, setSetting, config });
 const strategist = createStrategist({ db, isAuthed, send, readBody, getSetting, setSetting, trends, categories: trends.categories,
   // read-only: our own ads' spend / impressions / clicks, joined to our funnel by ad name = utm_content
   metaAds: (days) => fetchMetaAds({ config: { ...config, metaAds: { token: getSetting("meta_ads_token") || (config.metaAds && config.metaAds.token) || "",

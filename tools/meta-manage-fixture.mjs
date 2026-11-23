@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const GPORT = 4590, SPORT = 4591, KEY = crypto.randomBytes(12).toString("hex");
@@ -28,7 +29,11 @@ const objs = {
   "224": { type: "adset", id: "224", account_id: ACC, campaign_id: "113", name: "US – Broad traffic", status: "ACTIVE", effective_status: "ACTIVE", optimization_goal: "LINK_CLICKS", billing_event: "IMPRESSIONS", promoted_object: null, targeting: { geo_locations: { countries: ["US"] } }, ins: "tapsOnly" },
   "112": { type: "campaign", id: "112", account_id: ACC, name: "SRF – Old WhatsApp", status: "PAUSED", effective_status: "PAUSED", objective: "OUTCOME_ENGAGEMENT", special_ad_categories: [] },
   "999": { type: "campaign", id: "999", account_id: "7777777", name: "Someone else's", status: "PAUSED" },
-  "6001": { type: "audience", id: "6001", account_id: ACC, name: "meta_audience_part1.csv", subtype: "CUSTOM" },
+  "6001": { type: "audience", id: "6001", account_id: ACC, name: "Qualified leads (old upload)", subtype: "CUSTOM", lo: 1000, hi: 1200 },
+  "6011": { type: "audience", id: "6011", account_id: ACC, name: "meta_audience_part1.csv", subtype: "CUSTOM", lo: 233200, hi: 274300 },
+  "6012": { type: "audience", id: "6012", account_id: ACC, name: "meta_audience_part2.csv", subtype: "CUSTOM", lo: 226800, hi: 266900 },
+  "6013": { type: "audience", id: "6013", account_id: ACC, name: "meta_audience_part3.csv", subtype: "CUSTOM", lo: 236800, hi: 278600 },
+  "6014": { type: "audience", id: "6014", account_id: ACC, name: "meta_audience_part4.csv", subtype: "CUSTOM", lo: 206400, hi: 242800 },
   "6002": { type: "audience", id: "6002", account_id: ACC, name: "Site visitors", subtype: "WEBSITE" },
   "6009": { type: "audience", id: "6009", account_id: "7777777", name: "Someone else's list", subtype: "CUSTOM" },
 };
@@ -68,8 +73,9 @@ const graph = http.createServer(async (req, res) => {
       const tr = JSON.parse(u.searchParams.get("time_range") || "{}");
       return j(200, { data: [{ date_start: tr.since, hourly_stats_aggregated_by_advertiser_time_zone: "00:00:00 - 00:59:59", spend: "12.50", impressions: "300", inline_link_clicks: "4", actions: [{ action_type: "landing_page_view", value: "3" }, { action_type: "offsite_conversion.fb_pixel_lead", value: "1" }] }] });
     }
-    if (p === `act_${ACC}/customaudiences`) return j(200, { data: [{ id: "6001", name: "meta_audience_part1.csv", subtype: "CUSTOM", approximate_count_lower_bound: 233200, approximate_count_upper_bound: 274300,
-      operation_status: { code: 200, description: "Normal" }, delivery_status: { code: 200, description: "This audience is ready for use." }, customer_file_source: "USER_PROVIDED_ONLY", time_updated: 1795600000 }] });
+    if (p === `act_${ACC}/customaudiences`) return j(200, { data: Object.values(objs).filter((o) => o.type === "audience" && o.account_id === ACC).map((o) => ({ id: o.id, name: o.name, subtype: o.subtype,
+      approximate_count_lower_bound: o.lo ?? 1000, approximate_count_upper_bound: o.hi ?? 1000, operation_status: { code: 200, description: "Normal" },
+      delivery_status: { code: 200, description: "This audience is ready for use." }, customer_file_source: o.subtype === "CUSTOM" ? "USER_PROVIDED_ONLY" : "NOT_APPLICABLE", time_updated: 1795600000 })) });
     const lists = { campaigns: "campaign", adsets: "adset", ads: "ad" };
     if (seg.length === 2 && lists[seg[1]]) {
       const owner = seg[0], kind = lists[seg[1]];
@@ -239,7 +245,7 @@ const sha = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
 const csvUp = (q, text) => fetch(B + "/api/admin/meta/audience-users?" + q, { method: "POST", headers: { ...H, "Content-Type": "text/csv" }, body: text }).then((r) => r.json());
 async function jobDone(id) { for (let i = 0; i < 200; i++) { const r = await get("/api/admin/meta/audience-jobs"); const jb = r.items.find((x) => x.id === id); if (jb && jb.state !== "running") return jb; await new Promise((ok) => setTimeout(ok, 25)); } throw new Error("job never finished"); }
 await t("audiences: customer lists with size range and status", async () => {
-  const r = await get("/api/admin/meta/audiences"); assert.ok(r.ok, r.error); const a = r.items[0];
+  const r = await get("/api/admin/meta/audiences"); assert.ok(r.ok, r.error); const a = r.items.find((x) => x.id === "6011");
   assert.equal(a.name, "meta_audience_part1.csv"); assert.equal(a.sizeLow, 233200); assert.equal(a.sizeHigh, 274300); assert.equal(a.subtype, "CUSTOM"); assert.match(a.delivery, /ready/); });
 await t("audience upload: Meta's normalisation, SHA-256 only, duplicates and empty columns dropped", async () => {
   const pre = sha("hashed@example.com");
@@ -276,6 +282,128 @@ await t("audience upload refuses: no confirm, other account, not a customer list
   assert.match((await csvUp("id=6002&confirm=1", ok1)).error, /customer-list/);
   assert.match((await csvUp("id=6001&confirm=1", "name,city\nBob,Austin\n")).error, /email or phone column/);
   const r = await get("/api/admin/meta/changes"); assert.ok(r.items.some((x) => x.action === "audience_add_users" && x.ok && x.after.received === 2)); });
+/* ---- drop-in panel + API (meta-audiences.js) ---- */
+function makeZip(files) {           // tiny ZIP writer: deflate (or stored) entries + central directory
+  const loc = [], cen = []; let off = 0;
+  for (const f of files) {
+    const data = Buffer.from(f.data), comp = f.store ? data : zlib.deflateRawSync(data), name = Buffer.from(f.name), m = f.store ? 0 : 8, crc = zlib.crc32 ? zlib.crc32(data) : 0;
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(m, 8); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(name.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(m, 10); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(off, 42);
+    loc.push(lh, name, comp); cen.push(ch, name); off += 30 + name.length + comp.length;
+  }
+  const cd = Buffer.concat(cen), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...loc, cd, e]);
+}
+const IGN = "email,first_name,last_name,city,state,postal,domain,list_names,total_opens,last_open,total_clicks,last_click,bounced,bounced_date_utc,unsubscribed,unsub_type,unsubscribed_date_utc,source\n";
+const ign = (e, fn, ln, ct, st, zp, b, u) => [e, fn, ln, ct, st, zp, "a.com", "\"rac, list\"", "3", "", "0", "", b, "", u, "", "", "CR"].join(",") + "\n";
+const ZIP1 = makeZip([
+  { name: "batch/a.com_alltime_openers.csv", data: IGN + ign("ann@ex.com", "Ann", "Lee", "", "", "", "no", "no") + ign("bob@ex.com", "Bob", "Ray", "", "", "", "no", "yes") +
+    ign("cara@ex.com", "Cara", "O'Neil", "", "", "", "no", "no") + ign(" ANN@ex.com ", "Ann", "Lee", "Austin", "Texas", "78701", "no", "no") + ign("bad-email", "X", "Y", "", "", "", "no", "no") },
+  { name: "batch/b.com_alltime_openers.csv", data: IGN + ign("bob@ex.com", "Bob", "Ray", "", "", "", "no", "no") + ign("dan@ex.com", "Dan", "Ko", "", "", "", "yes", "no") +
+    ign("eve@ex.com", "Eve", "Sun", "", "", "", "no", "no") + ign("cara@ex.com", "Cara", "O'Neil", "", "", "", "no", "no"), store: true },
+  { name: "__MACOSX/batch/._a.com_alltime_openers.csv", data: "junk" },
+]);
+const SEMI = 'Email Address;Full Name;Phone;Status\r\n"fay@ex.com";"Fay Wong";"(512) 555-0100";"subscribed"\r\n"gus@ex.com";"Gus Hill";"";"Unsubscribed"\r\n' +
+  '"";"Hal Phone";"512-555-0199";"active"\r\n"ivy@ex.com";"Ivy ""Jo"" Park\nmulti";"";""\r\n';
+const pickIdx = (key, n) => Math.min(n - 1, Math.floor(parseInt(sha(key).slice(0, 8), 16) / 4294967296 * n));
+const scanUp = (q, body) => fetch(B + "/api/admin/meta/audience-scan?" + q, { method: "POST", headers: { ...H, "Content-Type": "application/octet-stream" }, body }).then((r) => r.json());
+async function pushDone(id, viaKey) {
+  for (let i = 0; i < 200; i++) {
+    const r = viaKey ? await fetch(B + "/api/audience/push/" + id, { headers: { Authorization: "Bearer " + viaKey } }).then((x) => x.json()) : await get("/api/admin/meta/audience-pushes");
+    const p = viaKey ? r.push : r.items.find((x) => x.id === id);
+    if (p && (p.state === "done" || p.state === "failed")) return p;
+    await new Promise((ok) => setTimeout(ok, 25));
+  }
+  throw new Error("push never finished");
+}
+let scanId = "", apiKey = "";
+await t("panel page renders with the header", async () => { const h = await (await fetch(B + "/admin/meta/audiences", { headers: H })).text(); assert.ok(h.includes("FERUM AI") && h.includes("Audiences")); });
+await t("overview: the set defaults to the meta_audience_part1-4 lists, in part order", async () => {
+  const r = await get("/api/admin/meta/audience-overview"); assert.ok(r.ok, r.error);
+  assert.deepEqual(r.set, ["6011", "6012", "6013", "6014"]); assert.equal(r.saved, false); assert.equal(r.defaults.dropOptouts, true); assert.equal(r.defaults.country, "us");
+  assert.ok(!r.audiences.some((a) => a.subtype !== "CUSTOM"), "only customer lists"); assert.equal(r.key.exists, false); });
+await t("scan a zip: every CSV inside, Mac junk skipped, one person per email, opt-outs on any list held back", async () => {
+  const r = await scanUp("name=ignite.zip&upload=u1", ZIP1); assert.ok(r.ok, r.error); const s = r.scan; scanId = s.id;
+  assert.equal(s.files.length, 2); assert.match(s.files[0].name, /ignite\.zip › a\.com_alltime_openers\.csv/);
+  assert.ok(s.files[0].found.some((f) => f.as === "unsubscribed") && s.files[0].found.some((f) => f.as === "email"));
+  assert.equal(s.rows, 9); assert.equal(s.people, 5); assert.equal(s.noId, 1); assert.equal(s.repeats, 3);
+  assert.equal(s.held.total, 2); assert.equal(s.held.UNSUB, 1); assert.equal(s.held.BOUNCED, 1); assert.equal(s.ready, 3); assert.equal(s.sentBefore, 0);
+  assert.equal(s.split.length, 4); assert.equal(s.split.reduce((n, x) => n + x.people, 0), 3); });
+await t("scan adds a second file in two parts: semicolons, full name, phone, status column, a quoted line break", async () => {
+  const buf = Buffer.from(SEMI), cut = 70;
+  const a = await scanUp(`scan=${scanId}&name=more.csv&upload=u2&last=0`, buf.subarray(0, cut)); assert.ok(a.ok, a.error); assert.equal(a.scan.partial, true);
+  const r = await scanUp(`scan=${scanId}&name=more.csv&upload=u2&last=1`, buf.subarray(cut)); assert.ok(r.ok, r.error); const s = r.scan;
+  assert.equal(s.files.length, 3); assert.equal(s.people, 9); assert.equal(s.held.total, 3); assert.equal(s.ready, 6);
+  assert.equal(s.cover.EMAIL, 5); assert.equal(s.cover.PHONE, 2); assert.equal(s.cover.FN, 6); assert.equal(s.cover.ST, 1); assert.equal(s.cover.COUNTRY, 6);
+  const want = [0, 0, 0, 0]; for (const k of ["ann@ex.com", "cara@ex.com", "eve@ex.com", "fay@ex.com", "15125550199", "ivy@ex.com"]) want[pickIdx(k, 4)]++;
+  assert.deepEqual(s.split.map((x) => x.people), want);
+  const keep = await get(`/api/admin/meta/audience-scan?id=${scanId}&dropOptouts=0`); assert.equal(keep.scan.ready, 9, "include opt-outs when asked"); });
+await t("push: each person to one audience by hash, hashes only, ledger written", async () => {
+  audUsers.length = 0; const before = (await get("/api/admin/meta/audience-overview")).ledger.total;
+  assert.match((await post("/api/admin/meta/audience-push", { scan: scanId })).error, /confirm/i);
+  const r = await post("/api/admin/meta/audience-push", { scan: scanId, confirm: true }); assert.ok(r.ok, r.error); assert.equal(r.push.people, 6);
+  const p = await pushDone(r.push.id); assert.equal(p.state, "done", p.error);
+  assert.deepEqual(audUsers[0].payload.schema, ["EMAIL", "PHONE", "FN", "LN", "CT", "ST", "ZIP", "COUNTRY"]);
+  const ids = ["6011", "6012", "6013", "6014"], rows = audUsers.flatMap((c) => c.payload.data.map((d) => ({ id: c.id, d })));
+  assert.equal(rows.length, 6); assert.ok(rows.flatMap((x) => x.d).every((v) => v === "" || /^[a-f0-9]{64}$/.test(v)), "only hashes");
+  for (const [k, slot] of [["ann@ex.com", 0], ["cara@ex.com", 0], ["eve@ex.com", 0], ["fay@ex.com", 0], ["ivy@ex.com", 0], ["15125550199", 1]]) {
+    const x = rows.find((y) => y.d[slot] === sha(k)); assert.ok(x, k + " sent"); assert.equal(x.id, ids[pickIdx(k, 4)], k + " in its audience"); }
+  assert.ok(!rows.some((x) => [sha("bob@ex.com"), sha("dan@ex.com"), sha("gus@ex.com")].includes(x.d[0])), "held-back people not sent");
+  const ann = rows.find((x) => x.d[0] === sha("ann@ex.com")); assert.ok(ann); assert.equal(ann.id, ids[pickIdx("ann@ex.com", 4)]);
+  assert.deepEqual(ann.d, [sha("ann@ex.com"), "", sha("ann"), sha("lee"), sha("austin"), sha("tx"), sha("78701"), sha("us")]);
+  const hal = rows.find((x) => x.d[1] === sha("15125550199")); assert.ok(hal); assert.equal(hal.id, ids[pickIdx("15125550199", 4)]);
+  assert.deepEqual(hal.d, ["", sha("15125550199"), sha("hal"), sha("phone"), "", "", "", sha("us")]);
+  const o = await get("/api/admin/meta/audience-overview"); assert.equal(o.ledger.total - before, 6); });
+await t("the same zip again: everyone already sent or held back, nothing to push", async () => {
+  const r = await scanUp("name=ignite.zip&upload=u3", ZIP1); assert.ok(r.ok, r.error); assert.equal(r.scan.sentBefore, 3); assert.equal(r.scan.ready, 0);
+  assert.match((await post("/api/admin/meta/audience-push", { scan: r.scan.id, confirm: true })).error, /Nobody new/); });
+await t("an opt-out is remembered: a later file without the flag can't bring that person back", async () => {
+  const r = await scanUp("name=later.csv", "email\nbob@ex.com\nnew1@ex.com\n"); assert.ok(r.ok, r.error);
+  assert.equal(r.scan.held.total, 1); assert.equal(r.scan.held.earlier, 1); assert.equal(r.scan.held.UNSUB, 1); assert.equal(r.scan.ready, 1);
+  const o = await get("/api/admin/meta/audience-overview"); assert.ok(o.ledger.held >= 3, "bob, dan, gus remembered"); });
+await t("scan refuses: zip without CSVs, an Excel file, a CSV with no email or phone", async () => {
+  assert.match((await scanUp("name=x.zip", makeZip([{ name: "notes.pdf", data: "x" }]))).error, /no \.csv files/);
+  assert.match((await scanUp("name=book.xlsx", makeZip([{ name: "[Content_Types].xml", data: "<x/>" }, { name: "xl/sheet.xml", data: "<x/>" }]))).error, /Excel/);
+  assert.match((await scanUp("name=n.csv", "name,city\nBob,Austin\n")).error, /no email or phone column/); });
+await t("record only: remembered in the ledger, nothing sent to Meta", async () => {
+  audUsers.length = 0; const before = (await get("/api/admin/meta/audience-overview")).ledger;
+  const r = await scanUp("name=already.csv", "email\nrec1@ex.com\nrec2@ex.com\n"); assert.ok(r.ok, r.error);
+  const p = await post("/api/admin/meta/audience-push", { scan: r.scan.id, confirm: true, recordOnly: true, audience: "6013" }); assert.ok(p.ok, p.error);
+  const d = await pushDone(p.push.id); assert.equal(d.state, "done"); assert.equal(audUsers.length, 0);
+  const o = await get("/api/admin/meta/audience-overview"); assert.equal(o.ledger.total - before.total, 2); assert.equal(o.ledger.byAudience["6013"] - (before.byAudience["6013"] || 0), 2); });
+await t("API: refused without a key; key made once, stored as a hash", async () => {
+  const no = await fetch(B + "/api/audience/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ people: [{ email: "a@b.com" }] }) });
+  assert.equal(no.status, 401);
+  assert.match((await post("/api/admin/meta/audience-key", {})).error, /confirm/i);
+  const k = await post("/api/admin/meta/audience-key", { confirm: true }); assert.ok(k.ok, k.error); apiKey = k.apiKey; assert.match(apiKey, /^srfa_/); assert.equal(k.key.last4, apiKey.slice(-4));
+  const o = await get("/api/admin/meta/audience-overview"); assert.equal(o.key.exists, true); assert.ok(!JSON.stringify(o).includes(apiKey), "key never shown again");
+  const bad = await fetch(B + "/api/audience/push", { method: "POST", headers: { Authorization: "Bearer srfa_wrong", "Content-Type": "application/json" }, body: "{}" }); assert.equal(bad.status, 401); });
+await t("API: JSON dry run reports, then a real push lands in the set", async () => {
+  const api = (body, ct = "application/json", q = "") => fetch(B + "/api/audience/push" + q, { method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": ct }, body });
+  const people = [{ Email: "jo@ex.com", "First Name": "Jo", unsubscribed: false }, { email: "ann@ex.com" }, { email: "kim@ex.com", unsubscribed: true }];
+  const dry = await (await api(JSON.stringify({ people, dry_run: true }))).json(); assert.ok(dry.ok, dry.error); assert.equal(dry.dry_run, true);
+  assert.equal(dry.summary.ready, 1); assert.equal(dry.summary.sentBefore, 1); assert.equal(dry.summary.held.total, 1);
+  audUsers.length = 0;
+  const res = await api(JSON.stringify({ people })); assert.equal(res.status, 202); const r = await res.json(); assert.ok(r.push_id);
+  const p = await pushDone(r.push_id, apiKey); assert.equal(p.state, "done", p.error); assert.equal(audUsers.length, 1);
+  assert.equal(audUsers[0].id, ["6011", "6012", "6013", "6014"][pickIdx("jo@ex.com", 4)]); assert.equal(audUsers[0].payload.data[0][0], sha("jo@ex.com"));
+  const set = await (await fetch(B + "/api/audience/set", { headers: { "X-API-Key": apiKey } })).json(); assert.equal(set.audiences.length, 4); });
+await t("API: CSV and ZIP bodies, one audience by id", async () => {
+  const api = (body, ct, q = "") => fetch(B + "/api/audience/push" + q, { method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": ct }, body });
+  audUsers.length = 0;
+  const c = await api("email,phone\nzed@ex.com,\n,+1 (737) 555-0142\n", "text/csv", "?audience=6012"); assert.equal(c.status, 202); const cj = await c.json();
+  await pushDone(cj.push_id, apiKey); assert.deepEqual([...new Set(audUsers.map((x) => x.id))], ["6012"]); assert.equal(audUsers[0].payload.data.length, 2);
+  const z = await api(makeZip([{ name: "x.csv", data: "email\nzip1@ex.com\nzip2@ex.com\n" }]), "application/zip"); assert.equal(z.status, 202); const zj = await z.json();
+  assert.equal(zj.summary.ready, 2); await pushDone(zj.push_id, apiKey);
+  const e = await api("{oops", "application/json"); assert.equal(e.status, 400); });
+await t("API key turned off -> refused", async () => {
+  const r = await post("/api/admin/meta/audience-key", { confirm: true, revoke: true }); assert.ok(r.ok); assert.equal(r.key.exists, false);
+  const no = await fetch(B + "/api/audience/push", { method: "POST", headers: { Authorization: "Bearer " + apiKey, "Content-Type": "text/csv" }, body: "email\nq@ex.com\n" }); assert.equal(no.status, 401); });
+await t("audience set: save two audiences, split follows; other accounts' or non-list ids ignored", async () => {
+  const r = await post("/api/admin/meta/audience-set", { ids: ["6012", "6014", "6002", "6009"], dropOptouts: true, skipSent: true }); assert.ok(r.ok, r.error);
+  assert.deepEqual(r.set, ["6012", "6014"]); assert.equal(r.saved, true);
+  const s = await scanUp("name=two.csv", "email\nn1@ex.com\nn2@ex.com\nn3@ex.com\n"); assert.equal(s.scan.split.length, 2);
+  assert.match((await post("/api/admin/meta/audience-set", { ids: ["6002"] })).error, /at least one/); });
 await t("change log has every write, with failures", async () => { const r = await get("/api/admin/meta/changes"); assert.ok(r.ok); const acts = r.items.map((x) => x.action); for (const a of ["pause", "start", "budget", "rename", "targeting", "copy", "create_campaign", "create_adset", "create_ad", "upload_image", "archive", "delete"]) assert.ok(acts.includes(a), "log has " + a); assert.ok(r.items.some((x) => !x.ok)); });
 
 console.log(`\n# pass ${passed}\n# fail ${failed}`);
