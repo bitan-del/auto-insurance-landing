@@ -156,9 +156,11 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
        the conversion postback (approved or pending; rejected don't count). This is what we get attributed and paid on,
        so it is the headline number. Counted by when the network reported it. In the Real-traffic view a fill whose
        click was ours but not real traffic (team, test, bot, direct) is left out; one with no or unknown click id stays. */
+    /* fills are read from the earlier of the previous period and the 14-day trend start, so the trend can show sales per day */
+    const qStart = new Date(Math.min(R.prevSince, Math.min(R.until, now) - Math.max(days, 14) * 86400000)).toISOString();
     const fillsIn = (() => {
       if (!has("ins_conversions")) return () => ({ n: 0, payout: 0, byLink: {} });
-      const rows = all("SELECT at, click_id, payout, raw, status FROM ins_conversions WHERE status <> 'rejected' AND at >= ? AND at < ? AND NOT (COALESCE(click_id, '') = '' AND COALESCE(network_click_id, '') = '' AND COALESCE(payout, 0) = 0)", prevSince, until);
+      const rows = all("SELECT at, click_id, payout, raw, status FROM ins_conversions WHERE status <> 'rejected' AND at >= ? AND at < ? AND NOT (COALESCE(click_id, '') = '' AND COALESCE(network_click_id, '') = '' AND COALESCE(payout, 0) = 0)", qStart, until);
       const drop = new Set();
       const ids = [...new Set(rows.map((r) => r.click_id).filter(Boolean))];
       if (!everything && ids.length) {
@@ -184,6 +186,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       /* each form fill in the window, newest first, the same ones the counts use (owner, 2026-11-23: "I got another sale,
          where did it come from? this part looks confusing, add date and time"): when, which Spunkstats link, and whether
          it came through a tap on our page (then: page, age, platform, Meta campaign and ad ids, state) or straight to the link */
+      fn.byDay = (s, u) => { const m = {}; for (const x of rows) if (x.at >= s && x.at < u && !drop.has(x.click_id)) { const d = dayKey(x.at); (m[d] = m[d] || { n: 0, payout: 0 }).n++; m[d].payout += Number(x.payout || 0); } return m; };
       fn.list = (s, u) => {
         const r = rows.filter((x) => x.at >= s && x.at < u && !drop.has(x.click_id)).sort((a, b) => String(b.at).localeCompare(String(a.at)));
         const ids = [...new Set(r.map((x) => x.click_id).filter(Boolean))];
@@ -231,7 +234,9 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
     const uniq = [...new Set(keys)];
     const bucket = (rows) => { const m = {}; for (const r of rows) { const d = dayKey(r.at); m[d] = (m[d] || 0) + 1; } return m; };
     const bv = bucket(s.visits), bl = bucket(s.leads), bc = bucket(s.clicks), bs = bucket(s.drafts);
-    const series = uniq.map((d) => ({ day: d, visitors: bv[d] || 0, started: bs[d] || 0, leads: bl[d] || 0, clicks: bc[d] || 0 }));
+    const bf = fillsIn.byDay ? fillsIn.byDay(days >= 14 ? since : sSince, until) : {};
+    const series = uniq.map((d) => ({ day: d, visitors: bv[d] || 0, started: bs[d] || 0, leads: bl[d] || 0, clicks: bc[d] || 0,
+      fills: (bf[d] || {}).n || 0, payout: Math.round(((bf[d] || {}).payout || 0) * 100) / 100 }));
 
     // partner offers
     const offerMap = {};

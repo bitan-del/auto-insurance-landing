@@ -40,7 +40,8 @@ const graph = http.createServer(async (req, res) => {
   const ctype = req.headers["content-type"] || "";
   const form = ctype.includes("urlencoded") ? Object.fromEntries(new URLSearchParams(body.toString())) : {};
   if (p.startsWith("v1beta/models/")) {   // fake Gemini for AI suggestions
-    const g = JSON.parse(body.toString() || "{}"); calls.push({ m: "GEMINI", p, sys: (g.systemInstruction || {}).parts, user: ((g.contents || [])[0] || {}).parts });
+    const g = JSON.parse(body.toString() || "{}"); if (p.includes("gemini-4-neon") && process.env.FAKE_NEON_DOWN) { calls.push({ m: "GEMINI", p }); res.writeHead(503, { "Content-Type": "application/json" }); return res.end(JSON.stringify({ error: { message: "overloaded" } })); }
+    calls.push({ m: "GEMINI", p, cfg: g.generationConfig, sys: (g.systemInstruction || {}).parts, user: ((g.contents || [])[0] || {}).parts });
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify({ verdict: "One lead so far at a high cost.", fixes: [{ title: "Test a new hook", why: "CTR is low." }],
       copies: [{ headline: "Compare Before You Renew", primaryText: "See quotes from top insurers in about a minute.", description: "Free to compare", angle: "renewal" }, { headline: "A", primaryText: "B", description: "", angle: "x" }, { headline: "C", primaryText: "D", description: "", angle: "y" }], compliance: [] }) }] } }] }));
@@ -137,7 +138,12 @@ await t("custom date range asks Meta for exactly those days", async () => {
 await t("AI suggestions for an ad: sends its copy and numbers, returns fixes and 3 copies", async () => {
   const r = await post("/api/admin/meta/suggest", { id: "333", preset: "last_7d" }); assert.ok(r.ok, r.error);
   assert.equal(r.copies.length, 3); assert.equal(r.fixes[0].title, "Test a new hook");
-  const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(JSON.stringify(g.user), /Old headline|Same car/); assert.match(JSON.stringify(g.sys), /Special Ad Category/); });
+  const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(JSON.stringify(g.user), /Old headline|Same car/); assert.match(JSON.stringify(g.sys), /Special Ad Category/);
+  assert.match(g.p, /gemini-4-neon/); assert.equal(g.cfg.thinkingConfig.thinkingLevel, "high"); assert.equal(r.model, "gemini-4-neon"); });
+await t("AI suggestions fall back to Gemini 4 Argon when Neon is down", async () => {
+  process.env.FAKE_NEON_DOWN = "1";
+  try { const r = await post("/api/admin/meta/suggest", { id: "333", preset: "last_7d" }); assert.ok(r.ok, r.error); assert.equal(r.model, "gemini-4-argon"); }
+  finally { delete process.env.FAKE_NEON_DOWN; } });
 await t("AI suggestions for an ad set: no copies, children included", async () => {
   const r = await post("/api/admin/meta/suggest", { id: "222", preset: "last_7d" }); assert.ok(r.ok, r.error); assert.equal(r.copies.length, 0);
   const g = calls.filter((x) => x.m === "GEMINI").pop(); assert.match(JSON.stringify(g.user), /children/); });

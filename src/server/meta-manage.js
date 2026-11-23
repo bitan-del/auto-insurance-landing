@@ -41,21 +41,41 @@ const isId = (v) => /^\d{1,25}$/.test(String(v || ""));
 
 class MetaError extends Error {}
 
-/* ---------- Gemini, for AI suggestions ---------- */
+/* ---------- Gemini, for AI suggestions ----------
+   Owner, 2026-11-23: "use the latest google model which is best for reasoning". Default gemini-4-neon (Google's newest, released
+   18 Nov 2026, listed by the live key's ListModels) at thinkingLevel "high" (Gemini 4 needs thinkingLevel; thinking can't be off).
+   Measured on the live key: about 16 s for a short review. If Neon errors (5xx, 404, overloaded) it falls back to gemini-4-argon.
+   Setting meta_suggest_model overrides the first choice; GEMINI_BASE overrides the endpoint (tests). */
+const SUGGEST_MODEL = "gemini-4-neon";
+const SUGGEST_FALLBACK = "gemini-4-argon";
 async function geminiJson({ key, model, system, parts, maxTokens = 2500 }) {
   const base = process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com";
-  const url = base + "/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
+  const models = [...new Set([model, SUGGEST_FALLBACK])];
   let last;
-  for (const extra of [{ thinkingConfig: { thinkingBudget: 0 } }, { maxOutputTokens: maxTokens * 3 }]) {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(60000),
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }],
-        generationConfig: { temperature: 0.5, maxOutputTokens: maxTokens, responseMimeType: "application/json", ...extra } }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) { last = new Error("Gemini " + r.status + ": " + clip(j.error && j.error.message, 200)); if (r.status === 400 && /think/i.test(last.message)) continue; throw last; }
-    const cand = (j.candidates || [])[0] || {};
-    const text = ((cand.content || {}).parts || []).filter((x) => !x.thought).map((x) => x.text || "").join("").trim();
-    if (!text || cand.finishReason === "MAX_TOKENS") { last = new Error("Gemini's answer came back unfinished. Try again."); continue; }
-    try { return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch { last = new Error("Gemini's answer wasn't readable. Try again."); }
+  for (const m of models) {
+    const url = base + "/v1beta/models/" + encodeURIComponent(m) + ":generateContent?key=" + encodeURIComponent(key);
+    for (const level of ["high", null]) {
+      const thinking = level ? { thinkingConfig: { thinkingLevel: level } } : {};
+      let r, j;
+      try {
+        r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(150000),
+          body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts }],
+            /* thinking tokens count against maxOutputTokens, so leave plenty of room above the answer itself */
+            generationConfig: { temperature: 1, maxOutputTokens: maxTokens + 24000, responseMimeType: "application/json", ...thinking } }) });
+        j = await r.json().catch(() => ({}));
+      } catch (e) { last = new Error("Gemini didn't answer in time. Try again."); break; }
+      if (!r.ok) {
+        last = new Error("Gemini " + r.status + ": " + clip(j.error && j.error.message, 200));
+        if (r.status === 400 && /think/i.test(last.message)) continue; /* model without thinking levels: retry plain */
+        if (r.status === 404 || r.status === 429 || r.status >= 500) break; /* try the fallback model */
+        throw last;
+      }
+      const cand = (j.candidates || [])[0] || {};
+      const text = ((cand.content || {}).parts || []).filter((x) => !x.thought).map((x) => x.text || "").join("").trim();
+      if (!text || cand.finishReason === "MAX_TOKENS") { last = new Error("Gemini's answer came back unfinished. Try again."); break; }
+      try { const out = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, "")); out.__model = m; return out; }
+      catch { last = new Error("Gemini's answer wasn't readable. Try again."); break; }
+    }
   }
   throw last;
 }
@@ -645,7 +665,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
   async function suggest(b) {
     const key = getSetting("gemini_api_key") || process.env.GEMINI_API_KEY || "";
     if (!key) throw new MetaError("Add a Gemini key first (Insights → Ads & creatives → Creative predictor), then try again.");
-    const model = getSetting("strategist_model") || "gemini-3.5-flash";
+    const model = getSetting("meta_suggest_model") || SUGGEST_MODEL;
     const o = await owned(b.id);
     const level = o.type === "campaign" ? "campaigns" : o.type === "adset" ? "adsets" : "ads";
     const parent = o.type === "campaign" ? "" : o.type === "adset" ? o.campaign_id : o.adset_id;
@@ -675,7 +695,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     return { ok: true, level: o.type, verdict: clip(out.verdict, 400),
       fixes: arr(out.fixes).slice(0, 6).map((f) => ({ title: clip(f.title, 120), why: clip(f.why, 500) })),
       copies: o.type === "ad" ? arr(out.copies).slice(0, 3).map((c) => ({ headline: clip(c.headline, 255), primaryText: clip(c.primaryText, 2000), description: clip(c.description, 255), angle: clip(c.angle, 200) })) : [],
-      compliance: arr(out.compliance).slice(0, 6).map((x) => clip(x, 300)), model, sawImage: parts.length > 1 };
+      compliance: arr(out.compliance).slice(0, 6).map((x) => clip(x, 300)), model: out.__model || model, sawImage: parts.length > 1 };
   }
 
   async function searchRegions(q) {

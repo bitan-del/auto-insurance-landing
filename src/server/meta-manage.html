@@ -335,7 +335,7 @@ window.editAdReview=function(){
 var SUG=null;
 window.suggestDlg=async function(id){
   var x=item(id);
-  modal('<h2>✨ AI suggestions</h2><div class="muted">'+esc(x.name)+'</div><div class="empty" style="padding:28px 0">Gemini is looking at '+(ST.level==="ads"?"the picture, the copy and the numbers":"the numbers")+'… about 10–20 seconds.</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>');
+  modal('<h2>✨ AI suggestions</h2><div class="muted">'+esc(x.name)+'</div><div class="empty" style="padding:28px 0">Gemini is looking at '+(ST.level==="ads"?"the picture, the copy and the numbers":"the numbers")+' and thinking it through… about 20–60 seconds.</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>');
   try{
     var r=await post("suggest",{id:id,preset:ST.preset,since:ST.since,until:ST.until});
     SUG={id:id,data:r};

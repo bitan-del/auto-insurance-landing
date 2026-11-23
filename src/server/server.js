@@ -27569,6 +27569,73 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .ah-col span.ah-hide{visibility:hidden}
   .ah-t{width:100%;border-collapse:collapse;font-size:.8rem}
   .ah-t th{text-align:left;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:800;padding:6px 6px 6px 0;border-bottom:1px solid var(--line)}
+  /* Home layout (2026-11-23) */
+  .hm-head{flex-direction:row!important;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;min-height:0!important}
+  .hm-hl{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .hm-big{font:800 1.6rem/1.15 var(--sans);letter-spacing:-.02em}
+  .hm-when-t{color:var(--muted);font-weight:700}
+  .hm-meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:.76rem;color:var(--muted)}
+  .hm-tip{cursor:help;border-bottom:1px dotted var(--line-2)}
+  .hm-ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+  .hm-ctl .ah-seg{max-width:100%;flex-wrap:wrap}.hm-ctl .ah-seg button{white-space:nowrap}
+  .hm-custom{display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex-basis:100%;justify-content:flex-end}
+  .hm-custom input{font:inherit;font-size:.8rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+  .hm-custom button{border:0;background:var(--ink);color:#fff;padding:7px 13px;border-radius:8px;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer}
+  .hm-funnel{padding:0!important;gap:0!important;overflow:hidden}
+  .hm-steps{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:stretch}
+  .hm-step{display:flex;flex-direction:column;gap:5px;padding:18px 20px;min-width:0}
+  .hm-step .hm-n{font:800 2.2rem/1 var(--sans);letter-spacing:-.02em;margin:2px 0}
+  .hm-step.hero{background:var(--ink);color:#fff}
+  .hm-step.hero .b-lbl,.hm-step.hero .b-sub{color:rgba(255,255,255,.72)}
+  .hm-step.hero .ah-d.up{color:#7ee2a0}.hm-step.hero .ah-d.down{color:#ff9b97}.hm-step.hero .ah-d{color:#fff}
+  .hm-step.money .hm-n{color:var(--green)}
+  .hm-arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 6px;min-width:64px;background:var(--bg);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  .hm-arrow b{font-size:.86rem}.hm-arrow i{font-style:normal;color:var(--faint);font-size:1rem;line-height:1}.hm-arrow span{font-size:.64rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+  .hm-foot{border-top:1px solid var(--line);padding:9px 20px;font-size:.72rem;color:var(--muted)}
+  .hm-sales{display:flex;flex-direction:column}
+  .hm-sale{display:grid;grid-template-columns:118px 1fr 170px 84px;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+  .hm-sale:last-child{border-bottom:0}
+  .hm-t{display:flex;flex-direction:column;gap:1px}.hm-t b{font-size:.95rem}.hm-t span{font-size:.7rem;color:var(--muted)}
+  .hm-src{display:flex;gap:10px;align-items:flex-start;min-width:0}
+  .hm-src-t{display:flex;flex-direction:column;gap:1px;min-width:0}.hm-src-t b{font-size:.84rem;overflow-wrap:anywhere}
+  .hm-geo{display:flex;flex-direction:column;font-size:.8rem;min-width:0}
+  .hm-pay{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}.hm-pay b{font-size:1rem;color:var(--green)}
+  .hm-st{font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--warn)}
+  .hm-pill{display:inline-block;flex:none;font-size:.68rem;font-weight:800;padding:3px 9px;border-radius:99px;background:var(--bg);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+  .hm-pill.fb{background:#e8f0fe;color:#1a56c4;border-color:#cfdffb}
+  .hm-pill.ig{background:#fde8f3;color:#b0246f;border-color:#f8cfe3}
+  .hm-pill.wa{background:#e6f6ec;color:#127a3c;border-color:#c9ebd6}
+  .hm-pill.dir{background:#fff4e0;color:#8a5300;border-color:#f3dcb0}
+  .hm-ok{color:var(--green);font-weight:700}
+  .hm-empty{font-size:.82rem;color:var(--muted);padding:18px;text-align:center;background:var(--bg);border-radius:12px}
+  .hm-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;margin-top:2px}
+  .hm-tabs button{border:0;background:none;padding:9px 12px;font:inherit;font-size:.8rem;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+  .hm-tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+  .hm-scroll{overflow-x:auto}
+  .hm-acts{display:flex;gap:12px;align-items:center}
+  .hm-url{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ah-t tr.hm-tot td{font-weight:800;border-top:1px solid var(--line-2)}
+  .ah-t td.n,.ah-t th.n{text-align:right}
+  .hm-warn{font-size:.78rem;background:#fff4e0;color:#7a4a00;border-radius:10px;padding:9px 12px}
+  .hm-notes summary{cursor:pointer;font-size:.74rem;font-weight:700;color:var(--muted);list-style:none}
+  .hm-notes summary::before{content:"ⓘ  "}
+  .hm-notes div{font-size:.74rem;color:var(--muted);line-height:1.5;margin-top:6px}
+  .hm-more{padding:0!important;min-height:0!important}
+  .hm-more summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:16px 20px}
+  .hm-more summary::-webkit-details-marker,.hm-notes summary::-webkit-details-marker{display:none}
+  .hm-more[open] .hm-chev{transform:rotate(180deg)}
+  .hm-chev{color:var(--muted);transition:transform .15s}
+  .hm-inner{padding:0 14px 14px}
+  .hm-inner .b{background:var(--bg)!important}
+  .ah-st.w{grid-template-columns:minmax(90px,160px) 1fr 84px;padding:4px 0}
+  .hm-showall{align-self:center;border:1px solid var(--line-2);background:var(--surface);border-radius:99px;padding:7px 16px;font:inherit;font-size:.78rem;font-weight:700;color:var(--ink);cursor:pointer;margin-top:4px}
+  .pl-sum{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+  .pl-sum-l{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 300px}
+  #plCard{min-height:0!important}
+  @media(max-width:1000px){.hm-steps{grid-template-columns:1fr auto 1fr}.hm-steps .hm-arrow:nth-child(4){display:none}
+    .hm-sale{grid-template-columns:96px 1fr 72px}.hm-geo{display:none}}
+  @media(max-width:560px){.hm-steps{grid-template-columns:1fr 1fr}.hm-arrow{display:none!important}.hm-step{border-bottom:1px solid var(--line)}
+    .hm-step .hm-n{font-size:1.7rem}.hm-sale{grid-template-columns:1fr auto;gap:6px 10px}.hm-t{flex-direction:row;gap:8px;align-items:baseline;grid-column:1/-1}.hm-big{font-size:1.3rem}.hm-ctl{justify-content:flex-start;width:100%}.hm-ctl .ah-seg button{padding:7px 10px}}
   /* Partner link card (admin Home, top): swap the partner link on the whole site in one go */
   #plWrap{margin-bottom:14px}
   .pl-top{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-start}
@@ -33170,6 +33237,8 @@ function homeCustom(){
    Below: every partner button on the offers pages (shown after the forms on Home, /auto-insurance and /get-quotes),
    with the page it is on, where it goes now (last check), clicks and form fills, Change and Swap back. */
 var PL={data:null,at:0,checks:{},msg:{},busy:false,target:"",tdata:null};
+try{ PL.open=localStorage.getItem("srf_pl_open")==="1"; }catch(e){ PL.open=false; }
+function plToggle(){ PL.open=!PL.open; try{ localStorage.setItem("srf_pl_open",PL.open?"1":"0"); }catch(e){} plRender(); }
 var PL_IDS=["plA","plB","plName","plTA","plTB","plTName","plMA","plMName"];
 function plShort(u){ return String(u||"").split("https://").join(""); }
 function plWhen(iso){ if(!iso) return ""; try{ return new Date(iso).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return iso; } }
@@ -33288,7 +33357,14 @@ function plRender(){
     '<b>If a new link is a different Spunkstats offer:</b> open that offer in Spunkstats, Meta tab, and switch both pixels ON with event Lead (pixels are set per offer). '+
     'Testing or checking opens a link once from the server, so Spunkstats counts one click each time. Clicks and form fills per link are counted from '+esc(d.statsSince||"")+'. '+
     '<b>No offer yet?</b> Enter a page on this site, like /auto-insurance or /, to hold visitors there; taps then send no partner click to Meta.</div>';
-  el.innerHTML=plMasterHtml(d,vals)+mainPart+table+ed+note;
+  /* Folded by default (owner, 2026-11-23: Home was cluttered): one line with the live link; Manage opens the editor. */
+  var ms=d.master||{}, sum='<div class="pl-sum"><div class="pl-sum-l"><span class="b-lbl">Partner link</span>'+
+    '<span class="pl-url">'+esc(plShort(ms.active?ms.a:c.a))+'</span>'+
+    '<span class="b-sub">'+(ms.active?'<b class="pl-bad">Master swap on</b> · all '+hNum(ms.count)+' links go here':(c.saved?'Live since '+esc(plWhen(c.since)):'Built-in link')+(sameB?'':' · WhatsApp has its own link'))+
+    ' · '+hNum(c.clicks)+' click'+(c.clicks===1?'':'s')+' · '+hNum(c.fills)+' sale'+(c.fills===1?'':'s')+(goes?' · goes to '+esc(goes):'')+'</span></div>'+
+    '<button class="pl-btn ghost" onclick="plToggle()">'+(PL.open?'Close':'Manage partner links')+'</button></div>';
+  if(!PL.open){ el.innerHTML=sum; return; }
+  el.innerHTML=sum+plMasterHtml(d,vals)+mainPart+table+ed+note;
   PL_IDS.forEach(function(id){ var x=document.getElementById(id); if(x) x.value=vals[id]||""; });
 }
 /* Master swap box: every partner link to one link, and back to exactly what each was. */
@@ -33437,101 +33513,153 @@ async function homeCampNames(){
   try{ var r=await fetch("/api/admin/meta/list?level=campaigns&preset=today",{credentials:"same-origin"}); var j=await r.json();
     if(j&&j.ok){ HOME_CAMP.names={}; (j.items||[]).forEach(function(c){ HOME_CAMP.names[c.id]=c.name; }); HOME_CAMP.at=Date.now(); put(); } }catch(e){} finally{ HOME_CAMP.busy=false; }
 }
+/* HOME LAYOUT (owner, 2026-11-23: "the home page data looks cluttered, make it readable with good UI/UX").
+   Top to bottom: one header (what happened in the period, range and traffic switches), one funnel strip
+   (visitors -> partner clicks -> sales -> payout with the rate between each step), the sales list (each form fill:
+   when, where it came from, payout), the daily trend, a tabbed breakdown (by Spunkstats link / landing page /
+   traffic source / each click) instead of five stacked tables, then the smaller cards, and setup + shortcuts folded. */
+function hUsd(n){ n=Number(n||0); return "$"+(Math.round(n)===n?n.toLocaleString("en-US"):n.toFixed(2)); }
+function hRate(a,b){ return b?(Math.round(a/b*1000)/10)+"%":"—"; }
+function hClicked(v){ var m=String(v||"").match(/^([0-9]{4})-([0-9]{2})-([0-9]{2})[ T]([0-9]{2}):([0-9]{2})/); if(!m) return v;
+  var h=+m[4], ap=h>=12?"PM":"AM"; h=h%12||12; return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][+m[2]-1]+" "+(+m[3])+", "+h+":"+m[5]+" "+ap+" ET"; }
+function hSrcKind(p){ p=String(p||"").toLowerCase(); return p.indexOf("instagram")>=0?"ig":p.indexOf("whatsapp")>=0?"wa":(p.indexOf("facebook")>=0||p.indexOf("meta")>=0||p.indexOf("audience")>=0)?"fb":"mut"; }
+function homeBk(t){ HOME.bk=t; try{ localStorage.setItem("srf_home_bk",t); }catch(e){} if(HOME.data) document.getElementById("homeBento").innerHTML=homeHtml(HOME.data); }
+function homeMore(open){ try{ localStorage.setItem("srf_home_more",open?"1":"0"); }catch(e){} }
+try{ HOME.bk=localStorage.getItem("srf_home_bk")||"links"; }catch(e){ HOME.bk="links"; }
 function homeHtml(j){
   var k=j.kpi||{}, p=j.prev||{}, ra=j.rates||{};
   var prevTxt=j.prevLabel||"vs the period before";
   var rangeBtns=[["today","Today"],["yesterday","Yesterday"],["7","7 days"],["30","30 days"],["custom",j.range==="custom"&&j.from?(j.from===j.to?hDay(j.from):hDay(j.from)+" – "+hDay(j.to)):"Custom"]];
   var curR=HOME.customOpen?"custom":j.range, todayNy=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(new Date());
-  var customBox=HOME.customOpen?'<div class="ah-custom" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">'+
-    '<input type="date" id="homeFrom" max="'+todayNy+'" value="'+esc(HOME.from||j.from||todayNy)+'" style="font:inherit;font-size:.8rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">'+
-    '<span class="b-sub">to</span><input type="date" id="homeTo" max="'+todayNy+'" value="'+esc(HOME.to||j.to||todayNy)+'" style="font:inherit;font-size:.8rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">'+
-    '<button onclick="homeCustom()" style="border:0;background:var(--ink);color:#fff;padding:7px 13px;border-radius:8px;font:inherit;font-size:.8rem;font-weight:600;cursor:pointer">Apply</button></div>':'';
-  var head='<div class="b span4 ah-head"><div class="ah-title"><span class="b-lbl">SmartRateFind · affiliate funnel</span>'+
-    '<span class="ah-h">'+hNum(k.formFills)+' completed form fill'+(k.formFills===1?"":"s")+' and '+hNum(k.clicks)+' partner click'+(k.clicks===1?"":"s")+' '+esc(j.title||"")+'</span>'+
-    '<span class="b-sub"><i class="ah-live"></i>'+hNum(j.nowVisiting)+' on the site now · '+hNum((j.totals||{}).leads)+' leads all time · days counted in US Eastern time</span>'+
-    (j.realOnly?'<span class="b-sub" style="margin-top:4px">Real traffic only: Meta (Facebook, Instagram, Audience Network) and WhatsApp. Left out: '+hNum((j.hidden||{}).team)+' from India · '+hNum((j.hidden||{}).direct)+' direct or untagged · '+hNum((j.hidden||{}).bots)+' bots · '+hNum((j.hidden||{}).test)+' tests (visits, forms and clicks).</span>':'<span class="b-sub" style="margin-top:4px"><b>Showing all traffic</b>, including India, tests and direct visits.</span>')+'</div>'+
-    '<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end"><div class="ah-seg">'+rangeBtns.map(function(b){ return '<button class="'+(curR===b[0]?"on":"")+'" onclick="homeRange(&quot;'+b[0]+'&quot;)">'+esc(b[1])+'</button>'; }).join("")+'</div>'+customBox+
-    '<div class="ah-seg"><button class="'+(j.realOnly?"on":"")+'" onclick="homeAll(false)">Real traffic</button><button class="'+(j.realOnly?"":"on")+'" onclick="homeAll(true)">All traffic</button></div></div></div>';
-  var step=function(cls,lbl,n,pv,sub,extra){ return '<div class="b '+cls+'"><span class="b-lbl">'+lbl+'</span><span class="b-kpi">'+hNum(n)+'</span><span class="b-sub">'+hDelta(n,pv)+' '+prevTxt+'</span><span class="b-sub ah-rate">'+sub+'</span>'+(extra||'')+'</div>'; };
-  var tiles=
-    /* Funnel order for the ad landing pages: visitors -> taps to the partner offer -> forms finished on the partner site
-       (Spunkstats). Our own on-site quote form is a separate path, so it gets its own card last. */
-    step("","Visitors",k.visitors,p.visitors,"people who opened a page")+
-    step("","Partner offer clicks",k.clicks,p.clicks,(k.visitors?hPct(Math.round(k.clicks/k.visitors*1000)/10):"—")+" of visitors tapped through to the offer")+
-    step("dark","Completed form fills",k.formFills,p.formFills,(k.fillPayout?'<b>$'+Number(k.fillPayout).toFixed(2)+'</b> payout · ':'')+hPct(ra.fillRate)+" of partner clicks",
-      '<span class="b-sub ah-rate" title="Forms finished on the partner site, read from Spunkstats every 10 minutes.">Forms finished on the partner site, from Spunkstats</span>')+
-    step("","Our own quote form",k.leads,p.leads,hNum(k.started)+" started · "+hNum(k.leads)+" finished",
-      '<span class="b-sub ah-rate">Separate from the ad landing pages (/auto-insurance and /get-quotes). '+hNum(k.metaSent)+' of '+hNum(k.leads)+' sent to Meta</span>');
-  return head+tiles+homeLandingHtml(j)+homeTrendHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+homeSetupHtml(j)+homeShortcutsHtml(j);
+  var customBox=HOME.customOpen?'<div class="hm-custom">'+
+    '<input type="date" id="homeFrom" max="'+todayNy+'" value="'+esc(HOME.from||j.from||todayNy)+'">'+
+    '<span class="b-sub">to</span><input type="date" id="homeTo" max="'+todayNy+'" value="'+esc(HOME.to||j.to||todayNy)+'">'+
+    '<button onclick="homeCustom()">Apply</button></div>':'';
+  var hid=j.hidden||{}, hidN=(hid.team||0)+(hid.direct||0)+(hid.bots||0)+(hid.test||0);
+  var hidTip="Counted: Meta (Facebook, Instagram, Audience Network) and WhatsApp. Left out: "+hNum(hid.team)+" from India, "+hNum(hid.direct)+" direct or untagged, "+hNum(hid.bots)+" bots, "+hNum(hid.test)+" tests (visits, forms and clicks).";
+  var fills=k.formFills||0;
+  var head='<div class="b span4 hm-head"><div class="hm-hl">'+
+      '<span class="hm-big">'+hNum(fills)+' sale'+(fills===1?'':'s')+' <span class="hm-when-t">'+esc(j.title||"")+'</span></span>'+
+      '<span class="hm-meta"><span><i class="ah-live"></i>'+hNum(j.nowVisiting)+' on the site now</span>'+
+        (j.realOnly?'<span class="hm-tip" title="'+esc(hidTip)+'">Real traffic only · '+hNum(hidN)+' left out ⓘ</span>':'<span><b>All traffic</b>, including India, tests and direct</span>')+
+        '<span>Days in US Eastern time</span></span></div>'+
+    '<div class="hm-ctl"><div class="ah-seg">'+rangeBtns.map(function(b){ return '<button class="'+(curR===b[0]?"on":"")+'" onclick="homeRange(&quot;'+b[0]+'&quot;)">'+esc(b[1])+'</button>'; }).join("")+'</div>'+
+      '<div class="ah-seg"><button class="'+(j.realOnly?"on":"")+'" onclick="homeAll(false)">Real traffic</button><button class="'+(j.realOnly?"":"on")+'" onclick="homeAll(true)">All</button></div>'+customBox+'</div></div>';
+  /* funnel strip: the rate between steps sits on the arrow, so each number reads with its context */
+  var step=function(lbl,val,cur,pv,sub,cls){ return '<div class="hm-step '+(cls||"")+'"><span class="b-lbl">'+lbl+'</span><span class="hm-n">'+val+'</span><span class="b-sub">'+hDelta(cur,pv)+' '+esc(prevTxt)+'</span><span class="b-sub">'+sub+'</span></div>'; };
+  var arrow=function(v,t){ return '<div class="hm-arrow"><b>'+v+'</b><i>→</i><span>'+t+'</span></div>'; };
+  var funnel='<div class="b span4 hm-funnel"><div class="hm-steps">'+
+      step("Visitors",hNum(k.visitors),k.visitors,p.visitors,"opened one of our pages")+
+      arrow(hRate(k.clicks,k.visitors),"tapped")+
+      step("Partner clicks",hNum(k.clicks),k.clicks,p.clicks,"went to the partner offer")+
+      arrow(hPct(ra.fillRate),"filled")+
+      step("Sales",hNum(fills),fills,p.formFills,"finished the partner form","hero")+
+      arrow(fills?hUsd(Math.round(k.fillPayout/fills*100)/100):"—","each")+
+      step("Payout",hUsd(k.fillPayout),k.fillPayout,p.fillPayout,"from Spunkstats","money")+
+    '</div><div class="hm-foot">Our own quote form (separate from the ad pages): '+hNum(k.started)+' started · '+hNum(k.leads)+' finished · '+hNum(k.metaSent)+' sent to Meta</div></div>';
+  var more=false; try{ more=localStorage.getItem("srf_home_more")==="1"; }catch(e){}
+  return head+funnel+homeSalesHtml(j)+homeTrendHtml(j)+homeLandingHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+
+    '<details class="b span4 hm-more"'+(more?' open':'')+' ontoggle="homeMore(this.open)"><summary><span class="b-lbl">Setup, compliance and shortcuts</span><span class="hm-chev">▾</span></summary><div class="bento hm-inner">'+homeSetupHtml(j)+homeShortcutsHtml(j)+'</div></details>';
 }
 function homeTrendHtml(j){
   var s=j.series||[]; if(!s.length) return "";
-  var max=1; s.forEach(function(d){ max=Math.max(max,d.leads,d.clicks); });
+  var sv=function(d){ return d.fills!=null?d.fills:d.leads; };
+  var max=1; s.forEach(function(d){ max=Math.max(max,sv(d),d.clicks); });
   var step=Math.max(1,Math.ceil(s.length/8));
   var bars=s.map(function(d,i){
-    var lh=Math.round(d.leads/max*100), ch=Math.round(d.clicks/max*100);
-    var lbl=d.day.slice(5).replace("-","/");
-    return '<div class="ah-col" title="'+esc(d.day)+': '+d.visitors+' visitors, '+d.started+' form starts, '+d.leads+' leads, '+d.clicks+' partner clicks">'+
-      '<div class="ah-bars"><i class="l" style="height:'+lh+'%"></i><i class="c" style="height:'+ch+'%"></i></div><span'+((s.length-1-i)%step?' class="ah-hide"':'')+'>'+lbl+'</span></div>';
+    var lh=Math.round(sv(d)/max*100), ch=Math.round(d.clicks/max*100);
+    return '<div class="ah-col" title="'+esc(hDay(d.day))+': '+d.visitors+' visitors, '+d.clicks+' partner clicks, '+sv(d)+' sales'+(d.payout?' ('+hUsd(d.payout)+')':'')+'">'+
+      '<div class="ah-bars"><i class="c" style="height:'+ch+'%"></i><i class="l" style="height:'+lh+'%"></i></div><span'+((s.length-1-i)%step?' class="ah-hide"':'')+'>'+esc(hDay(d.day))+'</span></div>';
   }).join("");
-  var tl=0,tc=0; s.forEach(function(d){ tl+=d.leads; tc+=d.clicks; });
-  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Leads and partner clicks per day</span>'+
-    '<span class="ah-key"><i class="l"></i>Leads '+hNum(tl)+'<i class="c"></i>Partner clicks '+hNum(tc)+'</span></div>'+
+  var tl=0,tc=0,tp=0; s.forEach(function(d){ tl+=sv(d); tc+=d.clicks; tp+=d.payout||0; });
+  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Last '+s.length+' days</span>'+
+    '<span class="ah-key"><i class="c"></i>Partner clicks '+hNum(tc)+'<i class="l"></i>Sales '+hNum(tl)+(tp?' · '+hUsd(tp):'')+'</span></div>'+
     '<div class="ah-chart">'+bars+'</div></div>';
 }
-/* Landing pages (/compare-auto-insurance, /your-quotes): visitors -> partner clicks, split by Facebook / Instagram /
-   WhatsApp / other, and how many of those clicks Meta received server-side (Conversions API InitiateCheckout). */
+/* SALES: each form fill in the period, newest first (owner, 2026-11-23: "where did I get it from?"). India time first
+   (the owner reads it there), US Eastern under it; a fill "straight to the link" opened the Spunkstats link without our page. */
+function homeSalesHtml(j){
+  var L=j.landing||{}, fl=(L.fills||[]);
+  var LKN={a:"link a · Facebook / Meta",b:"link b · WhatsApp",c1:"link c1 · /compare-car-rates","?":"unknown link"};
+  var tT=function(iso){ try{ return new Date(iso).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit",hour12:true}); }catch(e){ return iso; } };
+  var tD=function(iso){ try{ return new Date(iso).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short"}); }catch(e){ return ""; } };
+  var tUs=function(iso){ try{ return new Date(iso).toLocaleString("en-US",{timeZone:"America/New_York",weekday:"short",hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } };
+  var total=0; fl.forEach(function(f){ total+=Number(f.payout||0); });
+  var SHOW=8, cut=!HOME.allSales&&fl.length>SHOW+2;
+  var rows=(cut?fl.slice(0,SHOW):fl).map(function(f){
+    var kind=f.viaPage?hSrcKind(f.platform):"dir";
+    var pill='<span class="hm-pill '+kind+'">'+esc(f.viaPage?(f.platform||"Untagged visit"):"Direct link")+'</span>';
+    var title=f.viaPage
+      ? (f.campaignId&&/^[0-9]{6,}$/.test(f.campaignId)?'<span class="srf-camp" data-id="'+esc(f.campaignId)+'">campaign '+esc(f.campaignId)+'</span>':'<span class="amuted">no campaign tag</span>')
+      : 'Opened the Spunkstats link directly';
+    var det=f.viaPage
+      ? [esc(f.page||""), f.age?'age '+esc(f.age):'', f.adId&&/^[0-9]{6,}$/.test(f.adId)?'ad '+esc(f.adId):''].filter(Boolean).join(' · ')
+      : 'not through our page'+(f.clickedAt?' · clicked '+esc(hClicked(f.clickedAt)):'');
+    return '<div class="hm-sale"><div class="hm-t"><b>'+esc(tT(f.at))+'</b><span>'+esc(tD(f.at))+' · India</span><span>'+esc(tUs(f.at))+' ET</span></div>'+
+      '<div class="hm-src">'+pill+'<div class="hm-src-t"><b>'+title+'</b><span class="b-sub">'+det+'</span><span class="b-sub">'+esc(LKN[f.link]||("link "+f.link))+'</span></div></div>'+
+      '<div class="hm-geo">'+(f.where?esc(f.where):'<span class="amuted">—</span>')+(f.device?'<span class="b-sub">'+esc(f.device)+'</span>':'')+'</div>'+
+      '<div class="hm-pay"><b>'+hUsd(f.payout)+'</b>'+(f.status&&f.status!=="approved"?'<span class="hm-st">'+esc(f.status)+'</span>':'')+'</div></div>';
+  }).join("");
+  if(fl.some(function(f){ return f.campaignId; })) setTimeout(homeCampNames,0);
+  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Sales · each form fill</span>'+
+      (fl.length?'<span class="b-sub">'+hNum(fl.length)+' sale'+(fl.length===1?'':'s')+' · '+hUsd(total)+' · newest first</span>':'')+'</div>'+
+    (fl.length?'<div class="hm-sales">'+rows+'</div>'+
+      (cut?'<button class="hm-showall" onclick="HOME.allSales=true;document.getElementById(&quot;homeBento&quot;).innerHTML=homeHtml(HOME.data)">Show all '+hNum(fl.length)+' sales ▾</button>'
+        :(HOME.allSales&&fl.length>SHOW+2?'<button class="hm-showall" onclick="HOME.allSales=false;document.getElementById(&quot;homeBento&quot;).innerHTML=homeHtml(HOME.data)">Show fewer ▴</button>':''))+
+      (fl.length>=50&&!cut?'<span class="b-sub">Showing the latest 50.</span>':'')
+      :'<div class="hm-empty">No sales '+esc(j.title||"in this period")+' yet. Each one shows here with its time and where it came from, about 10 minutes after Spunkstats records it.</div>')+'</div>';
+}
+/* BREAKDOWN: the landing-page tables as tabs (Spunkstats link, landing page, traffic source, each click). */
 function homeLandingHtml(j){
   var L=j.landing; if(!L) return "";
-  var usd=function(n){ return "$"+Number(n||0).toFixed(2); };
-  var pages='<table class="ah-t"><thead><tr><th>Landing page</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n" title="Conversions the affiliate network reported back (postback), approved or pending">Conversions</th><th class="n">Payout</th><th class="n" title="Clicks Meta accepted through the Conversions API (server-side InitiateCheckout)">Sent to Meta</th></tr></thead><tbody>'+
-    (L.pages||[]).map(function(p){ return '<tr><td><b>'+esc(p.label)+'</b><br><span class="amuted">'+esc(p.path)+'</span></td><td class="n">'+hNum(p.visitors)+'</td><td class="n"><b>'+hNum(p.clicks)+'</b></td><td class="n">'+hPct(p.rate)+'</td>'+
-      '<td class="n"><b>'+hNum(p.conversions)+'</b></td><td class="n">'+usd(p.payout)+'</td><td class="n">'+hNum(p.metaSent)+(p.metaFailed?' <b style="color:#c0392b">· '+hNum(p.metaFailed)+' failed</b>':'')+'</td></tr>'; }).join("")+
-    '<tr><td><b>All landing pages</b></td><td class="n"><b>'+hNum(L.visitors)+'</b></td><td class="n"><b>'+hNum(L.clicks)+'</b></td><td class="n"><b>'+hPct(L.rate)+'</b></td><td class="n"><b>'+hNum(L.conversions)+'</b></td><td class="n"><b>'+usd(L.payout)+'</b></td><td class="n"><b>'+hNum(L.metaSent)+'</b></td></tr></tbody></table>';
-  /* By Spunkstats shortlink (campaign): a = Facebook / Meta ads, b = WhatsApp. Clicks are ours; form fills come from Spunkstats. */
-  var lk=(L.links||[]);
-  var links=lk.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Spunkstats campaign</th><th class="n">Partner clicks</th><th class="n">Form fills</th><th class="n">Fill rate</th><th class="n">Payout</th></tr></thead><tbody>'+
-    lk.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b> <span class="b-sub" style="display:inline">· link '+esc(x.link)+'</span><div class="b-sub">'+esc(x.url)+'</div></td><td class="n">'+hNum(x.clicks)+'</td><td class="n"><b>'+hNum(x.fills)+'</b></td><td class="n">'+(x.clicks?hPct(x.fillRate):'—')+'</td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+
-    '</tbody></table>'+(L.linksUnknown?'<span class="b-sub">'+hNum(L.linksUnknown)+' form fill'+(L.linksUnknown===1?'':'s')+' couldn&#39;t be tied to link a or b.</span>':'')):'';
-  /* EACH FORM FILL, with date and time (owner, 2026-11-23: "I got another sale, where did it come from? this looks
-     confusing"). Follows the Home date filter. "Partner clicks 0, form fills 1" on a row above means a fill like the
-     ones marked "straight to the link": someone opened the Spunkstats link without tapping on our page. */
-  var fl=(L.fills||[]), LKN={a:"Facebook / Meta (a)",b:"WhatsApp (b)",c1:"/compare-car-rates (c1)","?":"unknown link"};
-  var tIn=function(iso){ try{ return new Date(iso).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true}); }catch(e){ return iso; } };
-  var tUs=function(iso){ try{ return new Date(iso).toLocaleString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } };
-  links+='<div class="submini" style="margin:18px 0 6px">Each form fill <span class="amuted" style="text-transform:none;letter-spacing:0;font-weight:400">· '+esc(j.title||"")+' · newest first</span></div>'+
-    (fl.length?('<table class="ah-t"><thead><tr><th>When (India)</th><th>US Eastern</th><th>Spunkstats link</th><th>Came from</th><th>Page · age</th><th>Where</th><th class="n">Payout</th></tr></thead><tbody>'+
-      fl.map(function(f){
-        var from=f.viaPage
-          ? ('<b>'+esc(f.platform||"Untagged visit")+'</b>'+(f.campaignId&&/^[0-9]{6,}$/.test(f.campaignId)?'<div class="b-sub">campaign <span class="srf-camp" data-id="'+esc(f.campaignId)+'">'+esc(f.campaignId)+'</span>'+(f.adId?' · ad '+esc(f.adId):'')+'</div>':''))
-          : '<b>Straight to the link</b><div class="b-sub">opened the Spunkstats link directly, not through our page'+(f.clickedAt?' · clicked '+esc(f.clickedAt):'')+'</div>';
-        return '<tr><td><b>'+esc(tIn(f.at))+'</b></td><td>'+esc(tUs(f.at))+'</td><td>'+esc(LKN[f.link]||f.link)+'</td><td>'+from+'</td><td>'+(f.viaPage?esc(f.page)+(f.age?' · '+esc(f.age):''):'<span class="amuted">—</span>')+'</td><td>'+esc(f.where||"")+(f.device?'<div class="b-sub">'+esc(f.device)+'</div>':'')+'</td><td class="n"><b>'+usd(f.payout)+'</b>'+(f.status&&f.status!=="approved"?'<div class="b-sub">'+esc(f.status)+'</div>':'')+'</td></tr>';
-      }).join("")+'</tbody></table>'+(fl.length>=50?'<span class="b-sub">Showing the latest 50.</span>':''))
-      :'<span class="b-sub">No form fills in this period.</span>');
-  if(fl.some(function(f){ return f.campaignId; })) setTimeout(homeCampNames,0);
-  var srcs=(L.sources||[]);
-  var sources=srcs.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Came from</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n">Conversions</th><th class="n">Payout</th></tr></thead><tbody>'+
-    srcs.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b></td><td class="n">'+hNum(x.visitors)+'</td><td class="n"><b>'+hNum(x.clicks)+'</b></td><td class="n">'+hPct(x.rate)+'</td><td class="n"><b>'+hNum(x.conversions)+'</b></td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+'</tbody></table>')
-    :'<span class="b-sub">No landing page visits in this period yet.</span>';
-  var notes=[];
+  var usd=hUsd;
+  var tabs=[["links","By Spunkstats link"],["pages","By landing page"],["sources","By traffic source"],["clicks","Each click"]];
+  var cur=HOME.bk; if(!tabs.some(function(t){ return t[0]===cur; })) cur="links";
+  var body="";
+  if(cur==="pages"){
+    body='<table class="ah-t"><thead><tr><th>Landing page</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n">Sales</th><th class="n">Payout</th><th class="n" title="Clicks Meta accepted through the Conversions API (server-side InitiateCheckout)">Sent to Meta</th></tr></thead><tbody>'+
+      (L.pages||[]).map(function(p){ return '<tr><td><b>'+esc(p.label)+'</b><div class="b-sub">'+esc(p.path)+'</div></td><td class="n">'+hNum(p.visitors)+'</td><td class="n">'+hNum(p.clicks)+'</td><td class="n">'+hPct(p.rate)+'</td>'+
+        '<td class="n"><b>'+hNum(p.conversions)+'</b></td><td class="n">'+usd(p.payout)+'</td><td class="n">'+hNum(p.metaSent)+(p.metaFailed?' <b style="color:#c0392b">· '+hNum(p.metaFailed)+' failed</b>':'')+'</td></tr>'; }).join("")+
+      '<tr class="hm-tot"><td>All landing pages</td><td class="n">'+hNum(L.visitors)+'</td><td class="n">'+hNum(L.clicks)+'</td><td class="n">'+hPct(L.rate)+'</td><td class="n">'+hNum(L.conversions)+'</td><td class="n">'+usd(L.payout)+'</td><td class="n">'+hNum(L.metaSent)+'</td></tr></tbody></table>';
+  } else if(cur==="sources"){
+    var srcs=(L.sources||[]);
+    body=srcs.length?('<table class="ah-t"><thead><tr><th>Came from</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n">Sales</th><th class="n">Payout</th></tr></thead><tbody>'+
+      srcs.map(function(x){ return '<tr><td><span class="hm-pill '+hSrcKind(x.label)+'">'+esc(x.label)+'</span></td><td class="n">'+hNum(x.visitors)+'</td><td class="n">'+hNum(x.clicks)+'</td><td class="n">'+hPct(x.rate)+'</td><td class="n"><b>'+hNum(x.conversions)+'</b></td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+'</tbody></table>')
+      :'<div class="hm-empty">No landing page visits in this period yet.</div>';
+  } else if(cur==="clicks"){
+    var rc=L.recent||[];
+    var metaTxt=function(m){ return m==="sent"?'<span class="hm-ok">✓ Sent</span>':m==="failed"?'<b style="color:#c0392b">Failed</b>':m==="skipped"?'<span class="amuted" title="Not sent: the visitor opted out (privacy signal) or the Conversions API isn&#39;t set up">Not sent</span>':'<span class="amuted" title="Clicked before server-side tracking was added; Meta only saw it through the browser pixel">Pixel only</span>'; };
+    body=rc.length?('<table class="ah-t"><thead><tr><th>Click (US Eastern)</th><th>Platform</th><th class="ah-ind">Page · age</th><th class="ah-ind">Where</th><th class="n">Meta (server)</th><th class="n">Sale</th></tr></thead><tbody>'+
+      rc.map(function(x){ var when=new Date(x.at).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+        return '<tr><td>'+esc(when)+'</td><td><span class="hm-pill '+hSrcKind(x.platform)+'">'+esc(x.platform)+'</span>'+(x.campaign?'<div class="b-sub">'+esc(x.campaign)+'</div>':'')+'</td><td class="ah-ind">'+esc(x.page==="/your-quotes"?"WhatsApp last step":"Compare page")+(x.age?' · '+esc(x.age):'')+'</td>'+
+          '<td class="ah-ind">'+esc(x.where||"—")+'<div class="b-sub">'+esc(x.device||"")+'</div></td><td class="n">'+metaTxt(x.meta)+'</td>'+
+          '<td class="n">'+(x.converted?'<span class="hm-ok">✓ '+usd(x.converted.payout)+'</span>'+(x.converted.status==="pending"?'<div class="b-sub">pending</div>':''):'<span class="amuted">—</span>')+'</td></tr>'; }).join("")+'</tbody></table>')
+      :'<div class="hm-empty">No partner clicks in this period yet.</div>';
+  } else {
+    var lk=(L.links||[]);
+    body=lk.length?('<table class="ah-t"><thead><tr><th>Spunkstats campaign</th><th class="n">Partner clicks</th><th class="n">Sales</th><th class="n">Sale rate</th><th class="n">Payout</th></tr></thead><tbody>'+
+      lk.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b> <span class="b-sub">· link '+esc(x.link)+'</span><div class="b-sub hm-url">'+esc(x.url)+'</div></td><td class="n">'+hNum(x.clicks)+'</td><td class="n"><b>'+hNum(x.fills)+'</b></td><td class="n">'+(x.clicks?hPct(x.fillRate):'—')+'</td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+
+      '</tbody></table>'+(L.linksUnknown?'<span class="b-sub">'+hNum(L.linksUnknown)+' sale'+(L.linksUnknown===1?'':'s')+' couldn&#39;t be tied to a link.</span>':'')+
+      (lk.some(function(x){ return !x.clicks&&x.fills; })?'<span class="b-sub">Sales with 0 partner clicks came straight to the Spunkstats link, not through our page.</span>':''))
+      :'<div class="hm-empty">No Spunkstats links have clicks or sales in this period.</div>';
+  }
+  /* warnings stay visible; the counting notes fold away */
+  var warn=[], notes=[];
   var hv=(L.hidden||{}).visits||{}, hc=(L.hidden||{}).clicks||{};
   var hidTxt=[["direct","direct or untagged"],["team","from India"],["test","test"],["bots","bots"]].map(function(x){ var v=hv[x[0]]||0, c=hc[x[0]]||0; return (v||c)?(hNum(v)+' visits / '+hNum(c)+' clicks '+x[1]):""; }).filter(Boolean);
   notes.push('Only Meta (Facebook, Instagram, Audience Network) and WhatsApp traffic is counted here.'+(hidTxt.length?' Left out: '+hidTxt.join(' · ')+'.':''));
   var pb=L.postback||{};
-  if(!pb.everReceived) notes.push('<b>No conversions have come in from Spunkstats yet.</b> <a class="ah-a" onclick="homeSpk()">Spunkstats sync (API) →</a>');
-  else notes.push('Last conversion report from the network: '+esc(hAgo(pb.lastAt))+'.'+(pb.unmatched?' '+hNum(pb.unmatched)+' conversion'+(pb.unmatched===1?'':'s')+' ('+usd(pb.unmatchedPayout)+') came back without our click id, so they aren&#39;t tied to a platform: check the postback sends <code>click_id</code>.':'')+' <a class="ah-a" onclick="homePostback()">Postback link</a>');
+  if(!pb.everReceived) warn.push('<b>No sales have come in from Spunkstats yet.</b> <a class="ah-a" onclick="homeSpk()">Spunkstats sync →</a>');
+  else { notes.push('Last sale report from Spunkstats: '+esc(hAgo(pb.lastAt))+'. <a class="ah-a" onclick="homePostback()">Postback link</a>');
+    if(pb.unmatched) notes.push(hNum(pb.unmatched)+' sale'+(pb.unmatched===1?'':'s')+' ('+usd(pb.unmatchedPayout)+') came back without our click id, so they aren&#39;t tied to a platform.'); }
   if(L.metaUntracked) notes.push(hNum(L.metaUntracked)+' click'+(L.metaUntracked===1?' was':'s were')+' made before server-side tracking was added, so Meta only saw them through the browser pixel.');
-  if(L.metaFailed) notes.push('<b>'+hNum(L.metaFailed)+' click'+(L.metaFailed===1?' was':'s were')+' refused by Meta</b>: check the Conversions API token.');
+  if(L.metaFailed) warn.push('<b>'+hNum(L.metaFailed)+' click'+(L.metaFailed===1?' was':'s were')+' refused by Meta</b>: check the Conversions API token.');
   if(L.untagged) notes.push('Some Meta traffic has no placement tag, so it can&#39;t be split into Facebook and Instagram. Add <code>utm_source={{site_source_name}}</code> to the ad&#39;s URL parameters.');
-  var rc=L.recent||[];
-  var metaTxt=function(m){ return m==="sent"?'<span style="color:#1a8f4c;font-weight:700">✓ Sent</span>':m==="failed"?'<b style="color:#c0392b">Failed</b>':m==="skipped"?'<span class="amuted" title="Not sent: the visitor opted out (privacy signal) or the Conversions API isn&#39;t set up">Not sent</span>':'<span class="amuted" title="Clicked before server-side tracking was added; Meta only saw it through the browser pixel">Pixel only</span>'; };
-  var recent=rc.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Click (US Eastern)</th><th>Platform</th><th class="ah-ind">Page · age</th><th class="ah-ind">Where</th><th class="n">Meta (server)</th><th class="n">Converted</th></tr></thead><tbody>'+
-    rc.map(function(x){ var t=new Date(x.at); var when=t.toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
-      return '<tr><td>'+esc(when)+'</td><td><b>'+esc(x.platform)+'</b>'+(x.campaign?'<br><span class="amuted">'+esc(x.campaign)+'</span>':'')+'</td><td class="ah-ind">'+esc(x.page==="/your-quotes"?"WhatsApp last step":"Compare page")+(x.age?' · '+esc(x.age):'')+'</td>'+
-        '<td class="ah-ind">'+esc(x.where||"—")+'<br><span class="amuted">'+esc(x.device||"")+'</span></td><td class="n">'+metaTxt(x.meta)+'</td>'+
-        '<td class="n">'+(x.converted?'<span style="color:#1a8f4c;font-weight:700">✓ '+usd(x.converted.payout)+'</span>'+(x.converted.status==="pending"?'<br><span class="amuted">pending</span>':''):'<span class="amuted">—</span>')+'</td></tr>'; }).join("")+'</tbody></table>'):'';
-  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Landing page clicks</span><span style="display:flex;gap:14px;align-items:center"><button type="button" class="btn-primary" style="padding:6px 12px;font-size:.8rem" onclick="homeSpk()">Spunkstats sync</button><a class="ah-a" href="/admin/leads">All clicks →</a></span></div>'+
-    pages+links+sources+(rc.length?'<div class="ah-row" style="margin-top:16px"><span class="b-lbl">Each click</span></div>'+recent:'')+(notes.length?'<span class="b-sub" style="display:block;margin-top:10px">'+notes.join('<br>')+'</span>':'')+'</div>';
+  return '<div class="b span4"><div class="ah-row"><span class="b-lbl">Breakdown</span><span class="hm-acts"><button type="button" class="pl-btn ghost sm" onclick="homeSpk()">Spunkstats sync</button><a class="ah-a" href="/admin/leads">All clicks →</a></span></div>'+
+    '<div class="hm-tabs">'+tabs.map(function(t){ return '<button class="'+(cur===t[0]?"on":"")+'" onclick="homeBk(&quot;'+t[0]+'&quot;)">'+t[1]+'</button>'; }).join("")+'</div>'+
+    '<div class="hm-scroll">'+body+'</div>'+
+    (warn.length?'<div class="hm-warn">'+warn.join('<br>')+'</div>':'')+
+    '<details class="hm-notes"><summary>How these are counted</summary><div>'+notes.join('<br>')+'</div></details></div>';
 }
 /* Spunkstats API sync: our server reads the Spunkstats conversion log every 10 minutes (offers.js spkSync).
    The user pastes their Spunkstats user ID and API key here (Security & API page in Spunkstats); the key is never shown again. */
@@ -33599,20 +33727,23 @@ function homeOffersHtml(j){
   return '<div class="b span2"><div class="ah-row"><span class="b-lbl">Top partner offers</span><a class="ah-a" href="/admin/leads">All clicks →</a></div>'+body+'</div>';
 }
 function homeCampaignsHtml(j){
-  var c=j.campaigns||[];
-  var body=c.length?('<table class="ah-t"><thead><tr><th>Ad campaign / creative</th><th class="n">Started</th><th class="n">Leads</th><th class="n">Clicks</th></tr></thead><tbody>'+
-    c.map(function(x){ return '<tr><td><b>'+esc(x.campaign||"(no campaign tag)")+'</b>'+(x.creative?'<br><span class="amuted">'+esc(x.creative)+'</span>':'')+'</td>'+
-      '<td class="n">'+hNum(x.started)+'</td><td class="n"><b>'+hNum(x.leads)+'</b></td><td class="n">'+hNum(x.clicks)+'</td></tr>'; }).join("")+'</tbody></table>')
-    :'<span class="b-sub">No tagged ad traffic yet. Ads need utm_campaign and utm_content on their links to show here.</span>';
-  return '<div class="b span2"><div class="ah-row"><span class="b-lbl">Which ads bring leads</span><a class="ah-a" onclick="showTab(&#39;analytics&#39;);asetGo(&#39;ads&#39;)">Ads &amp; creatives →</a></div>'+body+'</div>';
+  var c=j.campaigns||[], ours=c.some(function(x){ return x.started||x.leads; });
+  var nm=function(v,pre){ v=String(v||""); return /^[0-9]{6,}$/.test(v)?'<span class="srf-camp" data-id="'+esc(v)+'">'+pre+esc(v)+'</span>':esc(v); };
+  var body=c.length?('<table class="ah-t"><thead><tr><th>Meta campaign · ad</th>'+(ours?'<th class="n">Form starts</th><th class="n">Our leads</th>':'')+'<th class="n">Partner clicks</th></tr></thead><tbody>'+
+    c.map(function(x){ return '<tr><td><b>'+(x.campaign?nm(x.campaign,"campaign "):"(no campaign tag)")+'</b>'+(x.creative?'<div class="b-sub">'+(/^[0-9]{6,}$/.test(String(x.creative))?'ad '+esc(x.creative):esc(x.creative))+'</div>':'')+'</td>'+
+      (ours?'<td class="n">'+hNum(x.started)+'</td><td class="n">'+hNum(x.leads)+'</td>':'')+'<td class="n"><b>'+hNum(x.clicks)+'</b></td></tr>'; }).join("")+'</tbody></table>')
+    :'<div class="hm-empty">No tagged ad traffic yet. Ads need utm_campaign and utm_content on their links to show here.</div>';
+  if(c.some(function(x){ return /^[0-9]{6,}$/.test(String(x.campaign||"")); })) setTimeout(homeCampNames,0);
+  return '<div class="b span2"><div class="ah-row"><span class="b-lbl">Which ads bring partner clicks</span><a class="ah-a" href="/admin/meta">Meta Ads →</a></div>'+body+'</div>';
 }
 function homeStatesHtml(j){
-  var st=j.states||[], v=j.verticals||[];
-  var max=1; st.forEach(function(x){ max=Math.max(max,x.leads); });
-  var sBody=st.length?st.map(function(x){ return '<div class="ah-st"><b>'+esc(x.state)+'</b><span class="ah-bar"><i style="width:'+Math.round(x.leads/max*100)+'%"></i></span><span>'+hNum(x.leads)+'</span></div>'; }).join("")
-    :'<span class="b-sub">No leads with a state yet.</span>';
-  var vBody=v.length?('<div class="ah-vs">'+v.map(function(x){ return '<span><b>'+esc(x.label||x.key)+'</b> '+hNum(x.leads)+' leads · '+hNum(x.clicks)+' clicks</span>'; }).join("")+'</div>'):"";
-  return '<div class="b span2"><span class="b-lbl">Where leads come from</span>'+sBody+vBody+'</div>';
+  var fl=((j.landing||{}).fills||[]), m={}, n=0;
+  fl.forEach(function(f){ var w=String(f.where||"").split(",")[0].trim()||"Unknown"; if(w==="US") w="US (state unknown)"; if(!m[w]) m[w]={n:0,pay:0}; m[w].n++; m[w].pay+=Number(f.payout||0); n++; });
+  var st=Object.keys(m).map(function(k){ return {state:k,n:m[k].n,pay:m[k].pay}; }).sort(function(a,b){ return b.n-a.n; });
+  var max=1; st.forEach(function(x){ max=Math.max(max,x.n); });
+  var body=st.length?st.map(function(x){ return '<div class="ah-st w"><b>'+esc(x.state)+'</b><span class="ah-bar"><i style="width:'+Math.round(x.n/max*100)+'%"></i></span><span>'+hNum(x.n)+' · '+hUsd(x.pay)+'</span></div>'; }).join("")
+    :'<div class="hm-empty">No sales '+esc(j.title||"in this period")+' yet.</div>';
+  return '<div class="b span2"><div class="ah-row"><span class="b-lbl">Where sales come from</span>'+(n?'<span class="b-sub">'+hNum(n)+' sale'+(n===1?'':'s')+'</span>':'')+'</div>'+body+'</div>';
 }
 function homeActivityHtml(j){
   var a=j.activity||[];
