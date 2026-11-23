@@ -33428,6 +33428,15 @@ function hAgo(iso){
   var s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000);
   if(s<60) return "just now"; if(s<3600) return Math.floor(s/60)+"m ago"; if(s<86400) return Math.floor(s/3600)+"h ago"; return Math.floor(s/86400)+"d ago";
 }
+/* Meta campaign names for the "Each form fill" list (the click only carries the campaign id); one lookup, kept 10 minutes */
+var HOME_CAMP={at:0,names:null,busy:false};
+async function homeCampNames(){
+  var put=function(){ document.querySelectorAll(".srf-camp").forEach(function(el){ var n=HOME_CAMP.names&&HOME_CAMP.names[el.getAttribute("data-id")]; if(n){ el.textContent=n; el.title=el.getAttribute("data-id"); } }); };
+  if(HOME_CAMP.names&&Date.now()-HOME_CAMP.at<600000) return put();
+  if(HOME_CAMP.busy) return; HOME_CAMP.busy=true;
+  try{ var r=await fetch("/api/admin/meta/list?level=campaigns&preset=today",{credentials:"same-origin"}); var j=await r.json();
+    if(j&&j.ok){ HOME_CAMP.names={}; (j.items||[]).forEach(function(c){ HOME_CAMP.names[c.id]=c.name; }); HOME_CAMP.at=Date.now(); put(); } }catch(e){} finally{ HOME_CAMP.busy=false; }
+}
 function homeHtml(j){
   var k=j.kpi||{}, p=j.prev||{}, ra=j.rates||{};
   var prevTxt=j.prevLabel||"vs the period before";
@@ -33484,6 +33493,22 @@ function homeLandingHtml(j){
   var links=lk.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Spunkstats campaign</th><th class="n">Partner clicks</th><th class="n">Form fills</th><th class="n">Fill rate</th><th class="n">Payout</th></tr></thead><tbody>'+
     lk.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b> <span class="b-sub" style="display:inline">· link '+esc(x.link)+'</span><div class="b-sub">'+esc(x.url)+'</div></td><td class="n">'+hNum(x.clicks)+'</td><td class="n"><b>'+hNum(x.fills)+'</b></td><td class="n">'+(x.clicks?hPct(x.fillRate):'—')+'</td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+
     '</tbody></table>'+(L.linksUnknown?'<span class="b-sub">'+hNum(L.linksUnknown)+' form fill'+(L.linksUnknown===1?'':'s')+' couldn&#39;t be tied to link a or b.</span>':'')):'';
+  /* EACH FORM FILL, with date and time (owner, 2026-11-23: "I got another sale, where did it come from? this looks
+     confusing"). Follows the Home date filter. "Partner clicks 0, form fills 1" on a row above means a fill like the
+     ones marked "straight to the link": someone opened the Spunkstats link without tapping on our page. */
+  var fl=(L.fills||[]), LKN={a:"Facebook / Meta (a)",b:"WhatsApp (b)",c1:"/compare-car-rates (c1)","?":"unknown link"};
+  var tIn=function(iso){ try{ return new Date(iso).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true}); }catch(e){ return iso; } };
+  var tUs=function(iso){ try{ return new Date(iso).toLocaleString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } };
+  links+='<div class="submini" style="margin:18px 0 6px">Each form fill <span class="amuted" style="text-transform:none;letter-spacing:0;font-weight:400">· '+esc(j.title||"")+' · newest first</span></div>'+
+    (fl.length?('<table class="ah-t"><thead><tr><th>When (India)</th><th>US Eastern</th><th>Spunkstats link</th><th>Came from</th><th>Page · age</th><th>Where</th><th class="n">Payout</th></tr></thead><tbody>'+
+      fl.map(function(f){
+        var from=f.viaPage
+          ? ('<b>'+esc(f.platform||"Untagged visit")+'</b>'+(f.campaignId&&/^[0-9]{6,}$/.test(f.campaignId)?'<div class="b-sub">campaign <span class="srf-camp" data-id="'+esc(f.campaignId)+'">'+esc(f.campaignId)+'</span>'+(f.adId?' · ad '+esc(f.adId):'')+'</div>':''))
+          : '<b>Straight to the link</b><div class="b-sub">opened the Spunkstats link directly, not through our page'+(f.clickedAt?' · clicked '+esc(f.clickedAt):'')+'</div>';
+        return '<tr><td><b>'+esc(tIn(f.at))+'</b></td><td>'+esc(tUs(f.at))+'</td><td>'+esc(LKN[f.link]||f.link)+'</td><td>'+from+'</td><td>'+(f.viaPage?esc(f.page)+(f.age?' · '+esc(f.age):''):'<span class="amuted">—</span>')+'</td><td>'+esc(f.where||"")+(f.device?'<div class="b-sub">'+esc(f.device)+'</div>':'')+'</td><td class="n"><b>'+usd(f.payout)+'</b>'+(f.status&&f.status!=="approved"?'<div class="b-sub">'+esc(f.status)+'</div>':'')+'</td></tr>';
+      }).join("")+'</tbody></table>'+(fl.length>=50?'<span class="b-sub">Showing the latest 50.</span>':''))
+      :'<span class="b-sub">No form fills in this period.</span>');
+  if(fl.some(function(f){ return f.campaignId; })) setTimeout(homeCampNames,0);
   var srcs=(L.sources||[]);
   var sources=srcs.length?('<table class="ah-t" style="margin-top:14px"><thead><tr><th>Came from</th><th class="n">Visitors</th><th class="n">Partner clicks</th><th class="n">Click rate</th><th class="n">Conversions</th><th class="n">Payout</th></tr></thead><tbody>'+
     srcs.map(function(x){ return '<tr><td><b>'+esc(x.label)+'</b></td><td class="n">'+hNum(x.visitors)+'</td><td class="n"><b>'+hNum(x.clicks)+'</b></td><td class="n">'+hPct(x.rate)+'</td><td class="n"><b>'+hNum(x.conversions)+'</b></td><td class="n">'+usd(x.payout)+'</td></tr>'; }).join("")+'</tbody></table>')
