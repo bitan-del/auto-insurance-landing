@@ -361,6 +361,13 @@ await t("an opt-out is remembered: a later file without the flag can't bring tha
   const r = await scanUp("name=later.csv", "email\nbob@ex.com\nnew1@ex.com\n"); assert.ok(r.ok, r.error);
   assert.equal(r.scan.held.total, 1); assert.equal(r.scan.held.earlier, 1); assert.equal(r.scan.held.UNSUB, 1); assert.equal(r.scan.ready, 1);
   const o = await get("/api/admin/meta/audience-overview"); assert.ok(o.ledger.held >= 3, "bob, dan, gus remembered"); });
+await t("start over frees the scan; a scan with nobody new is freed after its push attempt", async () => {
+  const a = await scanUp("name=x.csv", "email\nfree1@ex.com\n"); assert.ok(a.ok, a.error);
+  assert.ok((await post("/api/admin/meta/audience-scan-drop", { scan: a.scan.id })).ok);
+  assert.match((await get("/api/admin/meta/audience-scan?id=" + a.scan.id)).error, /expired/);
+  const b = await scanUp("name=y.csv", "email\nbob@ex.com\n"); assert.equal(b.scan.ready, 0);
+  assert.match((await post("/api/admin/meta/audience-push", { scan: b.scan.id, confirm: true })).error, /Nobody new/);
+  assert.match((await get("/api/admin/meta/audience-scan?id=" + b.scan.id)).error, /expired/); });
 await t("scan refuses: zip without CSVs, an Excel file, a CSV with no email or phone", async () => {
   assert.match((await scanUp("name=x.zip", makeZip([{ name: "notes.pdf", data: "x" }]))).error, /no \.csv files/);
   assert.match((await scanUp("name=book.xlsx", makeZip([{ name: "[Content_Types].xml", data: "<x/>" }, { name: "xl/sheet.xml", data: "<x/>" }]))).error, /Excel/);

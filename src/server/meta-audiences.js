@@ -260,6 +260,9 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
   function newScan(source) {
     for (const [id, s] of SCANS) if (Date.now() - s.touched > SCAN_TTL) SCANS.delete(id);
     while (SCANS.size >= MAX_SCANS) SCANS.delete(SCANS.keys().next().value);
+    /* memory: scans waiting for a push hold everyone in them; keep their total under MAX_PEOPLE (oldest dropped first) */
+    let total = 0; for (const s of SCANS.values()) total += s.people.size;
+    while (SCANS.size && total > MAX_PEOPLE) { const [id, s] = SCANS.entries().next().value; total -= s.people.size; SCANS.delete(id); }
     const s = { id: rid("sc_"), source, created: new Date().toISOString(), touched: Date.now(), files: [], people: new Map(), held: new Map(), rows: 0, noId: 0, repeats: 0, uploads: new Map() };
     SCANS.set(s.id, s);
     return s;
@@ -465,7 +468,7 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
     const groups = targets.map(() => []);
     const r = await selectPeople(s, o, (key, rec, h) => { groups[pick(h, targets.length)].push(rec); });
     rememberHeld(s);                                     // even when nothing is sent: an opt-out is worth keeping
-    if (!r.ready) throw new AudError("Nobody new to send: everyone here is held back or already sent.");
+    if (!r.ready) { SCANS.delete(s.id); throw new AudError("Nobody new to send: everyone here is held back or already sent."); }
     const slots = KEYS.map((k, i) => i).filter((i) => r.cover[KEYS[i]] > 0);
     const schema = slots.map((i) => KEYS[i]);
     const push = { id: rid("ap_"), source, label: [...new Set(s.files.map((f) => f.name.split(" › ")[0]))].join(", ").slice(0, 300), created: new Date().toISOString(), state: "queued",
@@ -604,7 +607,7 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
     }
 
     /* admin */
-    const ADMIN = ["audiences", "audience-users", "audience-jobs", "audience-overview", "audience-set", "audience-scan", "audience-push", "audience-pushes", "audience-key"];
+    const ADMIN = ["audiences", "audience-users", "audience-jobs", "audience-overview", "audience-set", "audience-scan", "audience-scan-drop", "audience-push", "audience-pushes", "audience-key"];
     if (!pathname.startsWith("/api/admin/meta/")) return false;
     const route = pathname.slice("/api/admin/meta/".length);
     if (!ADMIN.includes(route)) return false;
@@ -644,6 +647,7 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
           log({ action: "audience_set", id: "", name: "audience set", level: "audience", ip, before: c, after: next, ok: true });
           return ok(await overview()), true;
         }
+        if (route === "audience-scan-drop") { SCANS.delete(String(b.scan || "")); return ok({ ok: true }), true; }
         if (route === "audience-push") {
           if (b.confirm !== true) throw new AudError("Please confirm first.");
           const s = SCANS.get(String(b.scan || ""));

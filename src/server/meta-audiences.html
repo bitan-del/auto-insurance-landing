@@ -345,7 +345,7 @@ function renderCheck(){
     '<button onclick="clearScan()">Start over</button><button class="primary" '+(canPush?"":"disabled")+' onclick="confirmPush()">Push '+num(s.ready)+' '+(s.ready===1?"person":"people")+' to Meta</button></div>';
   $("n2").className="num"+(s.ready?" done":"");
 }
-window.clearScan=function(){ S.scan=null; S.scanId=""; S.items=S.items.filter(function(x){return x.state==="uploading"||x.state==="reading";}); renderFiles(); renderCheck(); };
+window.clearScan=function(){ if(S.scanId) post("audience-scan-drop",{scan:S.scanId}).catch(function(){}); S.scan=null; S.scanId=""; S.items=S.items.filter(function(x){return x.state==="uploading"||x.state==="reading";}); renderFiles(); renderCheck(); };
 window.confirmPush=function(){
   var s=S.scan;
   modal('<h2>Add '+num(s.ready)+' people to Meta?</h2><div class="muted">'+(s.split.length>1?"Split across "+s.split.length+" audiences: ":"Into ")+
