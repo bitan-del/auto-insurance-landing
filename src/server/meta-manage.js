@@ -41,6 +41,53 @@ const isId = (v) => /^\d{1,25}$/.test(String(v || ""));
 
 class MetaError extends Error {}
 
+/* ---------- customer-list audiences: Meta's normalisation, then SHA-256 ----------
+   Meta matches people only if each value is normalised exactly as it asks before hashing: email trimmed + lowercase;
+   phone digits only with country code (a 10-digit US number gets the 1); names and city lowercase letters only (UTF-8 kept,
+   no spaces or punctuation); state the 2-letter code; US ZIP the first 5 digits (a 4-digit one lost its leading zero);
+   country the 2-letter code. A value that is already a SHA-256 hash passes through. Empty stays empty. */
+const AUD_COLUMNS = { email: "EMAIL", em: "EMAIL", e_mail: "EMAIL", phone: "PHONE", ph: "PHONE", fn: "FN", first_name: "FN", firstname: "FN",
+  ln: "LN", last_name: "LN", lastname: "LN", ct: "CT", city: "CT", st: "ST", state: "ST", zip: "ZIP", zp: "ZIP", postal: "ZIP", postcode: "ZIP",
+  postal_code: "ZIP", zip_code: "ZIP", country: "COUNTRY" };
+const US_STATES = { alabama: "al", alaska: "ak", arizona: "az", arkansas: "ar", california: "ca", colorado: "co", connecticut: "ct", delaware: "de",
+  "district of columbia": "dc", florida: "fl", georgia: "ga", hawaii: "hi", idaho: "id", illinois: "il", indiana: "in", iowa: "ia", kansas: "ks",
+  kentucky: "ky", louisiana: "la", maine: "me", maryland: "md", massachusetts: "ma", michigan: "mi", minnesota: "mn", mississippi: "ms",
+  missouri: "mo", montana: "mt", nebraska: "ne", nevada: "nv", "new hampshire": "nh", "new jersey": "nj", "new mexico": "nm", "new york": "ny",
+  "north carolina": "nc", "north dakota": "nd", ohio: "oh", oklahoma: "ok", oregon: "or", pennsylvania: "pa", "puerto rico": "pr",
+  "rhode island": "ri", "south carolina": "sc", "south dakota": "sd", tennessee: "tn", texas: "tx", utah: "ut", vermont: "vt", virginia: "va",
+  washington: "wa", "west virginia": "wv", wisconsin: "wi", wyoming: "wy" };
+const HEX64 = /^[a-f0-9]{64}$/;
+const sha256 = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+export function normAudience(key, raw) {
+  let v = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (!v) return "";
+  if (HEX64.test(v)) return v;
+  switch (key) {
+    case "EMAIL": return /^[^@\s,;]+@[^@\s,;]+\.[a-z]{2,}$/.test(v) ? v : "";
+    case "PHONE": { let d = v.replace(/\D/g, "").replace(/^0+/, ""); if (d.length === 10) d = "1" + d; return d.length >= 8 && d.length <= 15 ? d : ""; }
+    case "FN": case "LN": case "CT": return v.normalize("NFC").replace(/[^\p{L}]/gu, "");
+    case "ST": { const s = v.replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim(); return /^[a-z]{2}$/.test(s) ? s : (US_STATES[s] || s.replace(/ /g, "")); }
+    case "ZIP": { const z = v.replace(/[\s-]/g, ""); if (!/^\d+$/.test(z)) return z; const d = z.length === 4 ? "0" + z : z; return d.length >= 5 ? d.slice(0, 5) : ""; }
+    case "COUNTRY": { const c = v.replace(/[^a-z]/g, ""); return c.length === 2 ? c : (c === "usa" || c === "unitedstates" ? "us" : ""); }
+  }
+  return "";
+}
+const hashAud = (v) => (!v ? "" : HEX64.test(v) ? v : sha256(v));
+/* RFC 4180 CSV: quoted fields, doubled quotes, CRLF or LF; blank lines dropped */
+export function parseCsv(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); f = ""; if (row.length > 1 || row[0] !== "") rows.push(row); row = []; }
+    else f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); if (row.length > 1 || row[0] !== "") rows.push(row); }
+  return rows;
+}
+
 /* ---------- Gemini, for AI suggestions ----------
    Owner, 2026-11-23: "use the latest google model which is best for reasoning". Default gemini-4-neon (Google's newest, released
    18 Nov 2026, listed by the live key's ListModels) at thinkingLevel "high" (Gemini 4 needs thinkingLevel; thinking can't be off).
@@ -578,6 +625,82 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
     return { ok: true, videoId: r.id };
   }
 
+  /* CUSTOMER-LIST AUDIENCES (owner, 2026-11-23: "upload the [email openers] data in the custom audience using our api", added
+     to the existing meta_audience_part1-4.csv audiences). POST a CSV in Meta's customer-list layout (headers email, phone, fn,
+     ln, ct, st, zip, country; plain or already hashed): every value is normalised as Meta asks and SHA-256 hashed HERE, so
+     Meta only ever receives hashes. Duplicate rows and columns empty on every row are dropped. Rows go to /{audience}/users
+     in batches of 10,000 (Meta's per-call limit) as one upload session, in the background; GET audience-jobs reports progress.
+     Adding never removes anyone; a failed run can be resumed with from=<batch>. */
+  const AUD_JOBS = new Map();
+  const AUD_BATCH = 10000;
+  const pubJob = (j) => ({ id: j.id, audienceId: j.audienceId, audienceName: j.audienceName, state: j.state, rows: j.rows, skipped: j.skipped,
+    schema: j.schema, batches: j.batches, done: j.done, received: j.received, invalid: j.invalid, started: j.started, finished: j.finished || "", error: j.error });
+  async function audiences() {
+    const a = await account();
+    const rows = await all(a.id + "/customaudiences", { fields: "id,name,subtype,approximate_count_lower_bound,approximate_count_upper_bound,operation_status,delivery_status,customer_file_source,time_updated" });
+    return rows.map((r) => ({ id: r.id, name: r.name, subtype: r.subtype || "", sizeLow: r.approximate_count_lower_bound ?? null, sizeHigh: r.approximate_count_upper_bound ?? null,
+      operation: (r.operation_status || {}).description || "", delivery: (r.delivery_status || {}).description || "", source: r.customer_file_source || "", updated: r.time_updated || null }));
+  }
+  async function addAudienceUsers(req, id, confirmed, from, ip) {
+    if (!confirmed) throw new MetaError("Please confirm first.");
+    if (!isId(id)) throw new MetaError("Pick an audience.");
+    const a = await account();
+    let aud; try { aud = await call("GET", id, { fields: "id,name,account_id,subtype" }); } catch { throw new MetaError("Couldn't find that audience on Meta."); }
+    if (String(aud.account_id || "").replace(/^act_/, "") !== String(a.account_id || a.id || "").replace(/^act_/, "")) throw new MetaError("That audience belongs to a different ad account.");
+    if (aud.subtype && aud.subtype !== "CUSTOM") throw new MetaError("Only customer-list audiences take uploaded people (this one is " + aud.subtype + ").");
+    for (const j of AUD_JOBS.values()) if (j.audienceId === id && j.state === "running") throw new MetaError("An upload to this audience is still running.");
+    const max = 60 * 1024 * 1024, chunks = []; let size = 0;
+    await new Promise((resolve, reject) => {
+      req.on("data", (c) => { size += c.length; if (size > max) { reject(new MetaError("File is too large (max 60 MB); split it.")); req.destroy(); } else chunks.push(c); });
+      req.on("end", resolve); req.on("error", reject);
+    });
+    const rows = parseCsv(Buffer.concat(chunks).toString("utf8").replace(/^﻿/, ""));
+    const head = (rows.shift() || []).map((h) => h.trim().toLowerCase().replace(/[\s-]+/g, "_"));
+    const cols = []; const seen = new Set();
+    head.forEach((h, i) => { const k = AUD_COLUMNS[h]; if (k && !seen.has(k)) { seen.add(k); cols.push({ i, k }); } });
+    if (!seen.has("EMAIL") && !seen.has("PHONE")) throw new MetaError("The file needs an email or phone column (Meta's customer-list headers: email, phone, fn, ln, ct, st, zip, country).");
+    const data = [], dup = new Set(); let skipped = 0;
+    for (const r of rows) {
+      const vals = cols.map((c) => normAudience(c.k, r[c.i]));
+      if (!cols.some((c, j) => (c.k === "EMAIL" || c.k === "PHONE") && vals[j])) { skipped++; continue; }
+      const key = vals.join("|"); if (dup.has(key)) { skipped++; continue; } dup.add(key);
+      data.push(vals);
+    }
+    if (!data.length) throw new MetaError("No usable rows: each row needs a valid email or phone.");
+    const keep = cols.map((c, j) => data.some((v) => v[j]));            // a column empty on every row adds nothing
+    const schema = cols.filter((c, j) => keep[j]).map((c) => c.k);
+    const packed = data.map((v) => v.filter((x, j) => keep[j]));
+    const batches = Math.ceil(packed.length / AUD_BATCH), start = Math.min(Math.max(1, Math.floor(from) || 1), batches);
+    const job = { id: "aj_" + crypto.randomBytes(6).toString("hex"), audienceId: aud.id || id, audienceName: aud.name || "", state: "running", rows: packed.length, skipped,
+      schema, batches, done: start - 1, received: 0, invalid: 0, started: new Date().toISOString(), error: "" };
+    AUD_JOBS.set(job.id, job);
+    if (AUD_JOBS.size > 50) AUD_JOBS.delete(AUD_JOBS.keys().next().value);
+    runAudienceJob(job, packed, ip);
+    return { ok: true, job: pubJob(job) };
+  }
+  async function runAudienceJob(job, packed, ip) {
+    const sessionId = crypto.randomInt(1, 2 ** 47);
+    const wait = Number(process.env.META_AUDIENCE_RETRY_MS || 2000);
+    const transient = /unknown error|unexpected|temporar|try again|too many|rate limit|request limit|timed? ?out|couldn't reach meta|http 5\d\d/i;
+    try {
+      for (let b = job.done; b < job.batches; b++) {
+        const data = packed.slice(b * AUD_BATCH, (b + 1) * AUD_BATCH).map((v) => v.map(hashAud));
+        const params = { payload: { schema: job.schema, data },
+          session: { session_id: sessionId, batch_seq: b + 1, last_batch_flag: b === job.batches - 1, estimated_num_total: job.rows } };
+        let r;
+        for (let t = 1; ; t++) {
+          try { r = await call("POST", job.audienceId + "/users", params); break; }
+          catch (e) { if (t >= 5 || !transient.test(e.message)) throw e; await new Promise((ok) => setTimeout(ok, wait * 2 ** (t - 1))); }
+        }
+        job.done = b + 1; job.received += Number(r.num_received || 0); job.invalid += Number(r.num_invalid_entries || 0);
+      }
+      job.state = "done";
+    } catch (e) { job.state = "failed"; job.error = e.message + " (stopped after batch " + job.done + " of " + job.batches + "; resume with from=" + (job.done + 1) + ")"; }
+    job.finished = new Date().toISOString();
+    log({ action: "audience_add_users", id: job.audienceId, name: job.audienceName, level: "audience", ip, before: null,
+      after: { rows: job.rows, skipped: job.skipped, schema: job.schema, batches: job.done + "/" + job.batches, received: job.received, invalid: job.invalid }, ok: job.state === "done", error: job.error });
+  }
+
   async function createAd(b, ip) {
     if (b.confirm !== true) throw new MetaError("Please confirm first.");
     const a = await account();
@@ -762,6 +885,9 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
         return ok({ ok: true, items: rows }), true;
       }
       if (method === "POST" && route === "upload") return ok(await upload(req, q.get("kind") === "video" ? "video" : "image", q.get("name") || "")), true;
+      if (method === "GET" && route === "audiences") return ok({ ok: true, items: await audiences() }), true;
+      if (method === "GET" && route === "audience-jobs") return ok({ ok: true, items: [...AUD_JOBS.values()].reverse().map(pubJob) }), true;
+      if (method === "POST" && route === "audience-users") return ok(await addAudienceUsers(req, q.get("id") || "", q.get("confirm") === "1", Number(q.get("from") || 1), ip)), true;
       if (method === "POST") {
         const b = await readJson(req);
         if (route === "action") return ok(await act(b, ip)), true;

@@ -28,7 +28,12 @@ const objs = {
   "224": { type: "adset", id: "224", account_id: ACC, campaign_id: "113", name: "US – Broad traffic", status: "ACTIVE", effective_status: "ACTIVE", optimization_goal: "LINK_CLICKS", billing_event: "IMPRESSIONS", promoted_object: null, targeting: { geo_locations: { countries: ["US"] } }, ins: "tapsOnly" },
   "112": { type: "campaign", id: "112", account_id: ACC, name: "SRF – Old WhatsApp", status: "PAUSED", effective_status: "PAUSED", objective: "OUTCOME_ENGAGEMENT", special_ad_categories: [] },
   "999": { type: "campaign", id: "999", account_id: "7777777", name: "Someone else's", status: "PAUSED" },
+  "6001": { type: "audience", id: "6001", account_id: ACC, name: "meta_audience_part1.csv", subtype: "CUSTOM" },
+  "6002": { type: "audience", id: "6002", account_id: ACC, name: "Site visitors", subtype: "WEBSITE" },
+  "6009": { type: "audience", id: "6009", account_id: "7777777", name: "Someone else's list", subtype: "CUSTOM" },
 };
+const audUsers = [];            // every /{audience}/users call: { id, payload, session }
+let audFailOnce = false;
 const calls = [];
 let seq = 5000;
 const ins = { data: [{ spend: "41.20", impressions: "9100", reach: "7000", clicks: "180", inline_link_clicks: "120", ctr: "1.98", cpc: "0.34", cpm: "4.5", actions: [{ action_type: "offsite_conversion.fb_pixel_custom", value: "9" }, { action_type: "lead", value: "1" }, { action_type: "offsite_conversion.fb_pixel_lead", value: "1" }, { action_type: "onsite_web_lead", value: "1" }, { action_type: "offsite_lead_add_20_s_calls", value: "1" }] }] };
@@ -63,6 +68,8 @@ const graph = http.createServer(async (req, res) => {
       const tr = JSON.parse(u.searchParams.get("time_range") || "{}");
       return j(200, { data: [{ date_start: tr.since, hourly_stats_aggregated_by_advertiser_time_zone: "00:00:00 - 00:59:59", spend: "12.50", impressions: "300", inline_link_clicks: "4", actions: [{ action_type: "landing_page_view", value: "3" }, { action_type: "offsite_conversion.fb_pixel_lead", value: "1" }] }] });
     }
+    if (p === `act_${ACC}/customaudiences`) return j(200, { data: [{ id: "6001", name: "meta_audience_part1.csv", subtype: "CUSTOM", approximate_count_lower_bound: 233200, approximate_count_upper_bound: 274300,
+      operation_status: { code: 200, description: "Normal" }, delivery_status: { code: 200, description: "This audience is ready for use." }, customer_file_source: "USER_PROVIDED_ONLY", time_updated: 1795600000 }] });
     const lists = { campaigns: "campaign", adsets: "adset", ads: "ad" };
     if (seg.length === 2 && lists[seg[1]]) {
       const owner = seg[0], kind = lists[seg[1]];
@@ -89,6 +96,12 @@ const graph = http.createServer(async (req, res) => {
     if (seg[1] === "copies") return j(200, { copied_campaign_id: String(++seq) });
     if (p === `act_${ACC}/adimages`) { assert.ok(form.bytes && form.bytes.length > 10, "image bytes sent"); return j(200, { images: { [form.name]: { hash: "abc123hash", url: "https://example.com/i.jpg" } } }); }
     if (p === `act_${ACC}/advideos`) return j(200, { id: "77001" });
+    if (seg[1] === "users" && objs[seg[0]] && objs[seg[0]].type === "audience") {
+      if (audFailOnce) { audFailOnce = false; return j(500, { error: { message: "An unknown error occurred", code: 1 } }); }
+      const payload = JSON.parse(form.payload), session = JSON.parse(form.session);
+      audUsers.push({ id: seg[0], payload, session });
+      return j(200, { audience_id: seg[0], session_id: String(session.session_id), num_received: payload.data.length, num_invalid_entries: 0, invalid_entry_samples: {} });
+    }
     for (const [k, t] of [["campaigns", "campaign"], ["adsets", "adset"], ["adcreatives", "creative"], ["ads", "ad"]]) {
       if (p === `act_${ACC}/${k}`) {
         if (k === "adsets" && form.targeting && JSON.parse(form.targeting).genders && JSON.parse(form.targeting).genders.length) return j(400, { error: { message: "x", error_user_msg: "Gender targeting isn't available for Special Ad Categories." } });
@@ -110,7 +123,7 @@ await new Promise((r) => graph.listen(GPORT, r));
 const dataDir = mkdtempSync(path.join(tmpdir(), "metamgr-"));
 const srv = spawn(process.execPath, ["server.js"], { cwd: path.join(ROOT, "src/server"), stdio: ["ignore", "pipe", "pipe"],
   env: { ...process.env, DATA_DIR: dataDir, PORT: String(SPORT), ADMIN_USER: "admin", ADMIN_PASS: KEY, META_PIXEL_ID: "1111111111111111", META_CAPI_TOKEN: "", LITESTREAM_BUCKET: "",
-    META_ADS_TOKEN: "good_token", META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0`, GEMINI_BASE: `http://127.0.0.1:${GPORT}`, GEMINI_API_KEY: "test_gemini" } });
+    META_ADS_TOKEN: "good_token", META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0`, GEMINI_BASE: `http://127.0.0.1:${GPORT}`, GEMINI_API_KEY: "test_gemini", META_AUDIENCE_RETRY_MS: "20" } });
 let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
 for (let i = 0; i < 60; i++) { try { await fetch(`http://127.0.0.1:${SPORT}/`); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
 const B = `http://127.0.0.1:${SPORT}`;
@@ -220,6 +233,47 @@ await t("create image ad (paused, with UTM url_tags)", async () => { const r = a
 await t("create video ad uses Meta's thumbnail", async () => { const r = await post("/api/admin/meta/ad", { adsetId, name: "Vid ad", pageId: "55501", videoId: vid, primaryText: "Hi", headline: "H", link: "https://smartratefind.com/compare-auto-insurance", confirm: true });
   assert.ok(r.ok, r.error); const cr = calls.filter((x) => x.p === `act_${ACC}/adcreatives`).pop(); assert.equal(JSON.parse(cr.form.object_story_spec).video_data.image_url, "https://example.com/t.jpg"); });
 await t("archive and delete", async () => { assert.ok((await post("/api/admin/meta/action", { id: "333", action: "archive" })).ok); assert.ok((await post("/api/admin/meta/action", { id: "333", action: "delete" })).ok); assert.ok(calls.some((c) => c.m === "DELETE" && c.p === "333")); });
+const sha = (s) => crypto.createHash("sha256").update(s, "utf8").digest("hex");
+const csvUp = (q, text) => fetch(B + "/api/admin/meta/audience-users?" + q, { method: "POST", headers: { ...H, "Content-Type": "text/csv" }, body: text }).then((r) => r.json());
+async function jobDone(id) { for (let i = 0; i < 200; i++) { const r = await get("/api/admin/meta/audience-jobs"); const jb = r.items.find((x) => x.id === id); if (jb && jb.state !== "running") return jb; await new Promise((ok) => setTimeout(ok, 25)); } throw new Error("job never finished"); }
+await t("audiences: customer lists with size range and status", async () => {
+  const r = await get("/api/admin/meta/audiences"); assert.ok(r.ok, r.error); const a = r.items[0];
+  assert.equal(a.name, "meta_audience_part1.csv"); assert.equal(a.sizeLow, 233200); assert.equal(a.sizeHigh, 274300); assert.equal(a.subtype, "CUSTOM"); assert.match(a.delivery, /ready/); });
+await t("audience upload: Meta's normalisation, SHA-256 only, duplicates and empty columns dropped", async () => {
+  const pre = sha("hashed@example.com");
+  const csv = "﻿email,fn,ln,ct,st,zip,country\r\n" +
+    "  Jane.Doe@Example.COM ,\"O'Neil, Mary\",Smith-Jones,,New Jersey,7030,US\r\n" +
+    "jane.doe@example.com,o'neil mary,smith jones,,nj,07030-1234,us\n" +        // same person after normalising -> dropped
+    "not-an-email,Bob,Lee,,TX,75001,us\n" +                                     // no valid email -> skipped
+    pre + ",José,Núñez,,tx,75001,us\n\n";                                        // already hashed passes through; accents kept
+  const r = await csvUp("id=6001&confirm=1", csv); assert.ok(r.ok, r.error);
+  assert.equal(r.job.rows, 2); assert.equal(r.job.skipped, 2); assert.deepEqual(r.job.schema, ["EMAIL", "FN", "LN", "ST", "ZIP", "COUNTRY"], "ct empty everywhere -> left out");
+  const jb = await jobDone(r.job.id); assert.equal(jb.state, "done", jb.error); assert.equal(jb.received, 2);
+  const call = audUsers.pop(); assert.equal(call.id, "6001");
+  assert.deepEqual(call.payload.schema, ["EMAIL", "FN", "LN", "ST", "ZIP", "COUNTRY"]);
+  assert.deepEqual(call.payload.data[0], [sha("jane.doe@example.com"), sha("oneilmary"), sha("smithjones"), sha("nj"), sha("07030"), sha("us")]);
+  assert.deepEqual(call.payload.data[1], [pre, sha("josé"), sha("núñez"), sha("tx"), sha("75001"), sha("us")]);
+  assert.ok(call.payload.data.flat().every((v) => /^[a-f0-9]{64}$/.test(v)), "nothing plain reaches Meta");
+  assert.equal(call.session.batch_seq, 1); assert.equal(call.session.last_batch_flag, true); assert.equal(call.session.estimated_num_total, 2); });
+await t("audience upload: 25,001 people go as 3 batches of one session; a Meta hiccup is retried", async () => {
+  let csv = "email,fn\n"; for (let i = 0; i < 25001; i++) csv += `p${i}@example.com,Al\n`;
+  audUsers.length = 0; audFailOnce = true;
+  const r = await csvUp("id=6001&confirm=1", csv); assert.ok(r.ok, r.error); assert.equal(r.job.batches, 3);
+  const jb = await jobDone(r.job.id); assert.equal(jb.state, "done", jb.error); assert.equal(jb.received, 25001); assert.equal(jb.done, 3);
+  assert.deepEqual(audUsers.map((c) => c.payload.data.length), [10000, 10000, 5001]);
+  assert.deepEqual(audUsers.map((c) => c.session.batch_seq), [1, 2, 3]); assert.deepEqual(audUsers.map((c) => c.session.last_batch_flag), [false, false, true]);
+  assert.equal(new Set(audUsers.map((c) => c.session.session_id)).size, 1); });
+await t("audience upload: resume from a batch", async () => {
+  let csv = "email\n"; for (let i = 0; i < 25001; i++) csv += `r${i}@example.com\n`;
+  audUsers.length = 0; const r = await csvUp("id=6001&confirm=1&from=3", csv); assert.ok(r.ok, r.error);
+  const jb = await jobDone(r.job.id); assert.equal(jb.state, "done", jb.error); assert.deepEqual(audUsers.map((c) => c.session.batch_seq), [3]); assert.equal(audUsers[0].payload.data[0][0], sha("r20000@example.com")); });
+await t("audience upload refuses: no confirm, other account, not a customer list, no email column", async () => {
+  const ok1 = "email\na@b.com\n";
+  assert.match((await csvUp("id=6001", ok1)).error, /confirm/i);
+  assert.match((await csvUp("id=6009&confirm=1", ok1)).error, /different ad account/);
+  assert.match((await csvUp("id=6002&confirm=1", ok1)).error, /customer-list/);
+  assert.match((await csvUp("id=6001&confirm=1", "name,city\nBob,Austin\n")).error, /email or phone column/);
+  const r = await get("/api/admin/meta/changes"); assert.ok(r.items.some((x) => x.action === "audience_add_users" && x.ok && x.after.received === 2)); });
 await t("change log has every write, with failures", async () => { const r = await get("/api/admin/meta/changes"); assert.ok(r.ok); const acts = r.items.map((x) => x.action); for (const a of ["pause", "start", "budget", "rename", "targeting", "copy", "create_campaign", "create_adset", "create_ad", "upload_image", "archive", "delete"]) assert.ok(acts.includes(a), "log has " + a); assert.ok(r.items.some((x) => !x.ok)); });
 
 console.log(`\n# pass ${passed}\n# fail ${failed}`);
