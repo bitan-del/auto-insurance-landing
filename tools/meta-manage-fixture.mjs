@@ -100,7 +100,9 @@ const graph = http.createServer(async (req, res) => {
       if (audFailOnce) { audFailOnce = false; return j(500, { error: { message: "An unknown error occurred", code: 1 } }); }
       const payload = JSON.parse(form.payload), session = JSON.parse(form.session);
       audUsers.push({ id: seg[0], payload, session });
-      return j(200, { audience_id: seg[0], session_id: String(session.session_id), num_received: payload.data.length, num_invalid_entries: 0, invalid_entry_samples: {} });
+      // like real Meta: the counts are running totals for the session
+      const sofar = audUsers.filter((c) => c.session.session_id === session.session_id).reduce((n, c) => n + c.payload.data.length, 0);
+      return j(200, { audience_id: seg[0], session_id: String(session.session_id), num_received: sofar, num_invalid_entries: 0, invalid_entry_samples: {} });
     }
     for (const [k, t] of [["campaigns", "campaign"], ["adsets", "adset"], ["adcreatives", "creative"], ["ads", "ad"]]) {
       if (p === `act_${ACC}/${k}`) {

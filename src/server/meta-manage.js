@@ -692,7 +692,9 @@ export function createMetaManage({ db, isAuthed, send, getSetting, config }) {
           try { r = await call("POST", job.audienceId + "/users", params); break; }
           catch (e) { if (t >= 5 || !transient.test(e.message)) throw e; await new Promise((ok) => setTimeout(ok, wait * 2 ** (t - 1))); }
         }
-        job.done = b + 1; job.received += Number(r.num_received || 0); job.invalid += Number(r.num_invalid_entries || 0);
+        /* Meta answers with totals for the whole session so far, not for this batch (seen live 2026-11-23: 10,000, 20,000 ...
+           ending at the row count), so keep the latest */
+        job.done = b + 1; job.received = Number(r.num_received || 0); job.invalid = Number(r.num_invalid_entries || 0);
       }
       job.state = "done";
     } catch (e) { job.state = "failed"; job.error = e.message + " (stopped after batch " + job.done + " of " + job.batches + "; resume with from=" + (job.done + 1) + ")"; }
