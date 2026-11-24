@@ -20,6 +20,12 @@
            Whether repeats and opt-outs go too is the panel's "What to include" (settings skipSent / dropOptouts, both on by
            default = skip / hold back); a sender can't override it (owner, 2026-11-23: "add a check box: do we want to include
            this data or not").
+   REMOVE  the same dropped files can instead be taken OUT of Meta (owner, 2026-11-24: "build a remove option for future",
+           after the opener lists were cut to the "rac" list only). Everyone in the files goes, opt-outs too. Each person is
+           removed from the audience the ledger says they were sent to; people the ledger doesn't know are removed from
+           every audience in the set (removing someone who isn't there does nothing). Meta's DELETE /{audience}/users, same
+           hashes and batches as a push; the ledger forgets them, so a later push can add them back.
+           POST audience-users?mode=remove does the same for one CSV and one audience.
 
    Uploads go through Cloudflare (100 MB per request, 100 s to answer), so the panel sends big files in 32 MB parts:
    a CSV is scanned part by part, a zip is joined and opened after its last part.
@@ -210,6 +216,8 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
   db.exec("CREATE TABLE IF NOT EXISTS meta_audience_held (h TEXT PRIMARY KEY, why TEXT NOT NULL, at TEXT NOT NULL) WITHOUT ROWID");
   const qSent = db.prepare("SELECT 1 FROM meta_audience_sent WHERE h = ?");
   const qMark = db.prepare("INSERT OR REPLACE INTO meta_audience_sent (h, audience_id, at) VALUES (?, ?, ?)");
+  const qUnmark = db.prepare("DELETE FROM meta_audience_sent WHERE h = ? AND audience_id = ?");
+  const qSentAud = db.prepare("SELECT audience_id FROM meta_audience_sent WHERE h = ?");
   const qHeldGet = db.prepare("SELECT why FROM meta_audience_held WHERE h = ?");
   const qHeldMark = db.prepare("INSERT OR IGNORE INTO meta_audience_held (h, why, at) VALUES (?, ?, ?)");
   function rememberHeld(s) {
@@ -422,7 +430,7 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
   let chain = Promise.resolve();
   const enqueue = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
   const pubJob = (j) => (j ? { id: j.id, audienceId: j.audienceId, audienceName: j.audienceName, state: j.state, rows: j.rows, skipped: j.skipped, schema: j.schema,
-    batches: j.batches, done: j.done, received: j.received, invalid: j.invalid, recordOnly: !!j.recordOnly, started: j.started, finished: j.finished || "", error: j.error } : null);
+    batches: j.batches, done: j.done, received: j.received, invalid: j.invalid, recordOnly: !!j.recordOnly, remove: !!j.remove, started: j.started, finished: j.finished || "", error: j.error } : null);
   const pubPush = (p) => ({ ...p, audiences: p.audiences.map((a) => ({ ...a, job: pubJob(JOBS.get(a.jobId)) })) });
   function newJob(aud, rows, schema, extra = {}) {
     const j = { id: rid("aj_"), audienceId: aud.id, audienceName: aud.name || "", state: "waiting", rows, skipped: 0, schema, batches: Math.ceil(rows / BATCH),
@@ -432,7 +440,8 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
     return j;
   }
   /* send one audience's people: rowAt(b) gives batch b as hashed rows in the job's schema. Every accepted batch is
-     written to the ledger (by the email hash, else the phone hash). */
+     written to the ledger (by the email hash, else the phone hash). A remove job sends the same batches to Meta's
+     DELETE /{audience}/users (form body) and takes them out of the ledger instead. */
   async function runJob(job, rowAt, ip) {
     job.state = "running"; job.started = new Date().toISOString();
     const sessionId = crypto.randomInt(1, 2 ** 47);
@@ -446,8 +455,14 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
         if (!job.recordOnly) {
           const params = { payload: { schema: job.schema, data }, session: { session_id: sessionId, batch_seq: b + 1, last_batch_flag: b === job.batches - 1, estimated_num_total: job.rows } };
           let r;
+          const send1 = () => {
+            if (!job.remove) return call("POST", job.audienceId + "/users", params);
+            const form = new FormData();
+            form.set("payload", JSON.stringify(params.payload)); form.set("session", JSON.stringify(params.session));
+            return call("DELETE", job.audienceId + "/users", {}, { form });
+          };
           for (let t = 1; ; t++) {
-            try { r = await call("POST", job.audienceId + "/users", params); break; }
+            try { r = await send1(); break; }
             catch (e) { if (t >= 5 || !transient.test(e.message)) throw e; await new Promise((ok) => setTimeout(ok, wait * 2 ** (t - 1))); }
           }
           /* Meta answers with totals for the whole session so far (seen live 2026-11-23), so keep the latest */
@@ -455,14 +470,14 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
         } else job.received += data.length;
         const at = new Date().toISOString();
         db.exec("BEGIN");
-        try { for (const row of data) { const h = idOf(row); if (h) qMark.run(h, job.audienceId, at); } db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
+        try { for (const row of data) { const h = idOf(row); if (h) (job.remove ? qUnmark.run(h, job.audienceId) : qMark.run(h, job.audienceId, at)); } db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; }
         job.done = b + 1;
         if (b % 3 === 2) await tick();
       }
       job.state = "done";
     } catch (e) { job.state = "failed"; job.error = e.message + " (stopped after batch " + job.done + " of " + job.batches + ")"; }
     job.finished = new Date().toISOString();
-    log({ action: job.recordOnly ? "audience_record_only" : "audience_add_users", id: job.audienceId, name: job.audienceName, level: "audience", ip, before: null,
+    log({ action: job.recordOnly ? "audience_record_only" : job.remove ? "audience_remove_users" : "audience_add_users", id: job.audienceId, name: job.audienceName, level: "audience", ip, before: null,
       after: { rows: job.rows, skipped: job.skipped, schema: job.schema, batches: job.done + "/" + job.batches, received: job.received, invalid: job.invalid, push: job.pushId || "" }, ok: job.state === "done", error: job.error });
   }
   /* a scan -> one job per audience of the set, queued */
@@ -476,14 +491,19 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
     const schema = slots.map((i) => KEYS[i]);
     const push = { id: rid("ap_"), source, label: [...new Set(s.files.map((f) => f.name.split(" › ")[0]))].join(", ").slice(0, 300), created: new Date().toISOString(), state: "queued",
       recordOnly: !!recordOnly, people: r.ready, held: r.held.total, sentBefore: r.sentBefore, schema, finished: "", error: "",
-      audiences: targets.map((t, i) => ({ id: t.id, name: t.name, people: groups[i].length, jobId: "" })) };
+      audiences: targets.map((t, i) => ({ id: t.id, name: t.name, people: groups[i].length, jobId: "" })), kind: "add" };
     PUSHES.set(push.id, push);
     if (PUSHES.size > 40) PUSHES.delete(PUSHES.keys().next().value);
     SCANS.delete(s.id);                                   // the groups keep what is needed; the rest of the scan is freed
     push.audiences.forEach((a, i) => { if (groups[i].length) a.jobId = newJob(targets[i], groups[i].length, schema, { recordOnly: !!recordOnly, pushId: push.id }).id; });
+    queuePush(push, groups, slots, ip);
+    return push;
+  }
+  /* run a push's jobs one audience after another; groups[i] = the people (scan records) for push.audiences[i] */
+  function queuePush(push, groups, slots, ip) {
     enqueue(async () => {
       push.state = "running";
-      for (let i = 0; i < targets.length; i++) {
+      for (let i = 0; i < push.audiences.length; i++) {
         const g = groups[i], job = JOBS.get(push.audiences[i].jobId);
         if (!job) continue;
         await runJob(job, (b) => g.slice(b * BATCH, (b + 1) * BATCH).map((rec) => { const v = rec.split("\t"); return slots.map((k) => hashAud(v[k])); }), ip);
@@ -493,14 +513,53 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
       push.state = jobs.some((j) => j.state === "failed") ? "failed" : "done";
       push.error = jobs.filter((j) => j.error).map((j) => j.audienceName + ": " + j.error).join(" · ");
       push.finished = new Date().toISOString();
-      log({ action: "audience_push", id: push.id, name: push.label, level: "audience", ip, before: null,
-        after: { source, people: push.people, held: push.held, sentBefore: push.sentBefore, recordOnly: !!recordOnly, audiences: push.audiences.map((a) => a.name + ": " + a.people) }, ok: push.state === "done", error: push.error });
+      log({ action: push.kind === "remove" ? "audience_remove" : "audience_push", id: push.id, name: push.label, level: "audience", ip, before: null,
+        after: { source: push.source, people: push.people, held: push.held, sentBefore: push.sentBefore, recordOnly: !!push.recordOnly, audiences: push.audiences.map((a) => a.name + ": " + a.people) }, ok: push.state === "done", error: push.error });
     });
+  }
+
+  /* ---------- removing (owner, 2026-11-24) ----------
+     Everyone in the scan, opt-outs included. With one chosen audience: all from that one. Otherwise each person from the
+     audience the ledger says they went to (any customer list on the account), and people the ledger doesn't know from
+     every audience in the set. `keep` false = counts only (the confirm step). */
+  async function removePlan(s, o, keep) {
+    const set = await resolveTargets(o);
+    const byId = new Map((o.audience ? set : (await audiences()).filter((x) => x.subtype === "CUSTOM")).map((a) => [a.id, a]));
+    const groups = new Map();
+    const add = (a, rec) => { let g = groups.get(a.id); if (!g) groups.set(a.id, (g = { aud: a, n: 0, recs: keep ? [] : null })); g.n++; if (keep) g.recs.push(rec); };
+    let known = 0, unknown = 0, i = 0;
+    for (const [key, rec] of s.people) {
+      if (++i % 25000 === 0) await tick();
+      if (o.audience) { add(set[0], rec); continue; }
+      const row = qSentAud.get(keyHash(key)), a = row && byId.get(row.audience_id);
+      if (a) { known++; add(a, rec); } else { unknown++; for (const t of set) add(t, rec); }
+    }
+    s.touched = Date.now();
+    const list = [...groups.values()].sort((x, y) => String(x.aud.name).localeCompare(String(y.aud.name), undefined, { numeric: true }));
+    return { people: s.people.size, known, unknown, audience: o.audience || "", setNames: set.map((a) => a.name), groups: list,
+      split: list.map((g) => ({ id: g.aud.id, name: g.aud.name, sizeLow: g.aud.sizeLow ?? null, sizeHigh: g.aud.sizeHigh ?? null, people: g.n })) };
+  }
+  async function startRemove(s, o, { source, ip }) {
+    if (!s.people.size) throw new AudError("Nobody in these files to remove.");
+    const plan = await removePlan(s, o, true);
+    const cover = new Array(KEYS.length).fill(0);
+    for (const rec of s.people.values()) { const v = rec.split("\t"); for (let k = 0; k < KEYS.length; k++) if (v[k]) cover[k]++; }
+    const slots = KEYS.map((k, i) => i).filter((i) => cover[i] > 0);
+    const schema = slots.map((i) => KEYS[i]);
+    const push = { id: rid("ap_"), kind: "remove", source, label: [...new Set(s.files.map((f) => f.name.split(" › ")[0]))].join(", ").slice(0, 300), created: new Date().toISOString(), state: "queued",
+      recordOnly: false, people: plan.people, held: 0, sentBefore: plan.known, notSent: plan.unknown, schema, finished: "", error: "",
+      audiences: plan.groups.map((g) => ({ id: g.aud.id, name: g.aud.name, people: g.n, jobId: "" })) };
+    PUSHES.set(push.id, push);
+    if (PUSHES.size > 40) PUSHES.delete(PUSHES.keys().next().value);
+    SCANS.delete(s.id);
+    push.audiences.forEach((a, i) => { a.jobId = newJob(plan.groups[i].aud, plan.groups[i].n, schema, { remove: true, pushId: push.id }).id; });
+    queuePush(push, plan.groups.map((g) => g.recs), slots, ip);
     return push;
   }
 
-  /* the original single-audience upload (POST audience-users): a CSV in Meta's layout to ONE audience, no ledger skip */
-  async function addAudienceUsers(req, id, confirmed, from, ip) {
+  /* the original single-audience upload (POST audience-users): a CSV in Meta's layout to ONE audience, no ledger skip.
+     mode=remove takes the same people OUT of that audience. */
+  async function addAudienceUsers(req, id, confirmed, from, ip, remove) {
     if (!confirmed) throw new AudError("Please confirm first.");
     if (!isId(id)) throw new AudError("Pick an audience.");
     const a = await account();
@@ -531,7 +590,7 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
     const keep = cols.map((c, j) => data.some((v) => v[j]));
     const schema = cols.filter((c, j) => keep[j]).map((c) => c.k);
     const packed = data.map((v) => v.filter((x, j) => keep[j]));
-    const job = newJob(aud, packed.length, schema, { skipped });
+    const job = newJob(aud, packed.length, schema, { skipped, remove: !!remove });
     job.done = Math.min(Math.max(1, Math.floor(from) || 1), job.batches) - 1;
     enqueue(() => runJob(job, (b) => packed.slice(b * BATCH, (b + 1) * BATCH).map((v) => v.map(hashAud)), ip));
     job.state = "running";
@@ -611,7 +670,7 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
     }
 
     /* admin */
-    const ADMIN = ["audiences", "audience-users", "audience-jobs", "audience-overview", "audience-set", "audience-scan", "audience-scan-drop", "audience-push", "audience-pushes", "audience-key"];
+    const ADMIN = ["audiences", "audience-users", "audience-jobs", "audience-overview", "audience-set", "audience-scan", "audience-scan-drop", "audience-push", "audience-remove", "audience-pushes", "audience-key"];
     if (!pathname.startsWith("/api/admin/meta/")) return false;
     const route = pathname.slice("/api/admin/meta/".length);
     if (!ADMIN.includes(route)) return false;
@@ -620,7 +679,7 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
     try {
       if (method === "GET" && route === "audiences") return ok({ ok: true, items: await audiences(q.get("fresh") === "1") }), true;
       if (method === "GET" && route === "audience-jobs") return ok({ ok: true, items: [...JOBS.values()].reverse().map(pubJob) }), true;
-      if (method === "POST" && route === "audience-users") return ok(await addAudienceUsers(req, q.get("id") || "", q.get("confirm") === "1", Number(q.get("from") || 1), ip)), true;
+      if (method === "POST" && route === "audience-users") return ok(await addAudienceUsers(req, q.get("id") || "", q.get("confirm") === "1", Number(q.get("from") || 1), ip, q.get("mode") === "remove")), true;
       if (method === "GET" && route === "audience-overview") return ok(await overview(q.get("fresh") === "1")), true;
       if (method === "GET" && route === "audience-pushes") return ok({ ok: true, items: [...PUSHES.values()].reverse().map(pubPush), ledger: ledgerStats() }), true;
       if (method === "POST" && route === "audience-scan") {
@@ -658,6 +717,17 @@ export function createMetaAudiences({ db, call, all, account, log, getSetting, s
           if (!s) throw new AudError("That scan has expired; drop the files again.");
           if (s.uploads.size) throw new AudError("A file is still uploading.");
           const p = await startPush(s, options(b, conf()), { source: "panel", ip, recordOnly: b.recordOnly === true });
+          return ok({ ok: true, push: pubPush(p) }), true;
+        }
+        /* {scan, audience?, dry:true} -> who would be removed from where; {scan, audience?, confirm:true} -> remove */
+        if (route === "audience-remove") {
+          const s = SCANS.get(String(b.scan || ""));
+          if (!s) throw new AudError("That scan has expired; drop the files again.");
+          if (s.uploads.size) throw new AudError("A file is still uploading.");
+          const o = { audience: isId(b.audience) ? String(b.audience) : "" };
+          if (b.dry === true) { const plan = await removePlan(s, o, false); delete plan.groups; return ok({ ok: true, plan }), true; }
+          if (b.confirm !== true) throw new AudError("Please confirm first.");
+          const p = await startRemove(s, o, { source: "panel", ip });
           return ok({ ok: true, push: pubPush(p) }), true;
         }
         if (route === "audience-key") {

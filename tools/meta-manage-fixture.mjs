@@ -38,6 +38,7 @@ const objs = {
   "6009": { type: "audience", id: "6009", account_id: "7777777", name: "Someone else's list", subtype: "CUSTOM" },
 };
 const audUsers = [];            // every /{audience}/users call: { id, payload, session }
+const audRemoved = [];          // every DELETE /{audience}/users call, same shape
 let audFailOnce = false;
 const calls = [];
 let seq = 5000;
@@ -96,6 +97,15 @@ const graph = http.createServer(async (req, res) => {
     if (bad) return j(400, { error: { message: "Tried accessing nonexisting field (" + bad + ")" } });
     if (o.type === "ad" && want.includes("daily_budget")) return j(400, { error: { message: "Tried accessing nonexisting field (daily_budget) on node type (Ad)" } });
     return j(200, o);
+  }
+  if (req.method === "DELETE" && seg[1] === "users" && objs[seg[0]] && objs[seg[0]].type === "audience") {
+    // removing people: like Meta's own example, payload + session come as a form body (multipart), never in the URL
+    assert.ok(!u.searchParams.has("payload"), "payload not in the URL");
+    const fd = await new Response(body, { headers: { "content-type": ctype } }).formData();
+    const payload = JSON.parse(fd.get("payload")), session = JSON.parse(fd.get("session"));
+    audRemoved.push({ id: seg[0], payload, session });
+    const sofar = audRemoved.filter((c) => c.session.session_id === session.session_id).reduce((n, c) => n + c.payload.data.length, 0);
+    return j(200, { audience_id: seg[0], session_id: String(session.session_id), num_received: sofar, num_invalid_entries: 0, invalid_entry_samples: {} });
   }
   if (req.method === "DELETE") { const o = objs[seg[0]]; if (o) o.effective_status = "DELETED"; return j(200, { success: true }); }
   if (req.method === "POST") {
@@ -378,6 +388,39 @@ await t("record only: remembered in the ledger, nothing sent to Meta", async () 
   const p = await post("/api/admin/meta/audience-push", { scan: r.scan.id, confirm: true, recordOnly: true, audience: "6013" }); assert.ok(p.ok, p.error);
   const d = await pushDone(p.push.id); assert.equal(d.state, "done"); assert.equal(audUsers.length, 0);
   const o = await get("/api/admin/meta/audience-overview"); assert.equal(o.ledger.total - before.total, 2); assert.equal(o.ledger.byAudience["6013"] - (before.byAudience["6013"] || 0), 2); });
+await t("remove one CSV from one audience (mode=remove): DELETE with a form body, hashes only, ledger forgets", async () => {
+  audUsers.length = 0; audRemoved.length = 0; const before = (await get("/api/admin/meta/audience-overview")).ledger;
+  assert.match((await csvUp("id=6013&mode=remove", "email\nrec1@ex.com\n")).error, /confirm/i);
+  const r = await csvUp("id=6013&confirm=1&mode=remove", "email,fn\nrec1@ex.com,Rec\n"); assert.ok(r.ok, r.error); assert.equal(r.job.remove, true);
+  const jb = await jobDone(r.job.id); assert.equal(jb.state, "done", jb.error); assert.equal(jb.received, 1);
+  assert.equal(audUsers.length, 0, "nothing added"); assert.equal(audRemoved.length, 1); assert.equal(audRemoved[0].id, "6013");
+  assert.deepEqual(audRemoved[0].payload, { schema: ["EMAIL", "FN"], data: [[sha("rec1@ex.com"), sha("rec")]] });
+  assert.equal(audRemoved[0].session.last_batch_flag, true);
+  assert.ok(calls.some((c) => c.m === "DELETE" && c.p === "6013/users"));
+  const o = await get("/api/admin/meta/audience-overview"); assert.equal(before.byAudience["6013"] - o.ledger.byAudience["6013"], 1, "rec1 forgotten"); });
+await t("remove from the panel: each person from the audience they went to, unknown people from every audience in the set", async () => {
+  audUsers.length = 0; audRemoved.length = 0; const before = (await get("/api/admin/meta/audience-overview")).ledger;
+  const ids = ["6011", "6012", "6013", "6014"];
+  const s = await scanUp("name=remove.csv", "email,unsubscribed\ncara@ex.com,no\neve@ex.com,no\nnobody@ex.com,no\nbob@ex.com,yes\n"); assert.ok(s.ok, s.error);
+  const dry = await post("/api/admin/meta/audience-remove", { scan: s.scan.id, dry: true }); assert.ok(dry.ok, dry.error);
+  assert.equal(dry.plan.people, 4); assert.equal(dry.plan.known, 2); assert.equal(dry.plan.unknown, 2, "nobody + bob (held back, never sent)");
+  assert.equal(dry.plan.split.reduce((n, a) => n + a.people, 0), 2 + 2 * 4); assert.deepEqual(dry.plan.setNames.length, 4);
+  assert.equal(audRemoved.length, 0, "dry run sends nothing");
+  assert.match((await post("/api/admin/meta/audience-remove", { scan: s.scan.id })).error, /confirm/i);
+  const r = await post("/api/admin/meta/audience-remove", { scan: s.scan.id, confirm: true }); assert.ok(r.ok, r.error); assert.equal(r.push.kind, "remove");
+  const p = await pushDone(r.push.id); assert.equal(p.state, "done", p.error); assert.equal(audUsers.length, 0, "nothing added");
+  const rows = audRemoved.flatMap((c) => c.payload.data.map((d) => ({ id: c.id, e: d[0] })));
+  const at = (e) => rows.filter((x) => x.e === sha(e)).map((x) => x.id).sort();
+  assert.deepEqual(at("cara@ex.com"), [ids[pickIdx("cara@ex.com", 4)]]); assert.deepEqual(at("eve@ex.com"), [ids[pickIdx("eve@ex.com", 4)]]);
+  assert.deepEqual(at("nobody@ex.com"), ids); assert.deepEqual(at("bob@ex.com"), ids, "opt-outs are removed too");
+  assert.ok(audRemoved.every((c) => c.payload.data.flat().every((v) => /^[a-f0-9]{64}$/.test(v))), "only hashes");
+  const o = await get("/api/admin/meta/audience-overview"); assert.equal(before.total - o.ledger.total, 2, "cara and eve forgotten");
+  assert.equal(o.pushes[0].kind, "remove");
+  const again = await scanUp("name=back.csv", "email\ncara@ex.com\n"); assert.equal(again.scan.sentBefore, 0); assert.equal(again.scan.ready, 1, "a removed person can be pushed again");
+  await post("/api/admin/meta/audience-scan-drop", { scan: again.scan.id });
+  const ch = await get("/api/admin/meta/changes"); assert.ok(ch.items.some((x) => x.action === "audience_remove" && x.ok)); assert.ok(ch.items.some((x) => x.action === "audience_remove_users" && x.ok)); });
+await t("remove refuses an expired scan", async () => {
+  assert.match((await post("/api/admin/meta/audience-remove", { scan: "sc_nope", dry: true })).error, /expired/); });
 await t("API: refused without a key; key made once, stored as a hash", async () => {
   const no = await fetch(B + "/api/audience/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ people: [{ email: "a@b.com" }] }) });
   assert.equal(no.status, 401);

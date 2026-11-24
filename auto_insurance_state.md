@@ -127,6 +127,12 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
   accepted (once per page); **`Lead` only after `/api/leads` saved the lead**, once, eventID `lead_<lead id>` (response now returns
   `lead_id`); leads.js sends the matching server-side Lead (same event id, hashed email/phone, US +1). Partner click-outs are
   `OfferClick` (browser + clickout.js CAPI), no longer `Lead`. Nothing fires for opted-out visitors (trg_optout / GPC).
+- **/compare-car-rates has its own pixel 1601120445149088** (2026-11-21); Spunkstats offer 1303 sends Lead to both pixels.
+  Paused Meta campaign for it (2026-11-21): campaign 120252877314990505 "CarRates_Leads_NewPixel_compare-car-rates_21/11/2026"
+  (OUTCOME_LEADS, FINANCIAL_PRODUCTS_SERVICES/US, ₹2,000/day) > ad set 120252877315110505 (Lead on the new pixel, Broad) >
+  4 ads copied from "US_Broad_Leads-21/11/2026" with the link changed to /compare-car-rates (names end `_CCR`).
+  Meta API app "Nutriherbs" 1192845929592917 had to be switched to Live before creatives could be made via the API; new creatives
+  must not carry `standard_enhancements` (Meta retired it; the individual enhancement features are copied instead).
 
 ## Admin home (2026-11-14, deployed live 2026-11-14)
 - Admin Home = affiliate funnel (`server/affiliate-home.js`, `GET /api/admin/home?days=1|7|30`, renderHome in server.js, classes `ah-*`
@@ -191,3 +197,33 @@ code but inert until keys are set. No Nutriherbs data, pixel, domains or secrets
 - Credit cards removed from the site (2026-11-16): offers, form, home tab, menu, partners list. /offers/credit-cards and /get-quotes/credit-cards 301 to /. Old credit-card leads still show in the admin (label kept in leads.js).
 - Admin home shows "N of M sent to Meta (Conversions API)" on Completed leads: ins_leads.capi_status (sent/failed/skipped) + capi_error, written when Meta answers the server-side Lead (2026-11-17). Leads before that have no status.
 - Trending ads: "Person-named aggregators" filter/chip (persona=1). trends.js personAggregator: page named like a person (2–3 name words, no business words, not "X with Y") landing on a non-carrier site that isn't their own name; pages grouped into operators by shared landing sites (union through shared pages). Panel lists each operator; cards show the reasons. Test in tools/trends-fixture.mjs (2026-11-18).
+
+## Customer-list audiences (2026-11-23)
+- Admin API: `GET /api/admin/meta/audiences`, `POST /api/admin/meta/audience-users?id=<audience>&confirm=1` (CSV in Meta's customer-list
+  layout email,phone,fn,ln,ct,st,zip,country; normalised + SHA-256 on our server; 10,000 per batch, one session, background job;
+  resume with `from=`), `GET /api/admin/meta/audience-jobs`. Deployed live 2026-11-23 (8424402, counter fix 909a74e).
+- **Audiences panel** `/admin/meta/audiences` (button on Meta Ads; `meta-audiences.js` + `.html`, commit 04e808e, deployed live 2026-11-23):
+  drag-drop .zip/.csv (32 MB parts for Cloudflare's 100 MB limit) -> scan (columns by name, Meta normalisation, one person per
+  email/phone, opt-outs on any row/file/earlier upload held back) -> check -> push (hash split across the set, default
+  meta_audience_part1-4; setting `audience_set`). Ledger tables `meta_audience_sent` / `meta_audience_held` (hashes only).
+  API: `POST /api/audience/push` (Bearer key made in the panel, setting `audience_api_key` = hash), JSON/CSV/ZIP, dry_run,
+  audience, skip_sent, drop_optouts; `GET /api/audience/push/<id>`, `GET /api/audience/set`. Pushes are kept in memory only.
+  Ledger back-filled live 2026-11-23 (record only, nothing sent): 706,187 sent (exact per part, from the part files) + 156,812
+  opt-outs (from the two Ignite zips). Meta's size estimate was still unsettled 2026-11-23 12:55 UTC: back-to-back API reads
+  flipped between 1.10M-1.30M and 1.31M-1.54M (was 903K-1.06M before the upload); read it again later.
+  Live since 2026-11-23: memory safeguard 325e90d (scan freed on Start over / nothing new; scans capped at 3M people) and
+  "What to include" cea2712: checkboxes Include repeats / Include opt-outs (off by default; settings skipSent / dropOptouts)
+  decide every API push (sender's skip_sent / drop_optouts ignored). An API key exists (made by the owner 12:39 UTC, for Rohit).
+- 2026-11-23 upload: Ignite email openers (14 sending domains, 2.14M rows -> 863K unique; anyone unsubscribed/bounced on any list
+  dropped) = 706,187 people, split evenly into the existing audiences meta_audience_part1-4.csv (120252837779660505,
+  120252838066510505, 120252838237140505, 120252838461250505), 0 invalid. Each has a 2% lookalike. Formatted files in
+  `audience-exports/` (gitignored via .git/info/exclude; contains emails, never commit).
+- **Remove option** (owner, 2026-11-24: "build a remove option for future"): panel button "Remove these from Meta…" after a scan
+  (dry run `POST audience-remove {scan,dry:true}`, then `{scan,confirm:true}`; each person out of the audience the ledger names,
+  unknown people out of every audience in the set, opt-outs included; ledger forgets them) and `audience-users?...&mode=remove`
+  for one CSV / one audience. Meta call = `DELETE /{audience}/users` with a multipart form body (`call()` in meta-manage.js now
+  sends a form on DELETE). Tests in tools/meta-manage-fixture.mjs (65 pass). Deployed live 2026-11-24 from the working tree (the
+  owner ran the deploy; Claude's SSH is refused by the auto-mode classifier), committed right after, so `git archive HEAD` keeps it.
+- 2026-11-24: owner kept only the "rac" list (+ all of truerateguide.com except hm-only rows) -> removed 251,568 non-rac openers
+  from part1-4 (62,864 / 62,615 / 63,087 / 63,002; files `audience-exports/meta_remove_part1-4_20261124.csv`), 0 invalid.
+  Ledger now 454,808 sent. Meta sizes were "Updating" right after; read them again a few hours later.

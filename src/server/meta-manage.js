@@ -119,7 +119,9 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     if (!token) throw new MetaError("Meta Ads isn't connected yet: add the token and ad account in Settings → Connect Meta Ads.");
     let url = pathOrUrl.startsWith("http") ? pathOrUrl : GRAPH() + "/" + pathOrUrl.replace(/^\/+/, "");
     let init = { method };
-    if (method === "GET" || method === "DELETE") {
+    /* a DELETE with a form sends it as the body (Meta's own example for removing people from a customer list:
+       curl -X DELETE -F payload=... /{audience}/users), since 10,000 hashed rows can't fit in a URL */
+    if (method === "GET" || (method === "DELETE" && !form)) {
       const u = new URL(url);
       for (const [k, v] of Object.entries(params)) u.searchParams.set(k, typeof v === "object" ? JSON.stringify(v) : String(v));
       if (!u.searchParams.has("access_token")) u.searchParams.set("access_token", token);

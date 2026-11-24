@@ -369,10 +369,12 @@ function renderCheck(){
     return '<div class="fx"><b class="small">'+esc(f.name)+'</b> <span class="muted small">· '+num(f.rows)+' rows</span><div class="chips">'+
       (f.found||[]).map(function(c){ return '<span class="chip'+(/unsubscribed|bounced|complained|status/.test(c.as)?" flag":"")+'">'+esc(c.col)+' → '+esc(c.as)+'</span>'; }).join("")+
       ((f.ignored||[]).length?'<span class="chip off" title="'+esc(f.ignored.join(", "))+'">'+f.ignored.length+' not needed</span>':"")+'</div></div>'; }).join("")+'</details>';
-  var canPush=s.ready>0&&s.split.length&&!S.items.some(function(x){return x.state==="uploading"||x.state==="reading"||x.state==="waiting";});
+  var idle=!S.items.some(function(x){return x.state==="uploading"||x.state==="reading"||x.state==="waiting";});
+  var canPush=s.ready>0&&s.split.length&&idle, canRemove=s.people>0&&idle&&!s.setError;
   $("check").innerHTML=tiles+'<div class="cols2">'+cov+opts+'</div>'+split+files+
     '<div class="foot"><span class="muted small" style="margin-right:auto">'+(s.ready?"Meta updates the sizes a few hours after the push.":"Nothing new to send.")+'</span>'+
-    '<button onclick="clearScan()">Start over</button><button class="primary" '+(canPush?"":"disabled")+' onclick="confirmPush()">Push '+num(s.ready)+' '+(s.ready===1?"person":"people")+' to Meta</button></div>';
+    '<button onclick="clearScan()">Start over</button><button class="danger" '+(canRemove?"":"disabled")+' onclick="confirmRemove()" title="Take everyone in these files out of your Meta audiences">Remove these from Meta…</button>'+
+    '<button class="primary" '+(canPush?"":"disabled")+' onclick="confirmPush()">Push '+num(s.ready)+' '+(s.ready===1?"person":"people")+' to Meta</button></div>';
   $("n2").className="num"+(s.ready?" done":"");
 }
 window.clearScan=function(){ if(S.scanId) post("audience-scan-drop",{scan:S.scanId}).catch(function(){}); S.scan=null; S.scanId=""; S.items=S.items.filter(function(x){return x.state==="uploading"||x.state==="reading";}); renderFiles(); renderCheck(); };
@@ -391,6 +393,27 @@ window.doPush=async function(){
     S.lastPush=j.push.id; await refresh(); window.scrollTo({top:$("sendCard").offsetTop-90,behavior:"smooth"});
   }catch(e){ b.disabled=false; b.textContent="Push to Meta"; banner("bad",esc(e.message)); closeModal(); }
 };
+/* remove (owner, 2026-11-24): everyone in the dropped files comes OUT of the audiences */
+window.confirmRemove=async function(){
+  var p;
+  try{ p=(await post("audience-remove",{scan:S.scanId,dry:true,audience:S.opts.audience||""})).plan; }
+  catch(e){ banner("bad",esc(e.message)); if(/expired/.test(e.message)) clearScan(); return; }
+  var where=p.audience?"":(p.known?num(p.known)+" were sent from here, so each comes out of the audience they went to. ":"")+
+    (p.unknown?num(p.unknown)+" were never sent from here, so they come out of every audience in your set ("+p.setNames.map(esc).join(", ")+"). ":"");
+  modal('<h2>Remove '+num(p.people)+' '+(p.people===1?"person":"people")+' from Meta?</h2><div class="muted">'+where+'Everyone in these files goes, including anyone unsubscribed or bounced.</div>'+
+    '<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Audience</th><th class="n">Size now (Meta)</th><th class="n">Removing</th></tr></thead><tbody>'+
+    p.split.map(function(a){ return '<tr><td><b>'+esc(a.name)+'</b></td><td class="n">'+range(a)+'</td><td class="n"><b>−'+num(a.people)+'</b></td></tr>'; }).join("")+'</tbody></table></div>'+
+    '<div class="banner warn" style="margin:14px 0 0">Your ads stop reaching these people through these lists, and lookalikes built on them refresh on their own. Only SHA-256 hashes are sent. Meta takes a few hours to update the sizes. You can add them back later by pushing them again.</div>'+
+    '<div class="mfoot"><button onclick="closeModal()">Cancel</button><button class="danger" id="goRemove" onclick="doRemove()">Remove from Meta</button></div>');
+};
+window.doRemove=async function(){
+  var b=$("goRemove"); b.disabled=true; b.textContent="Starting…";
+  try{
+    var j=await post("audience-remove",{scan:S.scanId,confirm:true,audience:S.opts.audience||""});
+    closeModal(); S.scan=null; S.scanId=""; S.items=[]; renderFiles(); renderCheck();
+    S.lastPush=j.push.id; await refresh(); window.scrollTo({top:$("sendCard").offsetTop-90,behavior:"smooth"});
+  }catch(e){ b.disabled=false; b.textContent="Remove from Meta"; banner("bad",esc(e.message)); closeModal(); }
+};
 
 /* ---------- 3. sending ---------- */
 function watchPushes(){
@@ -403,7 +426,7 @@ function watchPushes(){
   if(live.length) S.polling=setTimeout(async function(){ try{ var j=await api("audience-pushes"); S.ov.pushes=j.items; S.ov.ledger=j.ledger; renderStrip(); renderHistory(); if(S.ov) renderSet(); watchPushes(); }catch(e){} },2000);
 }
 function pushHtml(p){
-  return '<div style="margin-bottom:14px"><div class="row small"><b>'+esc(p.label||"Push")+'</b><span class="muted">'+(p.source==="api"?"by API":"from this page")+' · '+when(p.created)+' · '+num(p.people)+' people</span><div class="sp"></div>'+statePill(p.state)+'</div>'+
+  return '<div style="margin-bottom:14px"><div class="row small">'+(p.kind==="remove"?'<span class="pill bad">Removing</span>':"")+'<b>'+esc(p.label||"Push")+'</b><span class="muted">'+(p.source==="api"?"by API":"from this page")+' · '+when(p.created)+' · '+num(p.people)+' people</span><div class="sp"></div>'+statePill(p.state)+'</div>'+
     p.audiences.map(function(a){ var j=a.job, d=j?j.done:0, t=j?j.batches:0, w=t?d/t*100:(a.people?0:100), cls=j&&j.state==="failed"?"bad":j&&j.state==="done"?"ok":"";
       return '<div style="margin-top:10px"><div class="row small"><span>'+esc(a.name)+'</span><div class="sp"></div><span class="muted">'+(a.people?num(Math.min(d*10000,a.people))+" / "+num(a.people):"nobody for this one")+'</span></div>'+
         '<div class="bar '+cls+'"><i style="width:'+w+'%"></i></div>'+(j&&j.error?'<div class="small" style="color:var(--bad);margin-top:4px">'+esc(j.error)+'</div>':"")+'</div>'; }).join("")+'</div>';
@@ -460,8 +483,8 @@ function renderDoc(){
 function renderHistory(){
   var p=S.ov.pushes;
   $("history").innerHTML=p.length?'<table><thead><tr><th>When</th><th>From</th><th>Files</th><th class="n">People</th><th>Audiences</th><th>State</th></tr></thead><tbody>'+
-    p.map(function(x){ return '<tr><td style="white-space:nowrap">'+when(x.created)+'</td><td>'+(x.source==="api"?"API":"This page")+(x.recordOnly?" · record only":"")+'</td><td class="small" style="max-width:320px">'+esc(x.label)+'</td><td class="n">'+num(x.people)+'</td><td class="small">'+
-      x.audiences.filter(function(a){return a.people;}).map(function(a){ return esc(a.name)+" +"+num(a.people); }).join("<br>")+'</td><td>'+statePill(x.state)+(x.error?'<div class="small" style="color:var(--bad)">'+esc(x.error)+'</div>':"")+'</td></tr>'; }).join("")+'</tbody></table>'
+    p.map(function(x){ return '<tr><td style="white-space:nowrap">'+when(x.created)+'</td><td>'+(x.source==="api"?"API":"This page")+(x.recordOnly?" · record only":"")+(x.kind==="remove"?" · <b style=\"color:var(--bad)\">removed</b>":"")+'</td><td class="small" style="max-width:320px">'+esc(x.label)+'</td><td class="n">'+num(x.people)+'</td><td class="small">'+
+      x.audiences.filter(function(a){return a.people;}).map(function(a){ return esc(a.name)+(x.kind==="remove"?" −":" +")+num(a.people); }).join("<br>")+'</td><td>'+statePill(x.state)+(x.error?'<div class="small" style="color:var(--bad)">'+esc(x.error)+'</div>':"")+'</td></tr>'; }).join("")+'</tbody></table>'
     :'<div class="muted small">No pushes yet.</div>';
 }
 
