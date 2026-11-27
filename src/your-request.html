@@ -163,7 +163,7 @@
       .wrap{max-width:1120px;padding:0 32px}
       .hero{overflow:hidden;padding-bottom:64px}
       .hero .wrap{position:relative}
-      .main{width:480px;text-align:left;min-height:560px}
+      .main{position:relative;width:480px;text-align:left}
       .status{margin-top:34px}
       h1{font-size:52px;line-height:1.06}
       .lead{margin:16px 0 0}
@@ -178,18 +178,22 @@
          phone, her hands and phone over the cards' right ends; everything fades into the navy from about half way down.
          Here the box is 627 x 520, 60px right of the left column. The person is a new fal image (nano-banana-2.1, cut out
          with BiRefNet): /assets/hero-person-phone.webp. */
-      .art{display:block;position:absolute;left:572px;top:150px;width:627px;height:520px;overflow:hidden;cursor:pointer}
-      .aphone{position:absolute;z-index:1;left:68px;top:4px;bottom:0;width:392px;display:flex;justify-content:center;align-items:flex-start;background:#fff;
-        border:11px solid #05070D;border-bottom:0;border-radius:66px 66px 0 0;box-shadow:0 0 0 3px #2B4FA0}
-      .aphone img{height:20px;width:auto;margin-top:31px}
-      .acards{position:absolute;z-index:2;left:0;top:108px;width:404px;display:grid;grid-template-rows:95px 95px 90px 89px;gap:11px}
-      .acard{display:flex;align-items:center;padding:0 22px 0 31px;border-radius:10px;background:#fff;box-shadow:0 10px 24px -12px rgba(0,0,0,.45)}
+      /* Anchored (owner, 2026-11-27: "the About 2 minutes line and the picture should line up"): the phone's top sits on the
+         headline's top (status 34 + 36 + h1 margin 14 = 84px into .main) and the picture ends on the age box's bottom edge;
+         its width follows from the height (aspect 627:520) and everything inside is in container units (cqw / cqh), so the
+         measured proportions hold whatever the column's height. */
+      .art{display:block;position:absolute;left:calc(100% + 60px);top:84px;bottom:0;aspect-ratio:627/520;container-type:size;overflow:hidden;cursor:pointer}
+      .aphone{position:absolute;z-index:1;left:10.85cqw;top:.77cqh;bottom:0;width:62.5cqw;display:flex;justify-content:center;align-items:flex-start;background:#fff;
+        border:11px solid #05070D;border-bottom:0;border-radius:12.7cqh 12.7cqh 0 0;box-shadow:0 0 0 3px #2B4FA0}
+      .aphone img{height:3.85cqh;width:auto;margin-top:5.96cqh}
+      .acards{position:absolute;z-index:2;left:0;top:20.8cqh;width:64.4cqw;display:grid;grid-template-rows:18.3cqh 18.3cqh 17.3cqh 17.1cqh;gap:2.1cqh}
+      .acard{display:flex;align-items:center;padding:0 3.5cqw 0 4.95cqw;border-radius:10px;background:#fff;box-shadow:0 10px 24px -12px rgba(0,0,0,.45)}
       .acard:nth-child(2){background:linear-gradient(180deg,#fff 60%,#DADDE5)}
-      .acard img{display:block;height:31px;width:auto;max-width:220px;object-fit:contain}
-      .acard img.lm{height:23px} .acard img.gn{height:44px} .acard img.nw{height:36px}
-      .acard .dd{margin-left:auto;margin-right:52px;font-style:normal;font-size:28px;font-weight:800;color:#0E2041;letter-spacing:-.02em}
-      .acard .dd small{font-size:15px;font-weight:600;color:#3B4866;margin-left:2px}
-      .agirl img{position:absolute;z-index:3;left:263px;top:58px;height:494px;width:auto;max-width:none}
+      .acard img{display:block;height:5.96cqh;width:auto;max-width:35cqw;object-fit:contain}
+      .acard img.lm{height:4.42cqh} .acard img.gn{height:8.46cqh} .acard img.nw{height:6.92cqh}
+      .acard .dd{margin-left:auto;margin-right:8.3cqw;font-style:normal;font-size:5.4cqh;font-weight:800;color:#0E2041;letter-spacing:-.02em}
+      .acard .dd small{font-size:2.9cqh;font-weight:600;color:#3B4866;margin-left:2px}
+      .agirl img{position:absolute;z-index:3;left:41.95cqw;top:11.15cqh;height:95cqh;width:auto;max-width:none}
       .afade{position:absolute;z-index:4;left:0;right:0;top:52%;bottom:0;pointer-events:none;background:linear-gradient(180deg,rgba(13,30,65,0),#0D1E41)}
       .band{padding:34px 0 38px}
       .bt{font-size:14px;margin-bottom:20px}
@@ -200,6 +204,9 @@
       .set img{height:38px;max-width:160px} .set img.lm{height:24px} .set img.nw{height:44px}
       .foot .wrap{max-width:900px}
     }
+
+    /* 1200-1339px: a slightly narrower column and gap so the whole person stays on screen */
+    @media (min-width:1200px) and (max-width:1339px){ .main{width:440px} .art{left:calc(100% + 44px)} }
 
     @media (max-width:350px){
       h1{font-size:26px} .deal .tag{display:none} .ages button b{font-size:20px} .ticks{gap:8px;font-size:11.5px}
@@ -242,22 +249,22 @@
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
           </ul>
         </section>
+        <!-- wide desktop only: the partner hero's phone-and-person picture (phone, company cards out on its left, the person in
+             front over its right half, fading into the navy). The <picture> source only matches wide screens, so phones never
+             download the photo. A tap goes to the partner. -->
+        <div class="art" data-go aria-hidden="true">
+          <span class="aphone"><img src="/assets/brand/logo-primary-green.svg?v=1" alt=""></span>
+          <span class="acards">
+            <span class="acard"><img src="/assets/partners/progressive.png?v=1" alt=""></span>
+            <span class="acard"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><em class="dd">$$<small>/mo</small></em></span>
+            <span class="acard"><img class="gn" src="/assets/partners/the-general.png?v=1" alt=""></span>
+            <span class="acard"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></span>
+          </span>
+          <picture class="agirl"><source media="(min-width:1200px)" srcset="/assets/hero-person-phone.webp?v=1"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="635" height="1100"></picture>
+          <span class="afade"></span>
+        </div>
       </div>
 
-      <!-- wide desktop only: the partner hero's phone-and-person picture (phone, company cards out on its left, the person in
-           front over its right half, fading into the navy). The <picture> source only matches wide screens, so phones never
-           download the photo. A tap goes to the partner. -->
-      <div class="art" data-go aria-hidden="true">
-        <span class="aphone"><img src="/assets/brand/logo-primary-green.svg?v=1" alt=""></span>
-        <span class="acards">
-          <span class="acard"><img src="/assets/partners/progressive.png?v=1" alt=""></span>
-          <span class="acard"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><em class="dd">$$<small>/mo</small></em></span>
-          <span class="acard"><img class="gn" src="/assets/partners/the-general.png?v=1" alt=""></span>
-          <span class="acard"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></span>
-        </span>
-        <picture class="agirl"><source media="(min-width:1200px)" srcset="/assets/hero-person-phone.webp?v=1"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="635" height="1100"></picture>
-        <span class="afade"></span>
-      </div>
     </div>
   </header>
 
