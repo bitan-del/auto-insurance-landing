@@ -219,6 +219,22 @@
       .foot .wrap{max-width:900px}
     }
 
+    .stage{display:none}
+    /* ---------- wide desktop: the person behind the phone, like the partner page's hero ---------- */
+    @media (min-width:1200px){
+      .hero{overflow:hidden}
+      .hero .wrap{position:relative}
+      .grid{grid-template-columns:minmax(0,1fr) 600px;column-gap:40px}
+      .cmp{justify-self:end;width:360px;z-index:2}
+      .stage{display:block;position:absolute;z-index:1;right:256px;bottom:-64px;height:620px;width:370px;pointer-events:none}
+      .stage .person{display:block;height:100%;width:auto;max-width:none;filter:drop-shadow(0 24px 40px rgba(0,0,0,.35))}
+      .stage .area{position:absolute;left:-34px;bottom:96px;display:inline-flex;align-items:center;gap:12px;padding:14px 22px 14px 14px;border-radius:18px;
+        background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.26);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+        color:#fff;font-size:17px;font-weight:800;letter-spacing:-.01em;box-shadow:0 18px 40px -16px rgba(0,0,0,.45)}
+      .stage .area i{width:32px;height:32px;border-radius:50%;background:var(--go);display:grid;place-items:center}
+      .stage .area svg{width:17px;height:17px;color:#fff}
+      h1{font-size:50px}
+    }
     @media (max-width:350px){
       .wa>span{display:none} h1{font-size:24px} .track li{font-size:10.5px}
       .row{grid-template-columns:44px 1fr 74px;gap:8px} .row .v{font-size:17px}
@@ -263,6 +279,14 @@
             <span class="ph-row"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""><em>See rates &rsaquo;</em></span>
           </span>
         </button>
+
+        <!-- wide desktop only (owner, 2026-11-27: "have this lady somewhere so it looks professional like compare.com, only in
+             desktop mode"): the home page's cut-out portrait behind the phone, flush on the hero's bottom edge. The <picture>
+             source only matches wide screens, so phones never download the photo. -->
+        <div class="stage" aria-hidden="true">
+          <picture><source media="(min-width:1200px)" srcset="/assets/hero-person.webp?v=3"><img class="person" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="740" height="1242"></picture>
+          <span class="area"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Rates in your area</span>
+        </div>
 
         <section class="card g-card" aria-labelledby="ask">
           <h2 id="ask">Tap your age to view your rates</h2>
