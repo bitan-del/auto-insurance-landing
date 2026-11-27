@@ -110,7 +110,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
      link on the whole website", then "make it valid on the offers people get after filling the form too, and show
      which link is on which page and where it redirects"). Every partner link can be swapped from the admin Home card:
      - the main link (LANDING_OFFER): a = Facebook / Meta ads, b = WhatsApp (blank = a). Used by /compare-car-rates,
-       /compare-auto-insurance, /your-quotes and its offers-page button. Settings partner_link / partner_link_history.
+       /compare-auto-insurance, /your-quotes, /your-request and the offers-page button. Settings partner_link / partner_link_history.
      - every other partner button on the offers pages (/out/<id>, shown after the forms on Home, /auto-insurance and
        /get-quotes/...). Settings partner_link:<id> / partner_link_history:<id> (newest first, 20 kept).
      offerFor() applies them, so a swap is live at once with no deploy. Each tap records the exact link it went out on
@@ -217,7 +217,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     "auto-warranty": "/offers/auto-warranty (after the auto warranty form)", "home-improvement": "/offers/home-improvement (after the home improvement form)" };
   const pagesFor = (id) => {
     if (isPageId(id)) return [PAGE_LINKS[id]];
-    const main = ["/compare-car-rates", "/compare-auto-insurance", "/your-quotes (WhatsApp link)"]
+    const main = ["/compare-car-rates", "/compare-auto-insurance", "/your-quotes (WhatsApp link)", "/your-request (WhatsApp template link)"]
       .filter((pg) => !PAGE_ID[pg] || !savedLink(PAGE_ID[pg])).map((pg) => (PAGE_ID[pg] ? pg + " (until it has its own link)" : pg));
     return (id === LANDING_OFFER ? main : []).concat(OFFERS_PAGE[verticalOf(id)] ? [OFFERS_PAGE[verticalOf(id)]] : []);
   };

@@ -11,6 +11,8 @@
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
   <link rel="apple-touch-icon" href="/assets/brand/favicon-192.png?v=5">
+  <script>/* /offers/auto-insurance only: the look of the partner page the main link lands on (owner 2026-11-27) */
+    if(/^\/offers\/auto-insurance\/?$/.test(location.pathname))document.documentElement.className+=" v-auto";</script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <style>
@@ -334,6 +336,48 @@
       .ocard{padding:22px 18px 18px}
       .otitle{font-size:20px}
     }
+
+    /* ---------- auto only (html.v-auto): an extension of the partner page the main link lands on (owner 2026-11-27):
+       flat navy #0D1E41, green pill buttons #20AB56, light band #F6F8FC with the companies it shows. Other industries unchanged. ---------- */
+    html.v-auto .hero{background:#0D1E41!important}
+    html.v-auto .foot{background:#091631!important}
+    html.v-auto .nav-drawer{background:#0D1E41!important}
+    html.v-auto [data-cta],html.v-auto .go,html.v-auto .fcta,html.v-auto .btn:not(.alt):not(.ghost),html.v-auto .nav-cta,html.v-auto .see-all,html.v-auto .hcta{
+      background:#20AB56!important;color:#fff!important;border-radius:99px!important;box-shadow:0 12px 24px -12px rgba(32,171,86,.65)!important}
+    html.v-auto [data-cta]:hover,html.v-auto .btn:not(.alt):not(.ghost):hover,html.v-auto .nav-cta:hover{background:#178A44!important;box-shadow:0 14px 26px -12px rgba(23,138,68,.7)!important}
+    html.v-auto [data-cta]::before{display:none}
+    html.v-auto .hl{background:linear-gradient(90deg,#52D58A,#52D58A)!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important}
+    html.v-auto .ocrumb,html.v-auto .ocrumb a{color:#B9C3DA}
+    html.v-auto .ohi{background:rgba(32,171,86,.16);border-color:rgba(82,213,138,.4)}
+    html.v-auto .lede{color:#C9D2E6}
+    html.v-auto .otab[aria-current="page"]{background:#F6F8FC;color:#0E2041;border-color:#F6F8FC}
+    html.v-auto .omono{background:#20AB56}
+    html.v-auto .obadge{background:#E5F6EC;color:#178A44}
+    html.v-auto .ofeat small{color:#20AB56}
+    html.v-auto .ocard:hover{border-color:#BFE6CD;box-shadow:0 22px 46px -28px rgba(32,171,86,.45)}
+    html.v-auto .ologo{background:#F6F8FC;border-color:#EDF0F6}
+    html.v-auto .odisc{background:#F6F8FC;border-color:#E3E8F2}
+    html.v-auto .nav-body a[aria-current="page"]{background:rgba(32,171,86,.22)}
+    html.v-auto .nav-ic{color:#52D58A}
+    html.v-auto .nav-tag.live{background:#20AB56!important;color:#fff!important}
+    html.v-auto .steps li::before{background:#20AB56}
+    .cband{display:none}
+    html.v-auto .cband{display:block;background:#F6F8FC;padding:30px 0 34px;text-align:center;overflow:hidden}
+    .cband p{margin:0 0 18px;padding:0 16px;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#0E2041}
+    .cbelt{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+    .crun{display:flex;width:max-content;animation:cbelt 30s linear infinite}
+    .cset{display:flex;align-items:center;gap:34px;padding-right:34px}
+    .cset img{display:block;height:34px;width:auto;max-width:150px;object-fit:contain}
+    .cset img.lm{height:22px} .cset img.nw{height:40px}
+    @keyframes cbelt{to{transform:translateX(-50%)}}
+    @media (min-width:960px){
+      .crun{animation:none;width:auto;justify-content:center} .cset{gap:48px;padding:0;flex-wrap:wrap;justify-content:center;width:100%} .cset[aria-hidden]{display:none}
+      .cbelt{-webkit-mask-image:none;mask-image:none}
+      .cset img{height:38px;max-width:160px} .cset img.lm{height:24px} .cset img.nw{height:44px}
+    }
+    @media (prefers-reduced-motion:reduce){ .crun{animation:none;width:auto;justify-content:center} .cset{flex-wrap:wrap;justify-content:center;padding:0} .cset[aria-hidden]{display:none} .cbelt{-webkit-mask-image:none;mask-image:none} }
+    .cnote{display:none}
+    html.v-auto .cnote{display:block}
   </style>
   <!-- Meta pixel: the server fills in this site's pixel id; with none configured nothing loads. -->
   <script>
@@ -387,6 +431,12 @@
     </div>
   </main>
 
+  <!-- auto only: the companies the partner page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
+  <section class="cband" aria-label="Companies our partner compares">
+    <p>Our partner compares rates from companies like</p>
+    <div class="cbelt"><div class="crun"><div class="cset"><img src="/assets/partners/progressive.png?v=1" alt="Progressive" loading="lazy"><img src="/assets/partners/allstate.png?v=1" alt="Allstate" loading="lazy"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual" loading="lazy"><img src="/assets/partners/farmers.png?v=1" alt="Farmers" loading="lazy"><img src="/assets/partners/the-general.png?v=1" alt="The General" loading="lazy"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt="Nationwide" loading="lazy"></div><div class="cset" aria-hidden="true"><img src="/assets/partners/progressive.png?v=1" alt="" loading="lazy"><img src="/assets/partners/allstate.png?v=1" alt="" loading="lazy"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="" loading="lazy"><img src="/assets/partners/farmers.png?v=1" alt="" loading="lazy"><img src="/assets/partners/the-general.png?v=1" alt="" loading="lazy"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt="" loading="lazy"></div></div></div>
+  </section>
+
   <footer class="foot">
     <div class="wrap">
       <div class="frow">
@@ -394,6 +444,7 @@
         <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/contact">Contact</a></nav>
       </div>
       <p>Sponsored. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner or request an offer. Partner fees don&rsquo;t change the price a provider shows you, but they can affect which partners we show. Rates, prices and any savings are provided by our partners and vary by person. For US residents aged 18 or older.</p>
+      <p class="cnote">Progressive, Allstate, Liberty Mutual, Farmers, The General and Nationwide names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
@@ -420,6 +471,8 @@
     var $=function(id){return document.getElementById(id);};
     var step1=$("step1"),step2=$("step2"),blocked=$("blocked"),zipEl=$("zip"),zipErr=$("zipErr"),go1=$("go1");
     $("yr").textContent=String(new Date().getFullYear());
+    // auto page: the logo with the green % (matches the partner page's green)
+    if(/\bv-auto\b/.test(document.documentElement.className))[].forEach.call(document.querySelectorAll('img.brandlogo[src*="logo-reverse.svg"]'),function(i){i.src="/assets/brand/logo-reverse-green.svg?v=1";});
 
     // Ad parameters ride along to /go. Kept for the tab in case the visitor reloads without them.
     var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"];

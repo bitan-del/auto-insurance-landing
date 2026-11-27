@@ -40,11 +40,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <style>
-    :root{--navy:#15142A;--navy-2:#1E1C4A;--lav:#A89FFF;--lav-d:#5B4CF0;--go:#1FB860;--go-d:#138A45;--ink:#15142A;--muted:#5b5677;--line:#E6E5F2}
+    /* partner-page palette (owner 2026-11-27: our pages should feel like an extension of the page the main link lands on):
+       flat navy #0D1E41, green pill buttons #20AB56, light band #F6F8FC */
+    :root{--navy:#0D1E41;--navy-2:#091631;--lav:#52D58A;--lav-d:#178A44;--go:#20AB56;--go-d:#178A44;--ink:#0E2041;--muted:#5A6785;--line:#E3E8F2}
     *{box-sizing:border-box}
     html,body{height:100%}
     body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.5;
-      background:radial-gradient(600px 360px at 50% -5%,rgba(139,128,255,.35),transparent 70%),linear-gradient(180deg,var(--navy) 0%,var(--navy-2) 100%);
+      background:var(--navy);
       display:flex;flex-direction:column;min-height:100vh}
     main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px 16px 28px}
     .logo{display:block;height:22px;width:auto;margin:0 auto 22px}
@@ -52,12 +54,12 @@
 
     /* step tracker: the visitor is on the last step */
     .track{display:flex;align-items:flex-start;justify-content:center;gap:0;margin:0 0 22px;padding:0;list-style:none}
-    .track li{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#8a86a3;position:relative}
+    .track li{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#8C96AD;position:relative}
     .track li:not(:last-child)::after{content:"";position:absolute;top:15px;left:calc(50% + 18px);right:calc(-50% + 18px);height:3px;border-radius:3px;background:var(--go)}
     .dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px}
     .done .dot{background:var(--go);color:#fff}
-    .done{color:#2d2a45}
-    .now .dot{background:#fff;color:var(--lav-d);border:3px solid var(--lav-d);box-shadow:0 0 0 5px rgba(91,76,240,.15)}
+    .done{color:#33415F}
+    .now .dot{background:#fff;color:var(--lav-d);border:3px solid var(--lav-d);box-shadow:0 0 0 5px rgba(32,171,86,.15)}
     .now{color:var(--lav-d)}
     .dot svg{width:16px;height:16px}
 
@@ -67,38 +69,52 @@
     .sub{margin:0 0 20px;color:var(--muted);font-size:15.5px}
 
     /* "matching" moment, then the button */
-    .match{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px;font-size:14px;font-weight:700;color:#3f3b5c;min-height:22px}
-    .spin{width:18px;height:18px;border-radius:50%;border:3px solid #E3E0FF;border-top-color:var(--lav-d);animation:sp .8s linear infinite}
+    .match{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 16px;font-size:14px;font-weight:700;color:#33415F;min-height:22px}
+    .spin{width:18px;height:18px;border-radius:50%;border:3px solid #DDF1E5;border-top-color:var(--go);animation:sp .8s linear infinite}
     @keyframes sp{to{transform:rotate(360deg)}}
     .match.ok .spin{display:none}
     .match .tick{display:none;width:20px;height:20px;color:var(--go)}
     .match.ok .tick{display:block}
-    .bar{height:6px;border-radius:6px;background:#EEEDF7;overflow:hidden;margin:-6px 0 18px}
+    .bar{height:6px;border-radius:6px;background:#EDF0F6;overflow:hidden;margin:-6px 0 18px}
     .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--lav-d),var(--go));border-radius:6px;transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
 
-    .cta{appearance:none;border:0;cursor:pointer;width:100%;font:inherit;font-weight:800;font-size:19px;color:#fff;border-radius:18px;padding:18px 16px;
+    .cta{appearance:none;border:0;cursor:pointer;width:100%;font:inherit;font-weight:800;font-size:19px;color:#fff;border-radius:99px;padding:18px 16px;
       display:flex;align-items:center;justify-content:center;gap:10px;
-      background:linear-gradient(180deg,#27CC6C,var(--go));box-shadow:0 5px 0 var(--go-d),0 14px 28px rgba(31,184,96,.3);transition:transform .12s,box-shadow .12s,filter .12s}
+      background:var(--go);box-shadow:0 12px 24px -10px rgba(32,171,86,.65);transition:transform .12s,background .15s,box-shadow .12s}
     .cta svg{width:20px;height:20px}
-    .cta:hover{filter:brightness(1.06);transform:translateY(-2px)}
-    .cta:active{transform:translateY(3px);box-shadow:0 1px 0 var(--go-d)}
+    .cta:hover{background:var(--go-d);transform:translateY(-1px)}
+    .cta:active{transform:scale(.98)}
     .cta[disabled]{opacity:.7;cursor:default;transform:none}
     .cta.pulse{animation:pu 1.8s ease-in-out 1.7s 3}
-    @keyframes pu{0%,100%{box-shadow:0 5px 0 var(--go-d),0 14px 28px rgba(31,184,96,.3)}50%{box-shadow:0 5px 0 var(--go-d),0 0 0 10px rgba(31,184,96,.18)}}
-    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:14px 0 0;padding:0;list-style:none;font-size:13px;font-weight:700;color:#2d2a45}
+    @keyframes pu{0%,100%{box-shadow:0 12px 24px -10px rgba(32,171,86,.65)}50%{box-shadow:0 0 0 10px rgba(32,171,86,.18)}}
+    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:14px 0 0;padding:0;list-style:none;font-size:13px;font-weight:700;color:#33415F}
     .ticks li{display:inline-flex;align-items:center;gap:5px}
     .ticks svg{width:16px;height:16px;color:var(--go)}
-    .fine{margin:16px auto 0;max-width:440px;font-size:11.5px;color:#BDB9DA;text-align:center}
-    .fine a{color:#E6E4F7}
-    footer{padding:0 16px 22px;text-align:center;font-size:11.5px;color:#9b97bd}
+    .fine{margin:16px auto 0;max-width:440px;font-size:11.5px;color:#B9C3DA;text-align:center}
+    .fine a{color:#DCE3F2}
+    footer{flex:none;padding:18px 16px 22px;text-align:center;font-size:11.5px;color:#93A0BE;background:var(--navy-2)}
+    /* the companies the partner page shows: a light band like theirs */
+    .cband{flex:none;background:#F6F8FC;padding:22px 0 24px;text-align:center;overflow:hidden}
+    .cband p{margin:0 0 14px;padding:0 16px;font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
+    .cbelt{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+    .crun{display:flex;width:max-content;animation:cbelt 30s linear infinite}
+    .cset{display:flex;align-items:center;gap:34px;padding-right:34px}
+    .cset img{display:block;height:32px;width:auto;max-width:150px;object-fit:contain}
+    .cset img.lm{height:21px} .cset img.nw{height:38px}
+    @keyframes cbelt{to{transform:translateX(-50%)}}
+    @media (min-width:960px){
+      .crun{animation:none;width:auto;justify-content:center} .cset{gap:48px;padding:0;flex-wrap:wrap;justify-content:center;width:100%} .cset[aria-hidden]{display:none}
+      .cbelt{-webkit-mask-image:none;mask-image:none}
+    }
+    @media (prefers-reduced-motion:reduce){ .crun{animation:none;width:auto;justify-content:center} .cset{flex-wrap:wrap;justify-content:center;padding:0} .cset[aria-hidden]{display:none} .cbelt{-webkit-mask-image:none;mask-image:none} }
     footer nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin-bottom:6px}
-    footer a{color:#C9C6E3;text-decoration:none}
+    footer a{color:#DCE3F2;text-decoration:none}
   </style>
   <script>function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}</script>
 </head>
 <body>
   <main>
-    <img class="logo" src="/assets/brand/logo-reverse.svg?v=5" alt="SmartRateFind" width="200" height="22">
+    <img class="logo" src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22">
     <div class="card">
       <ol class="track" aria-label="Progress">
         <li class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Chat</li>
@@ -125,8 +141,14 @@
     </div>
     <p class="fine">All details about our partners and how we work are in our Privacy Policy. <a href="/privacy#partners-disclosure">Click here to read</a>.</p>
   </main>
+  <!-- the companies the partner page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
+  <section class="cband" aria-label="Companies our partner compares">
+    <p>Our partner compares rates from companies like</p>
+    <div class="cbelt"><div class="crun"><div class="cset"><img src="/assets/partners/progressive.png?v=1" alt="Progressive"><img src="/assets/partners/allstate.png?v=1" alt="Allstate"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img src="/assets/partners/farmers.png?v=1" alt="Farmers"><img src="/assets/partners/the-general.png?v=1" alt="The General"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt="Nationwide"></div><div class="cset" aria-hidden="true"><img src="/assets/partners/progressive.png?v=1" alt=""><img src="/assets/partners/allstate.png?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img src="/assets/partners/farmers.png?v=1" alt=""><img src="/assets/partners/the-general.png?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></div></div></div>
+  </section>
   <footer>
     <nav aria-label="Footer"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/contact">Contact</a></nav>
+    <p style="max-width:640px;margin:0 auto 6px">Progressive, Allstate, Liberty Mutual, Farmers, The General and Nationwide names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it.</p>
     &copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318
   </footer>
 
