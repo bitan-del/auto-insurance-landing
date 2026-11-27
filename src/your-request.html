@@ -170,23 +170,27 @@
       .deal{margin-top:22px}
       .card{margin-top:24px;text-align:left}
       .ticks{justify-content:flex-start}
-      /* Measured from the partner hero (H = hero height): phone top at 0.28 H, phone fades into the navy, cards 0.12 H tall with
-         0.011 H gaps, white then fading into the navy (overlay ~0 / .25 / .6 / .9), person starting 0.37 H down, cut off at the
-         bottom edge. Owner, 2026-11-27: the phone is the backdrop right behind her, only the brands show on her left; then
-         "push the girl to the circled area" -> the whole group sits further right, near the hero's right edge. */
-      .art{display:block;position:absolute;right:13px;bottom:-64px;top:calc(28.2% + 18px);width:540px;cursor:pointer}
-      .aphone{position:absolute;left:160px;top:0;bottom:0;width:310px;display:flex;justify-content:center;background:#fff;
-        border:11px solid #05070D;border-bottom:0;border-radius:60px 60px 0 0;box-shadow:0 0 0 3px #2B4FA0;
-        -webkit-mask-image:linear-gradient(180deg,#000 40%,transparent 76%);mask-image:linear-gradient(180deg,#000 40%,transparent 76%)}
-      .aphone img{height:22px;width:auto;margin-top:27px}
-      .acards{position:absolute;left:0;top:102px;width:395px;display:grid;gap:9px}
-      .acards::after{content:"";position:absolute;inset:-1px -1px -2px;pointer-events:none;
-        background:linear-gradient(180deg,rgba(13,30,65,0) 38%,rgba(13,30,65,.25) 51%,rgba(13,30,65,.6) 74%,rgba(13,30,65,.92) 100%)}
-      .acard{display:flex;align-items:center;height:91px;padding:0 29px;border-radius:10px;background:#fff;box-shadow:0 10px 24px -12px rgba(0,0,0,.45)}
-      .acard:nth-child(2){background:linear-gradient(180deg,#fff 55%,#E4E7EE)}
-      .acard img{display:block;height:29px;width:auto;max-width:210px;object-fit:contain}
-      .acard img.lm{height:22px} .acard img.gn{height:39px} .acard img.nw{height:33px}
-      .agirl img{position:absolute;left:250px;bottom:0;height:486px;width:auto;max-width:none}
+      /* The partner hero's phone-and-person picture, rebuilt to its measured proportions (owner, 2026-11-27: "make it exactly
+         like compare.com, the girl using the phone part; you can use a different girl, generate a new image with fal.ai").
+         Measured on its screenshot, as fractions of the picture box (W x H, W = 1.206 H): phone 0.108-0.734 W from the top,
+         logo centred at 0.42 W / 0.107 H; cards from the left edge to 0.645 W, tops at 0.208 / 0.411 / 0.619 / 0.807 H,
+         0.18 H tall, white then fading into the navy; the person's head top at 0.111 H, her body over the right half of the
+         phone, her hands and phone over the cards' right ends; everything fades into the navy from about half way down.
+         Here the box is 627 x 520, 60px right of the left column. The person is a new fal image (nano-banana-2.1, cut out
+         with BiRefNet): /assets/hero-person-phone.webp. */
+      .art{display:block;position:absolute;left:572px;top:150px;width:627px;height:520px;overflow:hidden;cursor:pointer}
+      .aphone{position:absolute;z-index:1;left:68px;top:4px;bottom:0;width:392px;display:flex;justify-content:center;align-items:flex-start;background:#fff;
+        border:11px solid #05070D;border-bottom:0;border-radius:66px 66px 0 0;box-shadow:0 0 0 3px #2B4FA0}
+      .aphone img{height:20px;width:auto;margin-top:31px}
+      .acards{position:absolute;z-index:2;left:0;top:108px;width:404px;display:grid;grid-template-rows:95px 95px 90px 89px;gap:11px}
+      .acard{display:flex;align-items:center;padding:0 22px 0 31px;border-radius:10px;background:#fff;box-shadow:0 10px 24px -12px rgba(0,0,0,.45)}
+      .acard:nth-child(2){background:linear-gradient(180deg,#fff 60%,#DADDE5)}
+      .acard img{display:block;height:31px;width:auto;max-width:220px;object-fit:contain}
+      .acard img.lm{height:23px} .acard img.gn{height:44px} .acard img.nw{height:36px}
+      .acard .dd{margin-left:auto;margin-right:52px;font-style:normal;font-size:28px;font-weight:800;color:#0E2041;letter-spacing:-.02em}
+      .acard .dd small{font-size:15px;font-weight:600;color:#3B4866;margin-left:2px}
+      .agirl img{position:absolute;z-index:3;left:263px;top:58px;height:494px;width:auto;max-width:none}
+      .afade{position:absolute;z-index:4;left:0;right:0;top:52%;bottom:0;pointer-events:none;background:linear-gradient(180deg,rgba(13,30,65,0),#0D1E41)}
       .band{padding:34px 0 38px}
       .bt{font-size:14px;margin-bottom:20px}
       .run{animation:none;width:auto;justify-content:center}
@@ -196,8 +200,6 @@
       .set img{height:38px;max-width:160px} .set img.lm{height:24px} .set img.nw{height:44px}
       .foot .wrap{max-width:900px}
     }
-    /* more room on wider screens: the group moves further right, into the space the owner circled */
-    @media (min-width:1360px){ .art{right:-57px} }
 
     @media (max-width:350px){
       h1{font-size:26px} .deal .tag{display:none} .ages button b{font-size:20px} .ticks{gap:8px;font-size:11.5px}
@@ -242,17 +244,19 @@
         </section>
       </div>
 
-      <!-- wide desktop only: phone as the backdrop behind the person, company cards coming out on her left. The <picture>
-           source only matches wide screens, so phones never download the photo. A tap goes to the partner. -->
+      <!-- wide desktop only: the partner hero's phone-and-person picture (phone, company cards out on its left, the person in
+           front over its right half, fading into the navy). The <picture> source only matches wide screens, so phones never
+           download the photo. A tap goes to the partner. -->
       <div class="art" data-go aria-hidden="true">
         <span class="aphone"><img src="/assets/brand/logo-primary-green.svg?v=1" alt=""></span>
         <span class="acards">
           <span class="acard"><img src="/assets/partners/progressive.png?v=1" alt=""></span>
-          <span class="acard"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""></span>
+          <span class="acard"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><em class="dd">$$<small>/mo</small></em></span>
           <span class="acard"><img class="gn" src="/assets/partners/the-general.png?v=1" alt=""></span>
           <span class="acard"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></span>
         </span>
-        <picture class="agirl"><source media="(min-width:1200px)" srcset="/assets/hero-person.webp?v=3"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="740" height="1242"></picture>
+        <picture class="agirl"><source media="(min-width:1200px)" srcset="/assets/hero-person-phone.webp?v=1"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="635" height="1100"></picture>
+        <span class="afade"></span>
       </div>
     </div>
   </header>
