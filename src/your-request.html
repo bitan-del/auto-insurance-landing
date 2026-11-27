@@ -5,19 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- WhatsApp follow-up page (owner, 2026-11-27): the {link} in the two approved WhatsApp templates
        ("We've received your request ... View your request details here: {link}"), worded as the next step of that message.
-       Look: an extension of the partner page the main link lands on (Compare.com, owner 2026-11-27): flat navy #0D1E41,
-       green pill buttons #20AB56, a light #F6F8FC band of the companies that page shows. Our own brand and words only.
+       Look: an extension of the partner page the main link lands on (Compare.com): flat navy #0D1E41, green pill buttons
+       #20AB56, a light #F6F8FC band of the companies that page shows. Our own brand and words only.
+       Layout (owner, 2026-11-27: "too cluttered ... make the UI/UX how US people like and engage, the agenda is sales"):
+       one status line (the message's "received -> processing" beat), one headline, one example line, one question.
        Built from the live heat map + partner fills of /compare-auto-insurance (30 days to 2026-11-27):
        - every partner fill came from a phone and <9% of phone visitors scroll past the top quarter
-         -> on phones everything (status, example, all five buttons) fits in the first screen;
+         -> on phones the status, headline, example and all five buttons fit in the first screen;
        - 65+ = 17 of 43 real clicks and 8 of 12 fills -> 65+ is the first, full-width button (ages run oldest to youngest);
-       - people tap the headline and the $189 / $59 numbers -> the example card is a button too.
-       Desktop (owner, 2026-11-27): two columns, the example as a phone on the right like the partner page's hero.
+       - people tap the headline and the $189 / $59 numbers -> the example line is a button too.
+       Wide desktop (1200px+): the partner hero's composition, measured from its screenshot: a phone as the backdrop right
+       behind the person, the company cards coming out on her left. Phones never download the photo.
        Every button -> the main partner link via SRF_GO (WhatsApp link b, which falls back to a); the click is saved with
        landing=/your-request (+ the age when an age button was tapped). Nothing personal is read from the URL or stored here. -->
   <meta name="robots" content="noindex, nofollow">
   <title>Your Request Details · SmartRateFind</title>
-  <meta name="description" content="Your car rate comparison request has been received. Tap your age range to view your rates.">
+  <meta name="description" content="Your car rate comparison request has been received. Select your age to see your rates.">
   <meta name="theme-color" content="#0D1E41">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
@@ -51,108 +54,80 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
   <style>
     /* partner-page palette (sampled 2026-11-27): navy #0D1E41, green #20AB56, light band #F6F8FC, ink #0E2041 */
-    :root{--nv:#0D1E41;--nv2:#091631;--nv3:#16295A;--go:#20AB56;--go-d:#178A44;--go-l:#52D58A;--band:#F6F8FC;--ink:#0E2041;--muted:#5A6785;--line:#E3E8F2;--soft:#B9C3DA;--red:#FF7A7A;--wa:#25D366}
+    :root{--nv:#0D1E41;--nv2:#091631;--go:#20AB56;--go-d:#178A44;--go-l:#52D58A;--band:#F6F8FC;--ink:#0E2041;--muted:#5A6785;--soft:#B9C3DA;--red:#FF7A7A;--wa:#25D366}
     *{box-sizing:border-box}
     html{-webkit-text-size-adjust:100%}
     body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.45;background:var(--nv2)}
     a{color:inherit}
     button{font:inherit}
-    .wrap{width:100%;max-width:520px;margin:0 auto;padding:0 16px}
+    .wrap{width:100%;max-width:520px;margin:0 auto;padding:0 18px}
 
-    /* ---------- hero: flat navy, like the partner page ---------- */
-    .hero{background:var(--nv);color:#fff;padding-bottom:22px}
-    .top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0 12px}
-    .top img{display:block;height:21px;width:auto}
-    .wa{display:inline-flex;align-items:center;gap:6px;padding:5px 11px 5px 5px;border-radius:99px;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.32);color:#E4F5EB;font-weight:700;font-size:12.5px;white-space:nowrap}
-    .wa i{width:20px;height:20px;border-radius:50%;background:var(--wa);display:inline-grid;place-items:center}
-    .wa svg{width:12px;height:12px}
-    .wa .lg{display:none}
+    /* ---------- hero ---------- */
+    .hero{background:var(--nv);color:#fff;padding-bottom:26px}
+    .top{display:flex;align-items:center;justify-content:center;padding:16px 0 4px}
+    .top img{display:block;height:22px;width:auto}
+    .wa{display:none}
+    .main{text-align:center}
 
-    .grid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"track" "h1" "cmp" "card"}
-    .g-track{grid-area:track}.g-h1{grid-area:h1}.g-lead{grid-area:lead;display:none}.g-cmp{grid-area:cmp}.g-card{grid-area:card}
-
-    /* the message's three beats: received -> processing -> ready */
-    .track{display:flex;margin:4px 0 0;padding:0;list-style:none}
-    .track li{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--soft);text-align:center}
-    .track li:not(:last-child)::before,.track li:not(:last-child)::after{content:"";position:absolute;top:13px;left:calc(50% + 17px);right:calc(-50% + 17px);height:3px;border-radius:3px;background:rgba(255,255,255,.14)}
-    .track li:not(:last-child)::after{background:var(--go);transform:scaleX(0);transform-origin:left;transition:transform .5s ease}
-    .track li.done:not(:last-child)::after{transform:scaleX(1)}
-    .track .d{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:var(--soft);font-weight:800;font-size:13px;position:relative;transition:background .3s,color .3s,box-shadow .3s}
-    .track .d svg{width:15px;height:15px;display:none}
-    .track .d .sp{display:none;position:absolute;inset:-3px;border-radius:50%;border:3px solid transparent;border-top-color:var(--go-l);animation:sp .8s linear infinite}
-    .track li.work .d .sp{display:block}
-    .track li.done .d{background:var(--go);color:#fff}
-    .track li.done .d svg{display:block}
-    .track li.done .d b{display:none}
-    .track li.done,.track li.work{color:#E8EDF8}
-    .track li.ready .d{box-shadow:0 0 0 5px rgba(32,171,86,.28)}
+    /* one status line: the message said "processing it now" -> it turns into "ready" */
+    .status{display:inline-flex;align-items:center;gap:8px;margin:18px 0 0;padding:6px 14px 6px 6px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:13px;font-weight:700;color:#E8EDF8}
+    .status .ic{position:relative;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+    .status .ic::before{content:"";position:absolute;inset:0;border-radius:50%;border:2.5px solid transparent;border-top-color:var(--go-l);animation:sp .8s linear infinite}
+    .status .ic svg{width:13px;height:13px;color:#fff;opacity:0;transition:opacity .25s}
+    .status.ok .ic{background:var(--go)}
+    .status.ok .ic::before{display:none}
+    .status.ok .ic svg{opacity:1}
     @keyframes sp{to{transform:rotate(360deg)}}
 
-    h1{margin:14px 0 0;font-size:27px;line-height:1.15;letter-spacing:-.025em;font-weight:800;text-align:center}
+    h1{margin:14px 0 0;font-size:31px;line-height:1.12;letter-spacing:-.03em;font-weight:800}
     h1 .g{color:var(--go-l)}
-    .lead{margin:12px 0 0;font-size:18px;line-height:1.5;color:#C9D2E6;max-width:30em}
+    .lead{display:none}
 
-    /* ---------- the comparison numbers (an example, tappable: people tap the numbers) ---------- */
-    .cmp{appearance:none;display:block;width:100%;margin:14px 0 0;padding:12px 14px;border:1px solid rgba(255,255,255,.14);border-radius:18px;cursor:pointer;text-align:left;color:#fff;
-      background:var(--nv3);transition:transform .12s,background .12s}
-    .cmp:hover{background:#1B3068}
-    .cmp:active{transform:scale(.99)}
-    .ph-bar,.ph-list,.ph-lbl{display:none!important}
-    .cmp-h{display:flex!important;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:12.5px;font-weight:700;color:var(--soft)}
-    .cmp-h>span{display:inline-flex!important;align-items:center}
-    .cmp-h .tag{display:inline-block!important;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--nv);background:var(--go-l);border-radius:6px;padding:2px 6px;margin-right:6px}
-    .cmp-h .see{gap:2px;color:var(--go-l);white-space:nowrap}
-    .cmp-h .see svg{width:14px;height:14px}
-    .row{display:grid!important;grid-template-columns:52px 1fr 84px;align-items:center;gap:10px;height:30px}
-    .row .lb{font-size:12.5px;font-weight:700;color:var(--soft)}
-    .bar{height:12px;border-radius:12px;background:rgba(255,255,255,.08);overflow:hidden}
-    .bar i{display:block;height:100%;border-radius:12px;width:0;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
-    .r1 .bar i{background:linear-gradient(90deg,#FF9A9A,var(--red))}
-    .r2 .bar i{background:linear-gradient(90deg,var(--go),var(--go-l))}
-    .row .v{font-size:19px;font-weight:800;text-align:right;letter-spacing:-.01em;white-space:nowrap}
-    .row .v small{font-size:12px;font-weight:700;color:var(--soft)}
-    .r1 .v{color:#D9DEEA}
-    .r1 .v s{text-decoration-color:var(--red);text-decoration-thickness:2px}
-    .r2 .v{color:var(--go-l)}
-    .r2 .bar{position:relative;overflow:visible}
-    .cut{position:absolute;left:calc(31.2% + 8px);top:50%;padding:2px 8px;border-radius:99px;background:var(--go);color:#fff;font-size:11.5px;font-weight:800;line-height:1.3;white-space:nowrap;
-      opacity:0;transform:translate(-6px,-50%);transition:opacity .4s,transform .4s}
-    .cmp.on .cut{opacity:1;transform:translate(0,-50%)}
+    /* the example, one line, a button too */
+    .deal{appearance:none;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;margin:16px 0 0;padding:6px 7px;border-radius:99px;cursor:pointer;
+      background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#fff;transition:background .15s}
+    .deal:hover{background:rgba(255,255,255,.11)}
+    .deal .tag{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--nv);background:var(--go-l);border-radius:99px;padding:3px 8px}
+    .deal .p{display:inline-flex;align-items:baseline;gap:1px}
+    .deal s{font-size:15px;font-weight:800;color:var(--soft);text-decoration-color:var(--red);text-decoration-thickness:2px}
+    .deal small{font-size:12px;font-weight:700;color:var(--soft)}
+    .deal svg{width:16px;height:16px;color:var(--go-l)}
+    .deal b{font-size:18px;font-weight:800;letter-spacing:-.01em}
+    .deal .cut{padding:4px 9px;border-radius:99px;background:var(--go);color:#fff;font-size:12px;font-weight:800;opacity:0;transform:translateX(-4px);transition:opacity .4s,transform .4s}
+    .deal.on .cut{opacity:1;transform:none}
 
-    /* ---------- the one question: every button -> partner ---------- */
-    .card{margin:14px 0 0;background:#fff;color:var(--ink);border-radius:24px;padding:16px 14px 14px;box-shadow:0 26px 60px rgba(3,10,30,.45);text-align:center}
-    .card h2{margin:0 0 12px;font-size:20px;line-height:1.25;letter-spacing:-.015em;font-weight:800}
-    .ages{display:grid;grid-template-columns:1fr 1fr;gap:9px}
-    .ages button{appearance:none;border:0;cursor:pointer;color:#fff;border-radius:99px;padding:0 16px 0 20px;height:56px;background:var(--go);
-      box-shadow:0 8px 18px -8px rgba(32,171,86,.6);display:flex;align-items:center;justify-content:space-between;gap:6px;
-      transition:background .15s,transform .12s,box-shadow .15s;position:relative;overflow:hidden}
-    .ages button b{font-size:21px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
-    .ages button span{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;font-weight:700;opacity:.95;white-space:nowrap}
-    .ages button span svg{width:14px;height:14px}
-    .ages button.wide{grid-column:1/-1;justify-content:center;gap:14px}
+    /* the one question */
+    .card{margin:18px 0 0;background:#fff;color:var(--ink);border-radius:22px;padding:18px 16px 14px;box-shadow:0 24px 50px -20px rgba(0,0,0,.6);text-align:center}
+    .card h2{margin:0 0 14px;font-size:19px;line-height:1.25;letter-spacing:-.015em;font-weight:800}
+    .ages{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .ages button{appearance:none;border:0;cursor:pointer;color:#fff;border-radius:99px;height:58px;padding:0 18px 0 22px;background:var(--go);
+      display:flex;align-items:center;justify-content:space-between;box-shadow:0 8px 18px -10px rgba(32,171,86,.7);
+      transition:background .15s,transform .12s;position:relative;overflow:hidden}
+    .ages button b{font-size:22px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+    .ages button svg{width:20px;height:20px;flex:none}
+    .ages button.wide{grid-column:1/-1;justify-content:center;gap:10px}
+    .ages button.wide small{font-size:13px;font-weight:700;opacity:.9}
     .ages button::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.3),transparent);transform:skewX(-18deg);opacity:0}
     .ages.lit button::after{animation:sh 1.1s ease .05s 1 both}
-    .ages.lit button:nth-child(2)::after,.ages.lit button:nth-child(3)::after{animation-delay:.15s}
-    .ages.lit button:nth-child(4)::after,.ages.lit button:nth-child(5)::after{animation-delay:.25s}
+    .ages.lit button:nth-child(n+2)::after{animation-delay:.15s}
     @keyframes sh{0%{left:-60%;opacity:1}100%{left:130%;opacity:1}}
     .ages button:hover{background:var(--go-d)}
     .ages button:active{transform:scale(.98)}
     .ages button[disabled]{opacity:.65;cursor:default;transform:none}
-    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:12px 0 0;padding:0;list-style:none;font-size:12.5px;font-weight:700;color:#33415F}
-    .ticks li{display:inline-flex;align-items:center;gap:5px}
-    .ticks svg{width:16px;height:16px;color:var(--go)}
+    .ticks{display:flex;justify-content:center;gap:14px;margin:13px 0 0;padding:0;list-style:none;font-size:12.5px;font-weight:700;color:#3B4866;white-space:nowrap}
+    .ticks li{display:inline-flex;align-items:center;gap:4px}
+    .ticks svg{width:15px;height:15px;color:var(--go)}
 
     /* ---------- the companies band (the partner page's light band; a button like everything else) ---------- */
     .band{background:var(--band);padding:20px 0 22px;text-align:center}
-    .bt{margin:0 0 12px;padding:0 16px;font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
+    .bt{margin:0 0 12px;padding:0 16px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
     .belt{appearance:none;display:block;width:100%;max-width:1120px;margin:0 auto;padding:4px 0;border:0;background:none;cursor:pointer;overflow:hidden;
       -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
     .run{display:flex;width:max-content;animation:belt 30s linear infinite}
     .belt:hover .run,.belt:focus-visible .run{animation-play-state:paused}
     .set{display:flex;align-items:center;gap:34px;padding-right:34px}
-    .set img{display:block;height:34px;width:auto;max-width:150px;object-fit:contain}
-    .set img.lm{height:22px}
-    .set img.nw{height:40px}
+    .set img{display:block;height:32px;width:auto;max-width:150px;object-fit:contain}
+    .set img.lm{height:21px} .set img.nw{height:38px}
     @keyframes belt{to{transform:translateX(-50%)}}
 
     .foot{background:var(--nv2);color:#93A0BE;font-size:11.5px;line-height:1.5;padding:18px 0 26px;text-align:center}
@@ -160,55 +135,58 @@
     .foot nav a{color:#DCE3F2;text-decoration:none} .foot nav a:hover{text-decoration:underline}
     .foot p{margin:6px 0 0}
 
+    .art{display:none}
+
+    /* ---------- tablet / small laptop: the same single column, a little roomier ---------- */
     @media (min-width:700px){
-      .wrap{max-width:580px}
-      .wa .lg{display:inline}
-      .top{padding:20px 0 16px} .top img{height:24px}
-      h1{font-size:34px;margin-top:18px}
-      .cmp{padding:14px 18px} .row{height:34px;grid-template-columns:60px 1fr 96px} .row .v{font-size:21px}
-      .card{padding:20px 18px 16px;border-radius:26px} .card h2{font-size:23px}
-      .ages button{height:60px}
+      .wrap{max-width:600px}
+      .deal{gap:10px;padding:8px 10px 8px 9px} .deal s{font-size:18px} .deal b{font-size:22px} .deal .cut{font-size:13px;padding:5px 10px} .deal .tag{font-size:10.5px;padding:4px 9px}
+      .top{justify-content:space-between;padding:22px 0 6px}
+      .top img{height:24px}
+      .wa{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 5px;border-radius:99px;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.3);color:#E4F5EB;font-weight:700;font-size:12.5px;white-space:nowrap}
+      .wa i{width:20px;height:20px;border-radius:50%;background:var(--wa);display:inline-grid;place-items:center}
+      .wa svg{width:12px;height:12px}
+      .status{margin-top:26px}
+      h1{font-size:44px}
+      .lead{display:block;margin:12px auto 0;max-width:30em;font-size:17px;line-height:1.5;color:#C9D2E6}
+      .deal{margin-top:20px}
+      .card{padding:22px 22px 18px;border-radius:24px}
+      .card h2{font-size:22px}
+      .ages button{height:62px}
+      .hero{padding-bottom:44px}
       .band{padding:30px 0 32px}
+      .bt{font-size:13px;margin-bottom:18px}
     }
 
-    /* ---------- desktop: two columns, the example as a phone on the right ---------- */
-    @media (min-width:960px){
+    /* ---------- wide desktop: the partner hero's composition ---------- */
+    @media (min-width:1200px){
       .wrap{max-width:1120px;padding:0 32px}
-      .hero{padding-bottom:64px}
-      .top{padding:26px 0 30px}
-      .grid{grid-template-columns:minmax(0,1fr) 384px;column-gap:72px;align-items:start;
-        grid-template-areas:"track cmp" "h1 cmp" "lead cmp" "card cmp";grid-template-rows:auto auto auto 1fr}
-      .g-lead{display:block}
-      .track{max-width:470px;margin:10px 0 0}
-      .track li{align-items:flex-start;text-align:left;font-size:13px}
-      .track li:not(:last-child)::before,.track li:not(:last-child)::after{left:38px;right:6px}
-      h1{text-align:left;font-size:54px;line-height:1.06;margin-top:26px;letter-spacing:-.03em}
-      .card{max-width:560px;margin-top:28px;padding:22px 22px 18px;text-align:left}
-      .card h2{font-size:22px}
+      .hero{overflow:hidden;padding-bottom:64px}
+      .hero .wrap{position:relative}
+      .main{width:480px;text-align:left;min-height:560px}
+      .status{margin-top:34px}
+      h1{font-size:52px;line-height:1.06}
+      .lead{margin:16px 0 0}
+      .deal{margin-top:22px}
+      .card{margin-top:24px;text-align:left}
       .ticks{justify-content:flex-start}
-
-      /* the phone */
-      .cmp{grid-row:1 / span 4;align-self:center;margin:0;padding:0 0 18px;border-radius:44px;border:10px solid #22356A;background:#fff;color:var(--ink);overflow:hidden;
-        box-shadow:0 0 0 2px #2E4482,0 40px 80px -20px rgba(0,0,0,.6);position:relative;cursor:pointer}
-      .cmp:hover{background:#fff;transform:translateY(-3px)}
-      .ph-bar{display:flex!important;align-items:center;justify-content:center;height:56px;background:var(--nv);margin-bottom:16px}
-      .ph-bar img{height:18px;width:auto}
-      .cmp-h,.row,.ph-lbl{margin-left:20px;margin-right:20px}
-      .cmp-h{color:var(--muted)}
-      .cmp-h .tag{background:#E5F6EC;color:var(--go-d)}
-      .cmp-h .see{color:var(--go)}
-      .row{grid-template-columns:56px 1fr 92px}
-      .row .lb{color:var(--muted)}
-      .bar{background:#EDF0F6}
-      .r1 .v{color:#8C96AD} .r2 .v{color:var(--go)} .row .v small{color:#8C96AD}
-      .ph-lbl{display:block!important;margin-top:16px;margin-bottom:8px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8C96AD}
-      .ph-list{display:grid!important;gap:9px;padding:0 14px;position:relative}
-      .ph-row{display:flex!important;align-items:center;justify-content:space-between;height:60px;padding:0 16px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 6px 16px -10px rgba(14,32,65,.35)}
-      .ph-row img{height:26px;width:auto;max-width:150px;object-fit:contain}
-      .ph-row img.lm{height:16px} .ph-row img.nw{height:32px}
-      .ph-row em{font-style:normal;font-size:13px;font-weight:800;color:var(--go)}
-      .ph-list::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(180deg,rgba(255,255,255,0),#fff)}
-
+      /* Measured from the partner hero (H = hero height): phone top at 0.28 H, phone fades into the navy, cards 0.12 H tall with
+         0.011 H gaps, white then fading into the navy (overlay ~0 / .25 / .6 / .9), person starting 0.37 H down, cut off at the
+         bottom edge. Owner, 2026-11-27: the phone is the backdrop right behind her, only the brands show on her left; then
+         "push the girl to the circled area" -> the whole group sits further right, near the hero's right edge. */
+      .art{display:block;position:absolute;right:13px;bottom:-64px;top:calc(28.2% + 18px);width:540px;cursor:pointer}
+      .aphone{position:absolute;left:160px;top:0;bottom:0;width:310px;display:flex;justify-content:center;background:#fff;
+        border:11px solid #05070D;border-bottom:0;border-radius:60px 60px 0 0;box-shadow:0 0 0 3px #2B4FA0;
+        -webkit-mask-image:linear-gradient(180deg,#000 40%,transparent 76%);mask-image:linear-gradient(180deg,#000 40%,transparent 76%)}
+      .aphone img{height:22px;width:auto;margin-top:27px}
+      .acards{position:absolute;left:0;top:102px;width:395px;display:grid;gap:9px}
+      .acards::after{content:"";position:absolute;inset:-1px -1px -2px;pointer-events:none;
+        background:linear-gradient(180deg,rgba(13,30,65,0) 38%,rgba(13,30,65,.25) 51%,rgba(13,30,65,.6) 74%,rgba(13,30,65,.92) 100%)}
+      .acard{display:flex;align-items:center;height:91px;padding:0 29px;border-radius:10px;background:#fff;box-shadow:0 10px 24px -12px rgba(0,0,0,.45)}
+      .acard:nth-child(2){background:linear-gradient(180deg,#fff 55%,#E4E7EE)}
+      .acard img{display:block;height:29px;width:auto;max-width:210px;object-fit:contain}
+      .acard img.lm{height:22px} .acard img.gn{height:39px} .acard img.nw{height:33px}
+      .agirl img{position:absolute;left:250px;bottom:0;height:486px;width:auto;max-width:none}
       .band{padding:34px 0 38px}
       .bt{font-size:14px;margin-bottom:20px}
       .run{animation:none;width:auto;justify-content:center}
@@ -218,31 +196,15 @@
       .set img{height:38px;max-width:160px} .set img.lm{height:24px} .set img.nw{height:44px}
       .foot .wrap{max-width:900px}
     }
+    /* more room on wider screens: the group moves further right, into the space the owner circled */
+    @media (min-width:1360px){ .art{right:-57px} }
 
-    .stage{display:none}
-    /* ---------- wide desktop: the person behind the phone, like the partner page's hero ---------- */
-    @media (min-width:1200px){
-      .hero{overflow:hidden}
-      .hero .wrap{position:relative}
-      .grid{grid-template-columns:minmax(0,1fr) 600px;column-gap:40px}
-      .cmp{justify-self:end;width:360px;z-index:2}
-      .stage{display:block;position:absolute;z-index:1;right:256px;bottom:-64px;height:620px;width:370px;pointer-events:none}
-      .stage .person{display:block;height:100%;width:auto;max-width:none;filter:drop-shadow(0 24px 40px rgba(0,0,0,.35))}
-      .stage .area{position:absolute;left:-34px;bottom:96px;display:inline-flex;align-items:center;gap:12px;padding:14px 22px 14px 14px;border-radius:18px;
-        background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.26);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-        color:#fff;font-size:17px;font-weight:800;letter-spacing:-.01em;box-shadow:0 18px 40px -16px rgba(0,0,0,.45)}
-      .stage .area i{width:32px;height:32px;border-radius:50%;background:var(--go);display:grid;place-items:center}
-      .stage .area svg{width:17px;height:17px;color:#fff}
-      h1{font-size:50px}
-    }
     @media (max-width:350px){
-      .wa>span{display:none} h1{font-size:24px} .track li{font-size:10.5px}
-      .row{grid-template-columns:44px 1fr 74px;gap:8px} .row .v{font-size:17px}
-      .card h2{font-size:18px} .ages button:not(.wide){justify-content:center} .ages button:not(.wide) span{display:none}
+      h1{font-size:26px} .deal .tag{display:none} .ages button b{font-size:20px} .ticks{gap:8px;font-size:11.5px}
     }
     @media (prefers-reduced-motion:reduce){
-      .track .d .sp,.ages.lit button::after{animation:none}
-      .bar i,.track li::after,.cut,.ages button{transition:none}
+      .status .ic::before,.ages.lit button::after{animation:none}
+      .deal .cut,.ages button{transition:none}
       .run{animation:none;width:auto;justify-content:center} .run .set{flex-wrap:wrap;justify-content:center;padding:0} .run .set[aria-hidden]{display:none} .belt{-webkit-mask-image:none;mask-image:none}
     }
   </style>
@@ -253,63 +215,51 @@
     <div class="wrap">
       <div class="top">
         <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="254" height="28">
-        <span class="wa"><i><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.7 14.9L2 22l5.2-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg></i><span><span class="lg">From your </span>WhatsApp<span class="lg"> message</span></span></span>
+        <span class="wa"><i><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.7 14.9L2 22l5.2-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg></i>From your WhatsApp message</span>
       </div>
 
-      <div class="grid">
-        <ol class="track g-track" aria-label="Your request">
-          <li class="done"><span class="d"><b>1</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Request received</li>
-          <li class="work" id="t2"><span class="d"><b>2</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><i class="sp" aria-hidden="true"></i></span><span id="t2t">Processing&hellip;</span></li>
-          <li id="t3"><span class="d"><b>3</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Ready to view</li>
-        </ol>
+      <div class="main">
+        <p class="status" id="status" aria-live="polite"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span id="stt">Processing your request&hellip;</span></p>
+        <h1>Your request is <span class="g">ready</span></h1>
+        <p class="lead">Select your age and you&rsquo;ll go straight to your rates on our partner&rsquo;s site. Free, with no obligation to buy.</p>
 
-        <h1 class="g-h1" aria-live="polite">Your request is <span class="g">ready</span></h1>
-        <p class="lead g-lead">Pick your age range below and you&rsquo;ll go straight to your rates on our partner&rsquo;s site. Free, with no obligation to buy.</p>
+        <button type="button" class="deal" id="deal" data-go aria-label="Example: from $189 a month to $59 a month. See my rates"><span class="tag">Example</span><span class="p"><s>$189</s><small>/mo</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="p"><b id="now">$189</b><small>/mo</small></span><span class="cut">&minus;$130/mo</span></button>
 
-        <button type="button" class="cmp g-cmp" id="cmp" data-go aria-label="Example: from $189 a month to $59 a month. See my rates">
-          <span class="ph-bar"><img src="/assets/brand/logo-reverse-green.svg?v=1" alt="" width="180" height="20"></span>
-          <span class="cmp-h"><span><span class="tag">Example</span>Before vs after</span><span class="see">See my rates<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></span>
-          <span class="row r1"><span class="lb">Before</span><span class="bar"><i id="b1"></i></span><span class="v"><s>$189</s><small>/mo</small></span></span>
-          <span class="row r2"><span class="lb">After</span><span class="bar"><i id="b2"></i><span class="cut">&minus;$130/mo</span></span><span class="v"><span id="now">$189</span><small>/mo</small></span></span>
-          <span class="ph-lbl">Companies our partner compares</span>
-          <span class="ph-list" aria-hidden="true">
-            <span class="ph-row"><img src="/assets/partners/progressive.png?v=1" alt=""><em>See rates &rsaquo;</em></span>
-            <span class="ph-row"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><em>See rates &rsaquo;</em></span>
-            <span class="ph-row"><img src="/assets/partners/the-general.png?v=1" alt=""><em>See rates &rsaquo;</em></span>
-            <span class="ph-row"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""><em>See rates &rsaquo;</em></span>
-          </span>
-        </button>
-
-        <!-- wide desktop only (owner, 2026-11-27: "have this lady somewhere so it looks professional like compare.com, only in
-             desktop mode"): the home page's cut-out portrait behind the phone, flush on the hero's bottom edge. The <picture>
-             source only matches wide screens, so phones never download the photo. -->
-        <div class="stage" aria-hidden="true">
-          <picture><source media="(min-width:1200px)" srcset="/assets/hero-person.webp?v=3"><img class="person" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="740" height="1242"></picture>
-          <span class="area"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Rates in your area</span>
-        </div>
-
-        <section class="card g-card" aria-labelledby="ask">
-          <h2 id="ask">Tap your age to view your rates</h2>
+        <section class="card" aria-labelledby="ask">
+          <h2 id="ask">Select your age to see your rates</h2>
           <div class="ages" id="ages" role="group" aria-labelledby="ask">
-            <button type="button" class="wide" data-age="65+"><b>65+</b><span>View rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
-            <button type="button" data-age="55-64"><b>55&ndash;64</b><span>View <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
-            <button type="button" data-age="45-54"><b>45&ndash;54</b><span>View <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
-            <button type="button" data-age="35-44"><b>35&ndash;44</b><span>View <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
-            <button type="button" data-age="18-34"><b>18&ndash;34</b><span>View <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+            <button type="button" class="wide" data-age="65+"><b>65+</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <button type="button" data-age="55-64"><b>55&ndash;64</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <button type="button" data-age="45-54"><b>45&ndash;54</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <button type="button" data-age="35-44"><b>35&ndash;44</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+            <button type="button" data-age="18-34"><b>18&ndash;34</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
           </div>
           <ul class="ticks">
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Free</li>
-            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No obligation to buy</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No obligation</li>
             <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
           </ul>
         </section>
+      </div>
+
+      <!-- wide desktop only: phone as the backdrop behind the person, company cards coming out on her left. The <picture>
+           source only matches wide screens, so phones never download the photo. A tap goes to the partner. -->
+      <div class="art" data-go aria-hidden="true">
+        <span class="aphone"><img src="/assets/brand/logo-primary-green.svg?v=1" alt=""></span>
+        <span class="acards">
+          <span class="acard"><img src="/assets/partners/progressive.png?v=1" alt=""></span>
+          <span class="acard"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""></span>
+          <span class="acard"><img class="gn" src="/assets/partners/the-general.png?v=1" alt=""></span>
+          <span class="acard"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></span>
+        </span>
+        <picture class="agirl"><source media="(min-width:1200px)" srcset="/assets/hero-person.webp?v=3"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="740" height="1242"></picture>
       </div>
     </div>
   </header>
 
   <!-- the companies the partner page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
   <section class="band" aria-labelledby="bt">
-    <p class="bt" id="bt">Our partner compares rates from companies like</p>
+    <p class="bt" id="bt">Our partner compares companies like</p>
     <button type="button" class="belt" data-go aria-label="Progressive, Allstate, Liberty Mutual, Farmers, The General, Nationwide. See my rates">
       <span class="run"><span class="set"><img src="/assets/partners/progressive.png?v=1" alt="Progressive"><img src="/assets/partners/allstate.png?v=1" alt="Allstate"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img src="/assets/partners/farmers.png?v=1" alt="Farmers"><img src="/assets/partners/the-general.png?v=1" alt="The General"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt="Nationwide"></span><span class="set" aria-hidden="true"><img src="/assets/partners/progressive.png?v=1" alt=""><img src="/assets/partners/allstate.png?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img src="/assets/partners/farmers.png?v=1" alt=""><img src="/assets/partners/the-general.png?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></span></span>
     </button>
@@ -344,25 +294,17 @@
   <script>(function(){
     document.getElementById("yr").textContent=String(new Date().getFullYear());
     var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var t2=document.getElementById("t2"),t3=document.getElementById("t3"),now=document.getElementById("now"),cmp=document.getElementById("cmp");
-    var b1=document.getElementById("b1"),b2=document.getElementById("b2");
-    /* the message said "processing it now": received -> processing -> ready, then the example numbers count down */
+    var st=document.getElementById("status"),stt=document.getElementById("stt"),now=document.getElementById("now"),deal=document.getElementById("deal");
+    /* the message said "processing it now": processing -> received, ready; then the example counts down from $189 to $59 */
     function ready(){
-      t2.classList.remove("work");t2.classList.add("done");document.getElementById("t2t").textContent="Processed";
-      t3.classList.add("done","ready");
+      st.classList.add("ok");stt.textContent="Request received · Ready to view";
       document.getElementById("ages").classList.add("lit");
-      countDown();
+      if(calm){now.textContent="$59";deal.classList.add("on");return;}
+      var from=189,to=59,ms=1000,t0=null;
+      function step(ts){if(t0==null)t0=ts;var p=Math.min(1,(ts-t0)/ms),e=1-Math.pow(1-p,3);now.textContent="$"+Math.round(from-(from-to)*e);if(p<1)requestAnimationFrame(step);else deal.classList.add("on");}
+      requestAnimationFrame(step);
+      setTimeout(function(){now.textContent="$59";deal.classList.add("on");},ms+400);   // lands even where frames are throttled (a page loading in the background)
     }
-    function countDown(){
-      b1.style.width="100%";b2.style.width="100%";
-      if(calm){b2.style.width=(59/189*100)+"%";now.textContent="$59";addCut();return;}
-      var from=189,to=59,ms=1100,t0=null;
-      setTimeout(function(){b2.style.width=(59/189*100)+"%";},350);
-      function step(ts){if(t0==null)t0=ts;var p=Math.min(1,(ts-t0)/ms),e=1-Math.pow(1-p,3);now.textContent="$"+Math.round(from-(from-to)*e);if(p<1)requestAnimationFrame(step);else addCut();}
-      setTimeout(function(){requestAnimationFrame(step);},350);
-      setTimeout(function(){now.textContent="$59";addCut();},350+ms+400);   // lands even where frames are throttled (a page loading in the background)
-    }
-    function addCut(){if(cmp.classList.contains("on"))return;cmp.classList.add("on");}
     setTimeout(ready,calm?0:1100);
 
     /* every button goes to the partner */
@@ -371,7 +313,7 @@
     function go(age,b){
       var cid="wr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
       Array.prototype.forEach.call(all,function(x){x.disabled=true;});
-      var s=b.querySelector(age?"span":".see");if(s)s.firstChild.nodeValue=age?"Opening… ":"Opening your rates… ";
+      if(age){var lb=b.querySelector("b");if(lb)lb.textContent="Opening…";}
       var u=new URLSearchParams({cid:cid,sid:window.NH_SID||"",utm_source:q.get("utm_source")||"whatsapp"});
       if(age)u.set("age",age);
       KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});

@@ -135,6 +135,23 @@
     .foot nav a{color:#DCE3F2;text-decoration:none} .foot nav a:hover{text-decoration:underline}
     .foot p{margin:14px 0 0}
 
+    /* ---------- the companies the partner page shows: a light band like theirs ---------- */
+    .cband{background:var(--ghost);padding:26px 0 28px;text-align:center;overflow:hidden}
+    .cband p{margin:0 0 16px;padding:0 16px;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
+    .cbelt{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+    .crun{display:flex;width:max-content;animation:cbelt 30s linear infinite}
+    .cset{display:flex;align-items:center;gap:34px;padding-right:34px}
+    .cset img{display:block;height:34px;width:auto;max-width:150px;object-fit:contain}
+    .cset img.lm{height:22px} .cset img.nw{height:40px}
+    @keyframes cbelt{to{transform:translateX(-50%)}}
+    @media (min-width:960px){
+      .cband{padding:34px 0 38px}
+      .crun{animation:none;width:auto;justify-content:center} .cset{gap:48px;padding:0;flex-wrap:wrap;justify-content:center;width:100%} .cset[aria-hidden]{display:none}
+      .cbelt{-webkit-mask-image:none;mask-image:none}
+      .cset img{height:38px;max-width:160px} .cset img.lm{height:24px} .cset img.nw{height:44px}
+    }
+    @media (prefers-reduced-motion:reduce){ .crun{animation:none;width:auto;justify-content:center} .cset{flex-wrap:wrap;justify-content:center;padding:0} .cset[aria-hidden]{display:none} .cbelt{-webkit-mask-image:none;mask-image:none} }
+
     @media (max-width:700px){
       .wrap{padding:0 16px}
       .top{padding:14px 0} .top img{height:20px}
@@ -219,6 +236,12 @@
     </div>
   </section>
 
+  <!-- the companies the partner page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
+  <section class="cband" aria-label="Companies our partner compares">
+    <p>Our partner compares companies like</p>
+    <div class="cbelt"><div class="crun"><div class="cset"><img src="/assets/partners/progressive.png?v=1" alt="Progressive"><img src="/assets/partners/allstate.png?v=1" alt="Allstate"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img src="/assets/partners/farmers.png?v=1" alt="Farmers"><img src="/assets/partners/the-general.png?v=1" alt="The General"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt="Nationwide"></div><div class="cset" aria-hidden="true"><img src="/assets/partners/progressive.png?v=1" alt=""><img src="/assets/partners/allstate.png?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img src="/assets/partners/farmers.png?v=1" alt=""><img src="/assets/partners/the-general.png?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></div></div></div>
+  </section>
+
   <section class="sec">
     <div class="wrap">
       <h2>How it works</h2>
@@ -237,6 +260,7 @@
         <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       </div>
       <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to our partner, where you answer the rest of the questions and see your rates. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
+      <p>Progressive, Allstate, Liberty Mutual, Farmers, The General and Nationwide names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
