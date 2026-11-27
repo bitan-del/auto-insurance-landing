@@ -1,7 +1,7 @@
 /* Where a lead, partial form or partner click came from: "whatsapp", "meta" (Meta ads, directly) or "other".
  *
  *  whatsapp  the visit was tagged as WhatsApp (utm_source/utm_medium contains "whatsapp", or utm_source "wa"),
- *            came through the WhatsApp last-step page (/your-quotes, click detail "whatsapp"), or was referred
+ *            came through a WhatsApp page (/your-quotes, click detail "whatsapp"; /your-request), or was referred
  *            by whatsapp.com / wa.me. A click-to-WhatsApp ad that leads to a chat and then to our link counts
  *            here, because the person reached us from the chat.
  *  meta      an ad click straight to our pages: a Facebook click id (fbclid, or the _fbc cookie Meta sets from it),
@@ -16,7 +16,7 @@ export function classifySource({ utm_source = "", utm_medium = "", fbclid = "", 
   const us = String(utm_source || "").toLowerCase().trim(), um = String(utm_medium || "").toLowerCase();
   const ref = String(referrer || "").toLowerCase(), pg = String(page || "").toLowerCase();
   if (/whatsapp/.test(us) || us === "wa" || /whatsapp/.test(um) || String(detail || "") === "whatsapp" ||
-      /\/your-quotes(\/|\?|$)/.test(pg) || /(^|\/\/|\.)(whatsapp\.com|wa\.me)(\/|$)/.test(ref)) return "whatsapp";
+      /\/your-(quotes|request)(\/|\?|$)/.test(pg) || /(^|\/\/|\.)(whatsapp\.com|wa\.me)(\/|$)/.test(ref)) return "whatsapp";
   if (String(fbclid || "").trim() || /^fb\.\d\.\d+\./.test(String(fbc || "")) ||
       /^(facebook|fb|instagram|ig|meta|an|messenger|facebook_ads|fb_ads|meta_ads)$/.test(us)) return "meta";
   return "other";

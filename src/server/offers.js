@@ -43,7 +43,7 @@ const LANDING_OFFER = "fastinsurerates";
 /* WhatsApp visitors go out on the WhatsApp shortlink (b), everyone else on the Facebook one (a), so Spunkstats
    reports each channel separately (utm_content a / b). WhatsApp = ch=wa from the page, from=whatsapp (/your-quotes)
    or utm_source=whatsapp. */
-const LANDING_PATHS = new Set(["/compare-car-rates"]);
+const LANDING_PATHS = new Set(["/compare-car-rates", "/your-request"]);
 /* Landing pages with their own Meta pixel (owner, 2026-11-21). The page loads that pixel in the browser
    (src/compare-car-rates.html, keep the id in sync); here the server sends the same events to it:
    InitiateCheckout on the tap (same event_id as the browser's, so Meta counts it once) and Lead when the tap

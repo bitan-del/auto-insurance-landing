@@ -15,6 +15,7 @@ const LANDING = [
   { path: "/compare-auto-insurance", label: "Compare page (age buttons)", isClick: (d, lp) => /^age /.test(d || "") && (!lp || lp === "/compare-auto-insurance") },
   { path: "/compare-car-rates", label: "Compare rates page (no \"insurance\" wording)", isClick: (d, lp) => lp === "/compare-car-rates" },
   { path: "/your-quotes", label: "WhatsApp last step (/your-quotes)", isClick: (d) => d === "whatsapp" },
+  { path: "/your-request", label: "WhatsApp template link (/your-request)", isClick: (d, lp) => lp === "/your-request" },
 ];
 /* Owner, 2026-11-20: the landing panel counts only paid / WhatsApp traffic. Direct and untagged hits, India (the
    team's own visits) and test clicks are left out, and the panel says how many were hidden. */
