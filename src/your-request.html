@@ -136,6 +136,19 @@
     .ticks li{display:inline-flex;align-items:center;gap:5px}
     .ticks svg{width:16px;height:16px;color:var(--go)}
 
+    /* ---------- partner brands: a slow, endless strip of white logo tiles ---------- */
+    .brands{margin:20px 0 0;text-align:center}
+    .bt{margin:0 0 10px;font-size:13px;font-weight:700;color:#C3D6CF}
+    .belt{appearance:none;display:block;width:100%;padding:2px 0;border:0;background:none;cursor:pointer;overflow:hidden;
+      -webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+    .run{display:flex;width:max-content;animation:belt 32s linear infinite}
+    .belt:hover .run,.belt:focus-visible .run{animation-play-state:paused}
+    .set{display:flex;gap:10px;padding-right:10px}
+    .tile{flex:none;width:136px;height:58px;border-radius:14px;background:#fff;display:grid;place-items:center;padding:9px 14px;box-shadow:0 6px 16px rgba(0,22,20,.25)}
+    .tile img{display:block;width:100%;height:100%;object-fit:contain}
+    .tile img.lm{height:62%}
+    @keyframes belt{to{transform:translateX(-50%)}}
+
     .foot{color:#9FB7B0;font-size:11.5px;line-height:1.5;padding:4px 0 24px;text-align:center}
     .foot nav{display:flex;flex-wrap:wrap;justify-content:center;gap:3px 12px;margin-bottom:8px}
     .foot nav a{color:#DDEBE4;text-decoration:none} .foot nav a:hover{text-decoration:underline}
@@ -156,6 +169,7 @@
       .card h2{font-size:18px} .ages button:not(.wide){justify-content:center} .ages button:not(.wide) span{display:none}
     }
     @media (prefers-reduced-motion:reduce){
+      .run{animation:none;width:auto;justify-content:center} .run .set{flex-wrap:wrap;justify-content:center;padding:0} .run .set[aria-hidden]{display:none} .belt{-webkit-mask-image:none;mask-image:none}
       .track .d .sp,.ages.lit button::after{animation:none}
       .bar i,.track li::after,.cut,.ages button{transition:none}
     }
@@ -199,6 +213,15 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
         </ul>
       </section>
+
+      <!-- partner brands (owner, 2026-11-27: "add a carousel of these big partners below the click button"; logos cut from the
+           partner's own page, "Insurance" lines left out as with the Liberty Mutual wordmark). The strip is a button too. -->
+      <section class="brands" aria-labelledby="bt">
+        <p class="bt" id="bt">Our partner compares rates from companies like</p>
+        <button type="button" class="belt" data-go aria-label="Liberty Mutual, Nationwide, Lemonade, National General, Allied, Direct Auto. See my rates">
+          <span class="run"><span class="set"><span class="tile"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/nationwide.png?v=1" alt="Nationwide" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/lemonade.png?v=1" alt="Lemonade" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/national-general.png?v=1" alt="National General" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/allied.png?v=1" alt="Allied" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/direct-auto.png?v=1" alt="Direct Auto" loading="lazy" decoding="async"></span></span><span class="set" aria-hidden="true"><span class="tile"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/nationwide.png?v=1" alt="" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/lemonade.png?v=1" alt="" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/national-general.png?v=1" alt="" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/allied.png?v=1" alt="" loading="lazy" decoding="async"></span><span class="tile"><img src="/assets/partners/direct-auto.png?v=1" alt="" loading="lazy" decoding="async"></span></span></span>
+        </button>
+      </section>
     </div>
   </main>
 
@@ -207,6 +230,7 @@
       <nav aria-label="Footer"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       <p>Didn&rsquo;t ask for this, or want no more messages? Reply STOP to our WhatsApp message.</p>
       <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Tapping a button takes you to our partner, where you answer the rest of the questions and see your rates. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
+      <p>Liberty Mutual, Nationwide, Lemonade, National General, Allied and Direct Auto names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
