@@ -17,10 +17,12 @@
  *   GET  /api/admin/wacrm        connection status, last sync, row counts
  *   whatsappSids()               visitor ids of real WhatsApp visitors, for the heat map's who=whatsapp (server.js)
  *   POST /api/admin/wacrm/sync   sync now
+ *   GET/POST /api/admin/whatsapp/advice   the last AI suggestions / ask Gemini for new ones (same ?range= as the panel)
  *   POST /api/admin/wacrm/rates  {us, in} rupees per delivered utility message ({reset:true} = the defaults below)
  *
  * Site visits, partner clicks and sales come from Ferrum's own tables (visits, ins_offer_clicks, ins_conversions), and
- * are tied to a campaign by, in order: the link's utm_campaign naming a template, its utm_source "test_<state>"
+ * are tied to a campaign by, in order: the link's utm_content = the CRM contact id (exact: their template, state and
+ * name, the name looked up live in the CRM and kept in memory only), utm_campaign naming a template, utm_source "test_<state>"
  * (test_florida), or the visitor's US state (each campaign goes to one state). Real traffic leaves out India (the
  * team), bots and our own *_test checks, as Home does; on the CRM side it counts US (+1) numbers only.
  */
@@ -30,6 +32,7 @@ import { fileURLToPath } from "node:url";
 import { withHeader } from "./panel-header.js";
 import { classifySource } from "./lead-source.js";
 import { resolveRange, BOT, TEAM_COUNTRY, TEST_TAG, TEST_ID } from "./affiliate-home.js";
+import { gemini } from "./strategist.js";
 
 const BASE_DEFAULT = "https://waba.outreach-pro.in/api/v1";
 const EVERY_MS = 20 * 60000;
@@ -67,6 +70,9 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
     CREATE INDEX IF NOT EXISTS wacrm_messages_at ON wacrm_messages(created_at);
     CREATE INDEX IF NOT EXISTS wacrm_messages_conv ON wacrm_messages(conversation_id);
     CREATE TABLE IF NOT EXISTS wacrm_state (k TEXT PRIMARY KEY, v TEXT);`);
+  // the CRM contact id (a UUID, no personal data) so a visit whose link carries it can be named (2026-11-29)
+  try { db.exec("ALTER TABLE wacrm_conversations ADD COLUMN contact_id TEXT"); } catch { /* already there */ }
+  try { db.exec("CREATE INDEX IF NOT EXISTS wacrm_conversations_contact ON wacrm_conversations(contact_id)"); } catch {}
   const getS = (k) => { try { return (db.prepare("SELECT v FROM wacrm_state WHERE k = ?").get(k) || {}).v || ""; } catch { return ""; } };
   const setS = (k, v) => db.prepare("INSERT INTO wacrm_state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").run(k, String(v));
   const key = () => String(process.env.WACRM_API_KEY || (getSetting && getSetting("wacrm_api_key")) || "").trim();
@@ -87,8 +93,9 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
   }
   const page = (path, cursor) => api(path + (path.includes("?") ? "&" : "?") + "limit=100" + (cursor ? "&cursor=" + encodeURIComponent(cursor) : ""));
 
-  const upConv = db.prepare(`INSERT INTO wacrm_conversations (id, last_message_at, state, tags, country, seen_at) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET last_message_at = excluded.last_message_at, state = excluded.state, tags = excluded.tags, country = excluded.country, seen_at = excluded.seen_at`);
+  const upConv = db.prepare(`INSERT INTO wacrm_conversations (id, last_message_at, state, tags, country, seen_at, contact_id) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET last_message_at = excluded.last_message_at, state = excluded.state, tags = excluded.tags, country = excluded.country,
+      seen_at = excluded.seen_at, contact_id = excluded.contact_id`);
   const upMsg = db.prepare(`INSERT INTO wacrm_messages (id, conversation_id, direction, sender_type, content_type, template_name, status, created_at, stop, synced_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, stop = excluded.stop, synced_at = excluded.synced_at`);
 
@@ -98,7 +105,7 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
     running = (async () => {
       if (!key()) return { ok: false, error: "not connected: set WACRM_API_KEY" };
       const t0 = Date.now(); calls = 0;
-      const first = !getS("synced_at");
+      const first = !getS("synced_at") || !getS("contact_ids_filled");
       const horizon = new Date(t0 - (first ? 21 : 3) * 86400000).toISOString();
       const open24 = new Date(t0 - 86400000).toISOString();
       try {
@@ -119,7 +126,7 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
             const state = tags.find((t) => STATE_TAG.test(t) && STATES[t]) || "";
             if (last < horizon && !pending.has(c.id)) continue;
             if (!known.has(c.id) || known.get(c.id) !== last || pending.has(c.id)) todo.push(c.id);
-            upConv.run(c.id, last, state, JSON.stringify(tags), countryOf(ct.phone), now);
+            upConv.run(c.id, last, state, JSON.stringify(tags), countryOf(ct.phone), now, String(c.contact_id || ct.id || ""));
           }
           cursor = d.meta && d.meta.next_cursor;
           const newest = rows.reduce((m, c) => { const t = isoZ(c.last_message_at || c.updated_at || c.created_at); return t > m ? t : m; }, "");
@@ -150,7 +157,7 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
         };
         await Promise.all([worker(), worker()]);
         const out = { ok: true, listed, pages, fetched: todo.length, messages: msgs, calls, secs: Math.round((Date.now() - t0) / 1000) };
-        setS("synced_at", new Date().toISOString()); setS("last_error", ""); setS("last_result", JSON.stringify(out));
+        setS("synced_at", new Date().toISOString()); setS("last_error", ""); setS("last_result", JSON.stringify(out)); setS("contact_ids_filled", "1");
         return out;
       } catch (e) {
         setS("last_error", e.message); setS("last_error_at", new Date().toISOString());
@@ -229,7 +236,23 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
   const has = (t) => { try { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t); } catch { return false; } };
   const all = (sql, ...a) => { try { return db.prepare(sql).all(...a); } catch { return []; } };
 
-  function panel(q) {
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  /* the contact id a visit's link carries: utm_content (or utm_term) = the CRM contact's id */
+  const contactIdOf = (...vals) => { for (const v of vals) { const x = String(v || "").trim(); if (UUID.test(x)) return x.toLowerCase(); } return ""; };
+  const names = new Map();   // contact id -> { name, at }
+  async function namesFor(ids) {
+    const out = {}, todo = [];
+    for (const id of ids) { const n = names.get(id); if (n && Date.now() - n.at < 6 * 3600000) out[id] = n.name; else todo.push(id); }
+    if (!key()) return out;
+    let i = 0;
+    const worker = async () => { while (i < Math.min(todo.length, 60)) { const id = todo[i++];
+      try { const d = await api("/contacts/" + encodeURIComponent(id)); const nm = String(((d && d.data) || {}).name || "").trim(); names.set(id, { name: nm, at: Date.now() }); out[id] = nm; }
+      catch (e) { if (/ 404 /.test(e.message)) names.set(id, { name: "", at: Date.now() }); } } };
+    await Promise.all([worker(), worker()]);
+    return out;
+  }
+
+  async function panel(q) {
     const R = resolveRange(q, Date.now()), real = q.get("all") !== "1";
     const iso = (t) => new Date(t).toISOString(), since = iso(R.since), until = iso(R.until);
     const crm = summary(since, until, real) || { sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0, cost: 0, price: rates(), aiReplies: 0, hiddenIndia: 0, campaigns: [] };
@@ -240,7 +263,13 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
         WHERE m.content_type = 'template' AND m.direction = 'outbound' AND c.state <> '' GROUP BY c.state, m.template_name ORDER BY n DESC, last DESC`))
       if (!tplByState[r.state]) tplByState[r.state] = r.t;
     const templates = new Set(all("SELECT DISTINCT template_name t FROM wacrm_messages WHERE template_name <> ''").map((r) => r.t));
-    const match = (utmCampaign, utmSource, region) => {
+    // contact id -> its state and the template it was sent (latest), for visits whose link names the contact
+    const byContact = {};
+    for (const r of all(`SELECT c.contact_id, c.state, (SELECT m.template_name FROM wacrm_messages m WHERE m.conversation_id = c.id AND m.content_type = 'template'
+        ORDER BY m.created_at DESC LIMIT 1) t FROM wacrm_conversations c WHERE COALESCE(c.contact_id, '') <> ''`)) byContact[String(r.contact_id).toLowerCase()] = r;
+    const match = (utmCampaign, utmSource, region, contactId) => {
+      const ct = contactId && byContact[contactId];
+      if (ct && ct.t) return { template: ct.t, state: ct.state || "", how: "contact" };
       const uc = String(utmCampaign || "").trim(), tagState = stateFromTag(utmSource), geoState = stateFromRegion(region);
       if (uc && templates.has(uc)) { const st = tagState || geoState; return { template: uc, state: st, how: "link" }; }
       if (tagState) return { template: tplByState[tagState] || "", state: tagState, how: "link" };
@@ -258,22 +287,23 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
 
     // WhatsApp visits that started in the range
     const visits = [];
-    if (has("visits")) for (const v of all(`SELECT session_id, first_seen, page, ua, utm_source, utm_medium, utm_campaign, fbclid, referrer, geo_country, geo_region, geo_city, device
+    if (has("visits")) for (const v of all(`SELECT session_id, first_seen, page, ua, utm_source, utm_medium, utm_campaign, utm_content, utm_term, fbclid, referrer, geo_country, geo_region, geo_city, device
         FROM visits WHERE first_seen >= ? AND first_seen < ? ORDER BY first_seen DESC`, since, until)) {
       if (classifySource(v) !== "whatsapp") continue;
       if (!isReal(v.ua, v.utm_source, "", v.geo_country)) continue;
-      visits.push({ ...v, m: match(v.utm_campaign, v.utm_source, v.geo_region) });
+      const cid = contactIdOf(v.utm_content, v.utm_term);
+      visits.push({ ...v, cid, m: match(v.utm_campaign, v.utm_source, v.geo_region, cid) });
     }
     // WhatsApp partner clicks in the range (the click's own tags, else its visit's)
     const isWaClick = (c) => c.source === "whatsapp" || c.partner_link === "b" ||
       classifySource({ utm_source: c.utm_source || c.v_src, utm_medium: c.v_med, detail: c.detail, page: c.landing || c.v_page, referrer: c.v_ref }) === "whatsapp";
     const clickSql = `SELECT c.created_at, c.click_id, c.session_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.ua, c.partner_link, c.landing,
-        v.utm_source v_src, v.utm_medium v_med, v.utm_campaign v_camp, v.page v_page, v.referrer v_ref, v.geo_country, v.geo_region, v.geo_city, v.device
+        v.utm_source v_src, v.utm_medium v_med, v.utm_campaign v_camp, v.utm_content v_content, v.utm_term v_term, v.page v_page, v.referrer v_ref, v.geo_country, v.geo_region, v.geo_city, v.device
       FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''`;
     const clicks = [];
     if (has("ins_offer_clicks")) for (const c of all(clickSql + " WHERE c.created_at >= ? AND c.created_at < ? ORDER BY c.created_at DESC", since, until)) {
       if (!isWaClick(c) || !isReal(c.ua, c.utm_source || c.v_src, c.click_id, c.geo_country)) continue;
-      clicks.push({ ...c, m: match(c.utm_campaign || c.v_camp, c.utm_source || c.v_src, c.geo_region) });
+      clicks.push({ ...c, m: match(c.utm_campaign || c.v_camp, c.utm_source || c.v_src, c.geo_region, contactIdOf(c.v_content, c.v_term)) });
     }
     // sales (Spunkstats postbacks) in the range, tied to a WhatsApp click by our click id, or reported on the WhatsApp link b
     const sales = [];
@@ -286,7 +316,7 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
         let uc = ""; try { uc = String(JSON.parse(x.raw || "{}").utm_content || "").toLowerCase(); } catch {}
         const c = byId[x.click_id];
         if (c) { if (!isWaClick(c) || (real && (BOT.test(c.ua || "") || TEST_TAG.test(c.utm_source || c.v_src || "") || TEST_ID.test(c.click_id || "") || TEAM_COUNTRY.test(c.geo_country || "")))) continue;
-          sales.push({ at: x.at, payout: Number(x.payout || 0), status: x.status, click_id: x.click_id, m: match(c.utm_campaign || c.v_camp, c.utm_source || c.v_src, c.geo_region) }); }
+          sales.push({ at: x.at, payout: Number(x.payout || 0), status: x.status, click_id: x.click_id, m: match(c.utm_campaign || c.v_camp, c.utm_source || c.v_src, c.geo_region, contactIdOf(c.v_content, c.v_term)) }); }
         else if (uc === "b") sales.push({ at: x.at, payout: Number(x.payout || 0), status: x.status, click_id: x.click_id || "", m: { template: "", state: "", how: "" } });
       }
     }
@@ -303,7 +333,7 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
         visitors: 0, clicks: 0, sales: 0, payout: 0, byLink: 0, byState: 0 });
       return rows.get(k);
     };
-    for (const v of visits) { const r = rowFor(v.m); if (r) { r.visitors++; r[v.m.how === "link" ? "byLink" : "byState"]++; } else unmatched.visitors++; }
+    for (const v of visits) { const r = rowFor(v.m); if (r) { r.visitors++; r[v.m.how === "state" ? "byState" : "byLink"]++; } else unmatched.visitors++; }
     for (const c of clicks) { const r = rowFor(c.m); if (r) r.clicks++; else unmatched.clicks++; }
     for (const x of sales) { const r = rowFor(x.m); if (r) { r.sales++; r.payout += x.payout; } else { unmatched.sales++; unmatched.payout += x.payout; } }
     const campaigns = [...rows.values()].map((r) => ({ ...r, payout: Math.round(r.payout * 100) / 100 })).sort((a, b) => b.sent - a.sent || b.visitors - a.visitors);
@@ -311,6 +341,7 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
     // each WhatsApp visit, newest first: when, where, which campaign (and how we know), did they tap, did it sell
     const clickBySid = {}; for (const c of clicks) if (c.session_id) (clickBySid[c.session_id] ||= []).push(c);
     const saleByClick = {}; for (const x of sales) if (x.click_id) saleByClick[x.click_id] = x;
+    const nameOf = await namesFor([...new Set(visits.slice(0, 150).map((v) => v.cid).filter(Boolean))]);
     const each = visits.slice(0, 150).map((v) => {
       const cs = clickBySid[v.session_id] || [], sale = cs.map((c) => saleByClick[c.click_id]).find(Boolean);
       return { sid: v.session_id || "", at: v.first_seen, page: String(v.page || "").split("?")[0], where: [v.geo_city, v.geo_region].filter(Boolean).join(", ") || v.geo_country || "",
@@ -318,6 +349,8 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
         // owner, 2026-11-29: "write whatsapp, not test_florida" - a campaign's own tag (test_<state>) shows as whatsapp
         tag: stateFromTag(v.utm_source) || /whatsapp|^wa$/i.test(v.utm_source || "") ? "whatsapp" : v.utm_source || "",
         template: v.m.template, state: v.m.state, stateName: STATES[v.m.state] || "", how: v.m.how,
+        // the WhatsApp contact's name when the link carried their id (owner, 2026-11-29: "the name of the user who clicked")
+        name: v.cid ? (nameOf[v.cid] || "") : "", known: !!v.cid,
         clicks: cs.length, age: cs.map((c) => (/^age /.test(c.detail || "") ? c.detail.slice(4) : "")).find(Boolean) || "",
         sale: sale ? { payout: sale.payout, status: sale.status } : null };
     });
@@ -327,7 +360,7 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
       price: crm.price,
       totals: { sent: crm.sent, failed: crm.failed, delivered: crm.delivered, read: crm.read, waiting: crm.waiting, replied: crm.replied, stops: crm.stops, aiReplies: crm.aiReplies, cost: crm.cost,
         visitors: visits.length, clicks: clicks.length, sales: sales.length, payout: Math.round(sales.reduce((n, x) => n + x.payout, 0) * 100) / 100,
-        matchedByLink: sum("byLink"), matchedByState: sum("byState") },
+        matchedByLink: sum("byLink"), matchedByState: sum("byState"), named: each.filter((v) => v.name).length },
       campaigns, unmatched: { ...unmatched, payout: Math.round(unmatched.payout * 100) / 100 }, visits: each, status: status(),
     };
   }
@@ -343,6 +376,96 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
       .map((v) => v.session_id);
   }
 
+  /* ---- AI suggestions (owner, 2026-11-29: "an AI suggestion on how to make it better: we had no partner fills
+     yesterday, how do we get more and what should change"). Gemini (the panel's gemini_api_key / strategist_model,
+     as the Strategy page) gets this page's numbers, 7 days and 14 days of clicks and sales by source, each
+     template's wording (the contact's name and any number scrubbed) and the /your-request page text, and answers
+     with a ranked list of changes. Run on demand only; the last answer is kept in wacrm_state. ---- */
+  const DIR = path.dirname(fileURLToPath(import.meta.url));
+  let tplCache = { at: 0, map: {} };
+  async function templateSamples() {
+    if (Date.now() - tplCache.at < 6 * 3600000 && Object.keys(tplCache.map).length) return tplCache.map;
+    const out = {};
+    for (const r of all(`SELECT m.template_name t, MAX(m.conversation_id) c FROM wacrm_messages m WHERE m.content_type = 'template' AND m.template_name <> '' GROUP BY m.template_name`)) {
+      try {
+        const conv = ((await api("/conversations/" + encodeURIComponent(r.c))).data) || {};
+        const msgs = ((await api("/conversations/" + encodeURIComponent(r.c) + "/messages?limit=100")).data) || [];
+        const m = msgs.find((x) => x.content_type === "template" && x.template_name === r.t);
+        let text = String((m && m.content_text) || "");
+        const nm = String(((conv.contact || {}).name) || "").trim();
+        for (const part of [nm, ...nm.split(/\s+/)].filter((x) => x && x.length > 1)) text = text.split(part).join("{name}");
+        text = text.replace(/\+?\d[\d\s().-]{6,}\d/g, "{number}").replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "{email}");
+        if (text) out[r.t] = text.slice(0, 700);
+      } catch { /* a template we can't read is left out */ }
+    }
+    tplCache = { at: Date.now(), map: out };
+    return out;
+  }
+  let pageCache = { at: 0, text: "" };
+  function landingText() {
+    if (pageCache.text && Date.now() - pageCache.at < 3600000) return pageCache.text;
+    let t = "";
+    try {
+      t = readFileSync(path.join(DIR, "..", "your-request.html"), "utf8")
+        .replace(/<!--[\s\S]*?-->/g, " ").replace(/<head[\s\S]*?<\/head>/i, " ").replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/g, " ").replace(/&hellip;/g, "…").replace(/&ndash;/g, "–").replace(/&mdash;/g, "—").replace(/&minus;/g, "−").replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, " ").trim().slice(0, 1800);
+    } catch {}
+    pageCache = { at: Date.now(), text: t };
+    return t;
+  }
+  /* partner clicks and sales by source, last 14 days (no India, bots or tests) */
+  function bySource14() {
+    const since = new Date(Date.now() - 14 * 86400000).toISOString(), out = {};
+    if (!has("ins_offer_clicks")) return out;
+    const rows = all(`SELECT c.click_id, c.source, c.utm_source, c.detail, c.landing, c.ua, c.partner_link, v.geo_country, v.page v_page, v.utm_medium v_med
+      FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> '' WHERE c.created_at >= ?`, since);
+    const sold = new Set(has("ins_conversions") ? all("SELECT click_id FROM ins_conversions WHERE status <> 'rejected' AND click_id <> '' AND at >= ?", since).map((r) => r.click_id) : []);
+    for (const c of rows) {
+      if (BOT.test(c.ua || "") || TEST_TAG.test(c.utm_source || "") || TEST_ID.test(c.click_id || "") || TEAM_COUNTRY.test(c.geo_country || "")) continue;
+      const src = c.source || classifySource({ utm_source: c.utm_source, utm_medium: c.v_med, detail: c.detail, page: c.landing || c.v_page });
+      const o = (out[src] ||= { partnerClicks: 0, sales: 0 }); o.partnerClicks++; if (sold.has(c.click_id)) o.sales++;
+    }
+    return out;
+  }
+  const slim = (d) => ({ period: d.title, funnel: d.totals, costRupees: d.totals.cost, ratePerDeliveredMessageRupees: d.price && d.price.us,
+    campaigns: (d.campaigns || []).map((c) => ({ template: c.template, state: c.stateName || c.state, sent: c.sent, failedNotOnWhatsApp: c.failed, delivered: c.delivered,
+      read: c.read, replied: c.replied, stopRequests: c.stops, visitedOurPage: c.visitors, partnerClicks: c.clicks, sales: c.sales, costRupees: c.cost })),
+    notMatchedToACampaign: d.unmatched });
+
+  async function advise(q) {
+    const g = { key: (getSetting && getSetting("gemini_api_key")) || process.env.GEMINI_API_KEY || "", model: (getSetting && getSetting("strategist_model")) || "gemini-3.5-flash" };
+    if (!g.key) throw new Error("No Gemini key saved: add it in Settings (the same key the Strategy page uses).");
+    const cur = await panel(q), week = await panel(new URLSearchParams("range=7"));
+    const data = {
+      business: "SmartRateFind (smartratefind.com), a US car-rate comparison site. Money comes only from partner fills: a visitor taps an age button, goes to the partner's form (Compare.com through Spunkstats, about $20 per finished form, 'pending' counts) and finishes it. WhatsApp contacts are US drivers on a lead list, messaged with Meta-approved UTILITY templates from the owner's own WhatsApp CRM; the link opens /your-request on our site.",
+      thisPeriod: slim(cur), last7Days: slim(week),
+      partnerClicksAndSalesBySourceLast14Days: bySource14(),
+      templateWording: await templateSamples().catch(() => ({})),
+      landingPageText_yourRequest: landingText(),
+      facts: [
+        "Until 2026-11-27 the partner was FastInsureRates; since then the main link is Compare.com (Spunkstats offer 1331). Every sale on Nov 21-23 (13) came from Facebook ads to /compare-auto-insurance, about 1 sale per 3 partner clicks.",
+        "Meta bills a utility template only when delivered; a template Meta judges promotional is re-classed as MARKETING (about 7x the price) and can be paused for low quality / blocks.",
+        "Real traffic excludes India (the owner's team), bots and the team's *_test links.",
+      ],
+    };
+    const system = `You are a sharp growth analyst for a small US affiliate business. Read the JSON and say, plainly and specifically, why WhatsApp isn't turning into partner fills and what to change first. Use the numbers (quote them), keep each point short, and be honest when a sample is too small to judge. Rank changes by expected extra partner fills per rupee and per hour of work. Cover the whole path: the contact list (numbers not on WhatsApp, wrong state), the template (open, trust, click), our /your-request page (tap to the partner), the partner offer, and timing. Rules: copy you suggest for our web pages must not use these words: insurance, insurer, insured, quote, quotes, premium, policy (except Privacy Policy), coverage, carrier, agent, broker, deductible, loan, credit; say compare, car rates, providers, plan, estimates. WhatsApp templates must stay transactional (utility) and truthful: never claim someone requested something they did not. Do not invent numbers. Reply as JSON only:
+{"headline": "one sentence", "whats_happening": ["2-4 short points with numbers"], "actions": [{"title": "", "where": "WhatsApp list | WhatsApp template | Landing page | Partner offer | Meta ads | Timing | Tracking", "why": "", "how": "concrete steps or exact copy", "impact": "high | medium | low", "effort": "low | medium | high"}], "test_next": {"what": "", "measure": "", "how_long": ""}, "watch_out": ["0-3 short risks"]}
+Give 4 to 6 actions, best first.`;
+    const out = await gemini({ key: g.key, model: g.model, system, contents: [{ role: "user", parts: [{ text: JSON.stringify(data) }] }], json: true, maxTokens: 2600 });
+    const clean = {
+      headline: String(out.headline || "").slice(0, 400),
+      whats_happening: (Array.isArray(out.whats_happening) ? out.whats_happening : []).slice(0, 5).map((x) => String(x).slice(0, 400)),
+      actions: (Array.isArray(out.actions) ? out.actions : []).slice(0, 7).map((a) => ({ title: String(a.title || "").slice(0, 160), where: String(a.where || "").slice(0, 40),
+        why: String(a.why || "").slice(0, 600), how: String(a.how || "").slice(0, 1200), impact: String(a.impact || "").slice(0, 10), effort: String(a.effort || "").slice(0, 10) })),
+      test_next: out.test_next && typeof out.test_next === "object" ? { what: String(out.test_next.what || "").slice(0, 500), measure: String(out.test_next.measure || "").slice(0, 300), how_long: String(out.test_next.how_long || "").slice(0, 120) } : null,
+      watch_out: (Array.isArray(out.watch_out) ? out.watch_out : []).slice(0, 4).map((x) => String(x).slice(0, 300)),
+    };
+    const saved = { at: new Date().toISOString(), period: cur.title, range: cur.range, from: cur.from, to: cur.to, model: g.model, advice: clean };
+    setS("advice", JSON.stringify(saved));
+    return saved;
+  }
+
+  let adviceBusy = false;
   let PAGE = "";
   try { PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "wacrm.html"), "utf8"), "whatsapp"); }
   catch (e) { log.error("[wacrm] page missing:", e.message); }
@@ -355,14 +478,25 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       res.end(PAGE || "WhatsApp panel page is missing"); return true;
     }
-    if (p !== "/api/admin/wacrm" && p !== "/api/admin/wacrm/sync" && p !== "/api/admin/wacrm/rates" && p !== "/api/admin/whatsapp") return false;
+    if (p !== "/api/admin/wacrm" && p !== "/api/admin/wacrm/sync" && p !== "/api/admin/wacrm/rates" && p !== "/api/admin/whatsapp" && p !== "/api/admin/whatsapp/advice") return false;
     if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
     if (method === "GET" && p === "/api/admin/whatsapp") {
-      try { send(res, 200, panel(new URLSearchParams(url.split("?")[1] || "")), { "Cache-Control": "no-store" }); }
+      try { send(res, 200, await panel(new URLSearchParams(url.split("?")[1] || "")), { "Cache-Control": "no-store" }); }
       catch (e) { log.error("[wacrm] panel failed:", e.message); send(res, 500, { error: "Couldn't build the WhatsApp numbers: " + e.message }); }
       return true;
     }
     if (method === "GET" && p === "/api/admin/wacrm") { send(res, 200, status(), { "Cache-Control": "no-store" }); return true; }
+    if (p === "/api/admin/whatsapp/advice") {
+      if (method === "GET") { let a = null; try { a = JSON.parse(getS("advice") || "null"); } catch {} send(res, 200, { ok: true, saved: a }, { "Cache-Control": "no-store" }); return true; }
+      if (method === "POST") {
+        if (adviceBusy) { send(res, 409, { error: "Already working on suggestions, give it a few seconds." }); return true; }
+        adviceBusy = true;
+        try { send(res, 200, { ok: true, saved: await advise(new URLSearchParams(url.split("?")[1] || "")) }); }
+        catch (e) { log.error("[wacrm] advice failed:", e.message); send(res, 502, { error: e.message }); }
+        finally { adviceBusy = false; }
+        return true;
+      }
+    }
     if (method === "POST" && p === "/api/admin/wacrm/rates") {
       let b = {}; try { b = JSON.parse(await new Promise((ok, no) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 1e4) req.destroy(); }); req.on("end", () => ok(d)); req.on("error", no); }) || "{}"); } catch {}
       if (b.reset) { if (setSetting) setSetting("wacrm_rates", ""); send(res, 200, { ok: true, price: rates() }); return true; }

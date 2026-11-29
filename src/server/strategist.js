@@ -102,7 +102,7 @@ async function readSite(raw) {
 }
 
 /* ---------- Gemini ---------- */
-async function gemini({ key, model, system, contents, json = true, maxTokens = 2000 }) {
+export async function gemini({ key, model, system, contents, json = true, maxTokens = 2000 }) {
   const base = process.env.GEMINI_BASE || "https://generativelanguage.googleapis.com";
   const url = base + "/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
   const body = (cfg) => JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents,

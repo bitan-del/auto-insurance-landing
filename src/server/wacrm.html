@@ -52,6 +52,14 @@
   a.rate-edit{font-size:.76rem;font-weight:700;color:var(--ink);cursor:pointer;text-decoration:underline dotted;white-space:nowrap}
   .rateform{display:none;gap:8px;align-items:center;flex-wrap:wrap;flex-basis:100%;font-size:.8rem}.rateform.open{display:flex}
   .rateform input{width:90px;font:inherit;font-size:.82rem;border:1px solid #dfdfe4;border-radius:8px;padding:5px 8px}
+  .ai-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .ai-hl{font-size:1.02rem;font-weight:700;margin:4px 0 8px}
+  .ai-list{margin:0 0 12px;padding-left:18px;font-size:.86rem} .ai-list li{margin:3px 0}
+  .ai-act{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px}
+  .ai-act .t{font-weight:700} .ai-act .why{font-size:.84rem;color:var(--muted);margin-top:4px} .ai-act .how{font-size:.86rem;margin-top:6px;white-space:pre-wrap}
+  .pill.hi{background:var(--go-bg);color:var(--go);border-color:#cde9d8} .pill.lo{background:#f4f4f6}
+  .ai-test{background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:.86rem}
+  .ai-busy{color:var(--muted);font-size:.86rem;padding:8px 0}
   a.hmbtn{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:4px 10px;border:1px solid #dfdfe4;border-radius:8px;background:#fff;color:var(--ink);font-size:.76rem;font-weight:700;text-decoration:none;white-space:nowrap}
   a.hmbtn:hover{background:#f6f6f7} a.hmbtn.big{margin:0;padding:7px 13px;font-size:.82rem}
   @media(max-width:1000px){.funnel{grid-template-columns:repeat(4,minmax(0,1fr))}.funnel>div{border-bottom:1px solid var(--line)}.funnel .hero{grid-column:span 2}.hide-m{display:none}}
@@ -145,6 +153,7 @@
       '<a class="rate-edit" id="rateEdit">Rate: US '+inrRate(pr.us)+' · India '+inrRate(pr["in"])+(pr.custom?'':' (Meta card)')+' · edit</a>'+
       '<div class="rateform'+(S.editing?' open':'')+'" id="rateForm">Rupees per delivered utility message: US <input type="number" id="rateUs" step="0.001" min="0" value="'+esc(pr.us)+'"> India <input type="number" id="rateIn" step="0.001" min="0" value="'+esc(pr["in"])+'">'+
         '<button class="btn" id="rateSave">Save</button><button class="btn" id="rateReset">Meta card ('+inrRate((pr.defaults||{}).us||0.32)+' / '+inrRate((pr.defaults||{})["in"]||0.115)+')</button><span class="muted small">US: US$0.0034 × about ₹95</span></div></div></div>';
+    h+='<div id="adviceSlot"></div>';
     var cs=j.campaigns||[], u=j.unmatched||{};
     h+='<div class="card"><div class="row" style="margin-bottom:10px"><h2>By campaign</h2><span class="sp"></span><span class="muted small">one WhatsApp template sent to one state</span></div>';
     if(cs.length||u.visitors||u.clicks||u.sales){
@@ -162,26 +171,62 @@
         '</tbody></table></div>';
     } else h+='<div class="empty">No WhatsApp messages went out and no WhatsApp visitors came in this period.</div>';
     h+='<div class="note">The CRM can&#39;t see our pages, so Ferrum finds the visits, partner clicks and sales itself and ties each one to a campaign by the campaign&#39;s own link tag, otherwise by the visitor&#39;s US state, since each campaign goes to one state. '+
-      'For an exact match, add <code>utm_campaign=&lt;template name&gt;</code> to each template&#39;s link.</div></div>';
+      'For an exact match and the person&#39;s name, add the contact&#39;s CRM id to each template&#39;s link as <code>utm_content</code> (see below).</div></div>';
     var vs=j.visits||[];
     var topPage=(function(){ var c={},best="/your-request",n=0; vs.forEach(function(v){ c[v.page]=(c[v.page]||0)+1; if(c[v.page]>n){ n=c[v.page]; best=v.page; } }); return best; })();
     var mob=vs.filter(function(v){ return v.device!=="desktop"; }).length;
     var groupHref=heatHref(topPage,"whatsapp",mob>=vs.length-mob?"m":"d",j.from||todayNy,addDay(j.to||todayNy,1));
     h+='<div class="card"><div class="row" style="margin-bottom:10px"><h2>Each WhatsApp visitor</h2><span class="muted small">'+(vs.length?num(vs.length)+' in this period, newest first':'')+'</span><span class="sp"></span>'+
       (vs.length?'<a class="hmbtn big" href="'+esc(groupHref)+'" title="Where WhatsApp visitors tap and how far they scroll on '+esc(topPage)+'">Heat map of all WhatsApp visitors →</a>':'')+'</div>';
-    h+=vs.length?('<div class="tablewrap"><table><thead><tr><th>When</th><th>Where</th><th>Campaign</th><th class="hide-s">Link tag</th><th>Tapped</th><th class="n">Sale</th></tr></thead><tbody>'+
+    h+=vs.length?('<div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>Where</th><th>Campaign</th><th class="hide-s">Link tag</th><th>Tapped</th><th class="n">Sale</th></tr></thead><tbody>'+
       vs.map(function(v){ return '<tr><td>'+esc(et(v.at))+'<div class="muted small">'+esc(v.page)+' · '+esc(v.device)+'</div>'+
-        (v.sid?'<a class="hmbtn" href="'+esc(heatHref(v.page,"sid:"+v.sid,v.device==="desktop"?"d":"m",istDay(v.at),todayIst))+'" title="Where this visitor tapped and how far they scrolled">Heat map →</a>':'')+'</td><td>'+esc(v.where||"—")+'</td>'+
-        '<td>'+(v.template?'<span class="tpl">'+esc(v.template)+'</span> '+(v.state?'<span class="pill wa">'+esc(v.stateName||v.state)+'</span>':'')+'<div class="muted small">'+(v.how==="link"?'by link tag':'by visitor&#39;s state')+'</div>':'<span class="muted">not matched</span>')+'</td>'+
+        (v.sid?'<a class="hmbtn" href="'+esc(heatHref(v.page,"sid:"+v.sid,v.device==="desktop"?"d":"m",istDay(v.at),todayIst))+'" title="Where this visitor tapped and how far they scrolled">Heat map →</a>':'')+'</td><td>'+(v.name?'<b>'+esc(v.name)+'</b>':v.known?'<span class="muted">contact not found</span>':'<span class="muted" title="The WhatsApp link didn&#39;t carry the contact&#39;s id, so we can&#39;t tell who this was">unknown</span>')+'</td><td>'+esc(v.where||"—")+'</td>'+
+        '<td>'+(v.template?'<span class="tpl">'+esc(v.template)+'</span> '+(v.state?'<span class="pill wa">'+esc(v.stateName||v.state)+'</span>':'')+'<div class="muted small">'+(v.how==="contact"?'by contact':v.how==="link"?'by link tag':'by visitor&#39;s state')+'</div>':'<span class="muted">not matched</span>')+'</td>'+
         '<td class="hide-s">'+(v.tag?'<code>'+esc(v.tag)+'</code>':'<span class="muted">—</span>')+'</td>'+
         '<td>'+(v.clicks?'<span class="ok">✓ partner</span>'+(v.age?'<div class="muted small">age '+esc(v.age)+'</div>':''):'<span class="muted">no</span>')+'</td>'+
         '<td class="n">'+(v.sale?'<span class="ok">'+usd(v.sale.payout)+'</span>'+(v.sale.status==="pending"?'<div class="muted small">pending</div>':''):'<span class="muted">—</span>')+'</td></tr>'; }).join("")+'</tbody></table></div>')
       :'<div class="empty">No WhatsApp visitors in this period.</div>';
     var hd=j.hidden||{}, hn=(hd.india||0)+(hd.bots||0)+(hd.tests||0);
+    if(vs.length&&!vs.some(function(v){ return v.known; })) h+='<div class="note"><b>Names:</b> a visitor&#39;s name shows when the WhatsApp link carries their CRM contact id. Set each template&#39;s button link to '+
+      '<code>https://smartratefind.com/your-request?utm_source=whatsapp&amp;utm_medium=chat&amp;utm_content={{contact id}}</code> and have the CRM fill in the contact&#39;s id. Visits before that can&#39;t be named.</div>';
     if(j.realOnly&&(hn||j.crmHiddenIndia)) h+='<div class="note">Left out: '+[hd.india?num(hd.india)+' visits/clicks from India':'',hd.bots?num(hd.bots)+' bots':'',hd.tests?num(hd.tests)+' of our own tests':'',j.crmHiddenIndia?num(j.crmHiddenIndia)+' sends to India numbers':''].filter(Boolean).join(' · ')+'. Switch to All to see them.</div>';
     h+='</div>';
     $("out").innerHTML=h;
+    paintAdvice();
   }
+  /* AI SUGGESTIONS (owner, 2026-11-29): Gemini reads this page's numbers and says what to change for more partner fills */
+  S.advice=null; S.adviceBusy=false; S.adviceErr="";
+  function paintAdvice(){
+    var slot=$("adviceSlot"); if(!slot) return;
+    var a=S.advice, title=(S.data&&S.data.title)||"this period";
+    var h='<div class="card"><div class="ai-head"><h2>AI suggestions</h2><span class="muted small">'+(a?'last run '+esc(ago(a.at))+' · numbers from '+esc(String(a.period||"").replace(/^on /,""))+' · '+esc(a.model||"Gemini"):'how to get more partner fills from WhatsApp')+'</span><span class="sp"></span>'+
+      '<button class="btn" id="adviceBtn"'+(S.adviceBusy?' disabled':'')+'>'+(S.adviceBusy?'Thinking… (about 20 s)':(a?'Ask again for ':'Get suggestions for ')+esc(title))+'</button></div>';
+    if(S.adviceErr) h+='<div class="err">'+esc(S.adviceErr)+'</div>';
+    if(!a){ h+='<div class="empty">Ferrum sends this page&#39;s numbers, the template wording and the /your-request page to Gemini and asks what to change first.</div></div>'; slot.innerHTML=h; return; }
+    var d=a.advice||{};
+    if(d.headline) h+='<div class="ai-hl">'+esc(d.headline)+'</div>';
+    if((d.whats_happening||[]).length) h+='<ul class="ai-list">'+d.whats_happening.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join("")+'</ul>';
+    (d.actions||[]).forEach(function(x,i){
+      var imp=String(x.impact||"").toLowerCase();
+      h+='<div class="ai-act"><div class="row" style="gap:8px"><span class="t">'+(i+1)+'. '+esc(x.title)+'</span>'+(x.where?'<span class="pill wa">'+esc(x.where)+'</span>':'')+
+        (imp?'<span class="pill '+(imp==="high"?"hi":imp==="low"?"lo":"")+'">'+esc(imp)+' impact</span>':'')+(x.effort?'<span class="pill lo">'+esc(String(x.effort).toLowerCase())+' effort</span>':'')+'</div>'+
+        (x.why?'<div class="why">'+esc(x.why)+'</div>':'')+(x.how?'<div class="how">'+esc(x.how)+'</div>':'')+'</div>';
+    });
+    if(d.test_next&&d.test_next.what) h+='<div class="ai-test"><b>Test next:</b> '+esc(d.test_next.what)+(d.test_next.measure?'<div class="muted small" style="margin-top:4px">Measure: '+esc(d.test_next.measure)+(d.test_next.how_long?' · run for '+esc(d.test_next.how_long):'')+'</div>':'')+'</div>';
+    if((d.watch_out||[]).length) h+='<div class="note"><b>Watch out:</b> '+d.watch_out.map(esc).join(' · ')+'</div>';
+    h+='<div class="note">AI suggestions from the numbers on this page; check them before acting.</div></div>';
+    slot.innerHTML=h;
+  }
+  async function loadAdvice(){ try{ var r=await fetch("/api/admin/whatsapp/advice",{credentials:"same-origin"}); var j=await r.json(); if(r.ok&&j.saved){ S.advice=j.saved; paintAdvice(); } }catch(e){} }
+  async function askAdvice(){
+    if(S.adviceBusy) return; S.adviceBusy=true; S.adviceErr=""; paintAdvice();
+    var q="range="+encodeURIComponent(S.range)+(S.range==="custom"?"&from="+encodeURIComponent(S.from||todayNy)+"&to="+encodeURIComponent(S.to||todayNy):"")+(S.all?"&all=1":"");
+    try{ var r=await fetch("/api/admin/whatsapp/advice?"+q,{method:"POST",credentials:"same-origin"}); var j=await r.json();
+      if(!r.ok) S.adviceErr="Couldn't get suggestions: "+(j.error||("HTTP "+r.status)); else S.advice=j.saved; }
+    catch(e){ S.adviceErr="Couldn't get suggestions: "+(e.message||e); }
+    S.adviceBusy=false; paintAdvice();
+  }
+  $("out").addEventListener("click",function(e){ if(e.target&&e.target.id==="adviceBtn") askAdvice(); });
   $("rangeSeg").addEventListener("click",function(e){ var r=e.target.getAttribute&&e.target.getAttribute("data-r"); if(!r) return; S.range=r; if(r==="custom"){ paintControls(); return; } save(); load(); });
   $("realSeg").addEventListener("click",function(e){ var a=e.target.getAttribute&&e.target.getAttribute("data-a"); if(a==null) return; S.all=a==="1"; save(); load(); });
   $("applyBtn").addEventListener("click",function(){ S.from=$("from").value; S.to=$("to").value; if(S.from>S.to){ var x=S.from; S.from=S.to; S.to=x; } S.range="custom"; save(); load(); });
@@ -197,7 +242,7 @@
     try{ var r=await fetch("/api/admin/wacrm/rates",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       var j=await r.json(); if(!r.ok){ alert(j.error||("HTTP "+r.status)); return; } S.editing=false; load(); }catch(err){ alert("Couldn't save the rate"); }
   });
-  load(); setInterval(function(){ if(!document.hidden&&!S.editing) load(); },60000);
+  load(); loadAdvice(); setInterval(function(){ if(!document.hidden&&!S.editing&&!S.adviceBusy) load(); },60000);
 })();
 </script>
 </body>
