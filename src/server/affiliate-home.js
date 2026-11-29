@@ -24,7 +24,11 @@ const PLATFORMS = [
   ["meta_unknown", "Meta ads, placement not tagged"], ["whatsapp", "WhatsApp"],
 ];
 const TEAM_COUNTRY = /^(india|in)$/i;
-const TEST_TAG = /test/i;
+/* A test is a tag that ENDS in "test" (test, fb_test, whatsapp_test: our own checks). Owner, 2026-11-29: "pass the
+   miami click as real, I am segregating India and USA" - the WhatsApp campaigns are named "Test Campaign N/.../Florida"
+   and their links carry utm_source test_florida, test_arizona ...; those are real US recipients (India is still left out
+   as the team). Click ids: any "test" still marks a test. */
+const TEST_TAG = /(^|[_\-\s.])test$/i, TEST_ID = /test/i;
 /* Facebook vs Instagram needs the ad link's utm_source ({{site_source_name}} gives fb / ig / an / msg);
    a Meta click with only fbclid can't be split, so it is counted as "placement not tagged". */
 function platformOf(utmSource, source, fbclid) {
@@ -121,7 +125,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
   };
   function isReal(r, plat, geo, hid) {
     if (BOT.test(r.ua || "")) { hid.bots++; return false; }
-    if (TEST_TAG.test(r.utm_source || "") || TEST_TAG.test(r.click_id || "")) { hid.test++; return false; }
+    if (TEST_TAG.test(r.utm_source || "") || TEST_ID.test(r.click_id || "")) { hid.test++; return false; }
     if (TEAM_COUNTRY.test(geo || "")) { hid.team++; return false; }
     if (plat === "other") { hid.direct++; return false; }
     return true;
@@ -321,7 +325,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
       // keep only Meta / WhatsApp traffic; count what is left out and why
       const keep = (r, plat) => {
         if (BOT.test(r.ua || "")) { hidden.bots++; return false; }
-        if (TEST_TAG.test(r.utm_source || "") || TEST_TAG.test(r.click_id || "")) { hidden.test++; return false; }
+        if (TEST_TAG.test(r.utm_source || "") || TEST_ID.test(r.click_id || "")) { hidden.test++; return false; }
         if (TEAM_COUNTRY.test(r.geo_country || "")) { hidden.team++; return false; }
         if (plat === "other") { hidden.direct++; return false; }
         return true;
