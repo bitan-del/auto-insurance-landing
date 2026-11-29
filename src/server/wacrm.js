@@ -367,9 +367,21 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
         clicks: cs.length, age: cs.map((c) => (/^age /.test(c.detail || "") ? c.detail.slice(4) : "")).find(Boolean) || "",
         sale: sale ? { payout: sale.payout, status: sale.status } : null };
     });
+    /* People who opened the HOME page with no tag, no referrer (owner, 2026-11-29: "the server hits from the USA
+       yesterday"): on Nov 28, the first full WhatsApp day, 10 US phones did that against 0-1 a day before, and none went
+       further. Not provable WhatsApp, so they are shown apart, next to the usual daily number. */
+    const homeDirect = (() => {
+      if (!has("visits")) return null;
+      const q = (a, b) => all(`SELECT first_seen, ua, ip_type, geo_country FROM visits WHERE first_seen >= ? AND first_seen < ? AND (page = '/' OR page LIKE '/?%')
+        AND COALESCE(utm_source, '') = '' AND COALESCE(fbclid, '') = '' AND COALESCE(referrer, '') = ''`, a, b)
+        .filter((v) => !BOT.test(v.ua || "") && v.ip_type !== "datacenter" && /^(united states|us)$/i.test(v.geo_country || "")).length;
+      const n = q(since, until), days = Math.max(1, Math.round((Date.parse(until) - Date.parse(since)) / 86400000));
+      const before = q(new Date(Date.parse(since) - 7 * 86400000).toISOString(), since);
+      return { n, usualPerDay: Math.round((before / 7) * 10) / 10, days };
+    })();
     const sum = (k) => campaigns.reduce((n, r) => n + (r[k] || 0), 0);
     return {
-      range: R.range, from: R.from, to: R.to, title: R.title, since, until, realOnly: real, hidden, crmHiddenIndia: crm.hiddenIndia || 0,
+      range: R.range, from: R.from, to: R.to, title: R.title, since, until, realOnly: real, hidden, crmHiddenIndia: crm.hiddenIndia || 0, homeDirect,
       price: crm.price,
       totals: { sent: crm.sent, failed: crm.failed, delivered: crm.delivered, read: crm.read, waiting: crm.waiting, replied: crm.replied, stops: crm.stops, aiReplies: crm.aiReplies, cost: crm.cost,
         visitors: visits.length, clicks: clicks.length, sales: sales.length, payout: Math.round(sales.reduce((n, x) => n + x.payout, 0) * 100) / 100,
@@ -444,7 +456,8 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
   const slim = (d) => ({ period: d.title, funnel: d.totals, costRupees: d.totals.cost, ratePerDeliveredMessageRupees: d.price && d.price.us,
     campaigns: (d.campaigns || []).map((c) => ({ template: c.template, state: c.stateName || c.state, sent: c.sent, failedNotOnWhatsApp: c.failed, delivered: c.delivered,
       read: c.read, replied: c.replied, stopRequests: c.stops, visitedOurPage: c.visitors, partnerClicks: c.clicks, sales: c.sales, costRupees: c.cost })),
-    notMatchedToACampaign: d.unmatched });
+    notMatchedToACampaign: d.unmatched,
+    usPeopleOnHomePageWithNoLink: d.homeDirect ? { count: d.homeDirect.n, usualPerDay: d.homeDirect.usualPerDay, note: "untagged phones on the home page during the sends; probably contacts who looked us up instead of tapping the link; none went on" } : null });
 
   async function advise(q) {
     const g = { key: (getSetting && getSetting("gemini_api_key")) || process.env.GEMINI_API_KEY || "", model: (getSetting && getSetting("strategist_model")) || "gemini-3.5-flash" };

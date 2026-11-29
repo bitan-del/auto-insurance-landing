@@ -153,6 +153,9 @@
       '<a class="rate-edit" id="rateEdit">Rate: US '+inrRate(pr.us)+' · India '+inrRate(pr["in"])+(pr.custom?'':' (Meta card)')+' · edit</a>'+
       '<div class="rateform'+(S.editing?' open':'')+'" id="rateForm">Rupees per delivered utility message: US <input type="number" id="rateUs" step="0.001" min="0" value="'+esc(pr.us)+'"> India <input type="number" id="rateIn" step="0.001" min="0" value="'+esc(pr["in"])+'">'+
         '<button class="btn" id="rateSave">Save</button><button class="btn" id="rateReset">Meta card ('+inrRate((pr.defaults||{}).us||0.32)+' / '+inrRate((pr.defaults||{})["in"]||0.115)+')</button><span class="muted small">US: US$0.0034 × about ₹95</span></div></div></div>';
+    var hd0=j.homeDirect;
+    if(hd0&&hd0.n&&hd0.n>=Math.max(3,2*hd0.usualPerDay*hd0.days)) h+='<div class="card" style="padding:14px 18px"><b>+'+num(hd0.n)+' US people opened the home page with no link</b> <span class="muted small">(usually '+esc(String(hd0.usualPerDay))+' a day)</span>'+
+      '<div class="muted small" style="margin-top:4px">No tag, no referrer, phones on home or mobile connections, during the WhatsApp sends: most likely contacts who looked up &quot;Smart Rate Find&quot; after the message instead of tapping its link. They land on the home page, not /your-request, so they aren&#39;t counted above and none went on to the partner.</div></div>';
     h+='<div id="adviceSlot"></div>';
     var cs=j.campaigns||[], u=j.unmatched||{};
     h+='<div class="card"><div class="row" style="margin-bottom:10px"><h2>By campaign</h2><span class="sp"></span><span class="muted small">one WhatsApp template sent to one state</span></div>';
