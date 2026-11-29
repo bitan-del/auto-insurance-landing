@@ -10485,7 +10485,7 @@ const leads = createLeads({ db, isAuthed, send, config });
 const offers = createOffers({ db, isAuthed, send, config, getSetting, setSetting });
 // Admin Home for the affiliate funnel: visitors -> form -> leads -> partner clicks (affiliate-home.js).
 // WhatsApp CRM (waba.outreach-pro.in API, wacrm.js): message statuses synced every 20 min; the WhatsApp panel /admin/whatsapp.
-const waCrm = createWaCrm({ db, getSetting, isAuthed, send });
+const waCrm = createWaCrm({ db, getSetting, setSetting, isAuthed, send });
 waCrm.start();
 const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, send });
 // Jev compare: which creative / which video will bring more leads. Gemini (full video + sound) and Jev (frames) side by side (jev-compare.js, gemini-video.js).

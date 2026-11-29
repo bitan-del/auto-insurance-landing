@@ -17,6 +17,7 @@
  *   GET  /api/admin/wacrm        connection status, last sync, row counts
  *   whatsappSids()               visitor ids of real WhatsApp visitors, for the heat map's who=whatsapp (server.js)
  *   POST /api/admin/wacrm/sync   sync now
+ *   POST /api/admin/wacrm/rates  {us, in} rupees per delivered utility message ({reset:true} = the defaults below)
  *
  * Site visits, partner clicks and sales come from Ferrum's own tables (visits, ins_offer_clicks, ins_conversions), and
  * are tied to a campaign by, in order: the link's utm_campaign naming a template, its utm_source "test_<state>"
@@ -52,7 +53,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* the CRM sends "2026-11-28T19:28:16.950523+00:00"; Ferrum compares ISO "...Z" strings, so store that form */
 const isoZ = (t) => { const d = new Date(t || ""); return isNaN(d) ? "" : d.toISOString(); };
 
-export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch, log = console }) {
+/* What Meta charges per delivered utility template, in rupees (owner, 2026-11-29: "as WhatsApp utility message prices
+   are, add a small box showing the price incurred in rupees"). Meta bills a template when it is DELIVERED; failed or
+   never-delivered sends cost nothing, and replies inside the 24 h window (the AI's) are free. Defaults from the
+   Oct 2026 rate card: North America utility US$0.0034 (about Rs 0.32 at Rs 95 / $), India utility Rs 0.115.
+   The owner can change both on the WhatsApp panel (setting wacrm_rates); other countries use the US rate. */
+const DEFAULT_RATES = { us: 0.32, in: 0.115 };
+
+export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send, fetchImpl = fetch, log = console }) {
   db.exec(`CREATE TABLE IF NOT EXISTS wacrm_conversations (id TEXT PRIMARY KEY, last_message_at TEXT, state TEXT, tags TEXT, country TEXT, seen_at TEXT);
     CREATE TABLE IF NOT EXISTS wacrm_messages (id TEXT PRIMARY KEY, conversation_id TEXT, direction TEXT, sender_type TEXT, content_type TEXT,
       template_name TEXT, status TEXT, created_at TEXT, stop INTEGER DEFAULT 0, synced_at TEXT);
@@ -168,7 +176,14 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
       lastResult: lr, syncing: !!running, rows: n };
   }
 
-  /* The funnel for [since, until): template sends by status, replies and stops, per campaign (template + state). */
+  function rates() {
+    let r = null; try { r = JSON.parse((getSetting && getSetting("wacrm_rates")) || "null"); } catch {}
+    const ok = (x) => typeof x === "number" && isFinite(x) && x >= 0 && x < 100;
+    return { us: r && ok(r.us) ? r.us : DEFAULT_RATES.us, in: r && ok(r.in) ? r.in : DEFAULT_RATES.in, custom: !!r, defaults: DEFAULT_RATES };
+  }
+
+  /* The funnel for [since, until): template sends by status, replies and stops, per campaign (template + state),
+     and what the delivered ones cost in rupees. */
   function summary(since, until, realOnly = true) {
     if (!key() && !getS("synced_at")) return null;
     const where = "m.created_at >= ? AND m.created_at < ?" + (realOnly ? " AND c.country = 'us'" : "");
@@ -177,7 +192,8 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
     let hiddenIndia = 0;
     if (realOnly) try { hiddenIndia = db.prepare(`SELECT COUNT(*) n FROM wacrm_messages m JOIN wacrm_conversations c ON c.id = m.conversation_id
       WHERE m.created_at >= ? AND m.created_at < ? AND m.content_type = 'template' AND c.country <> 'us'`).get(since, until).n; } catch {}
-    const blank = () => ({ sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0 });
+    const R = rates(), rateOf = (country) => (country === "in" ? R.in : R.us);
+    const blank = () => ({ sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0, cost: 0 });
     const tot = blank(), camps = new Map(), repliedConv = new Set(), stopConv = new Set();
     const tplOf = new Map();   // conversation -> the campaign it belongs to (its template + state), for replies
     for (const r of rows) {
@@ -187,8 +203,8 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
         for (const x of [c, tot]) {
           x.sent++;
           if (r.status === "failed") x.failed++;
-          else if (r.status === "read") { x.delivered++; x.read++; }
-          else if (r.status === "delivered") x.delivered++;
+          else if (r.status === "read") { x.delivered++; x.read++; x.cost += rateOf(r.country); }
+          else if (r.status === "delivered") { x.delivered++; x.cost += rateOf(r.country); }
           else x.waiting++;
         }
         camps.set(k, c); tplOf.set(r.conversation_id, k);
@@ -203,8 +219,9 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
       } else if (r.direction === "outbound" && r.content_type !== "template" && r.sender_type === "bot") aiReplies++;
     }
     const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
-    return { ...tot, aiReplies, hiddenIndia, rates: { delivered: pct(tot.delivered, tot.sent), read: pct(tot.read, tot.delivered), replied: pct(tot.replied, tot.delivered) },
-      campaigns: [...camps.values()].sort((a, b) => b.sent - a.sent),
+    const rs = (x) => Math.round(x * 100) / 100;
+    return { ...tot, cost: rs(tot.cost), price: R, aiReplies, hiddenIndia, rates: { delivered: pct(tot.delivered, tot.sent), read: pct(tot.read, tot.delivered), replied: pct(tot.replied, tot.delivered) },
+      campaigns: [...camps.values()].map((c) => ({ ...c, cost: rs(c.cost) })).sort((a, b) => b.sent - a.sent),
       syncedAt: getS("synced_at"), lastError: getS("last_error"), account: getS("account"), configured: !!key() };
   }
 
@@ -215,7 +232,7 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
   function panel(q) {
     const R = resolveRange(q, Date.now()), real = q.get("all") !== "1";
     const iso = (t) => new Date(t).toISOString(), since = iso(R.since), until = iso(R.until);
-    const crm = summary(since, until, real) || { sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0, aiReplies: 0, hiddenIndia: 0, campaigns: [] };
+    const crm = summary(since, until, real) || { sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0, cost: 0, price: rates(), aiReplies: 0, hiddenIndia: 0, campaigns: [] };
 
     // which template each state got (most sends, then the latest), for visits that only tell us their state
     const tplByState = {};
@@ -282,7 +299,7 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
     const rowFor = (m) => {
       if (!m.template) return null;
       const k = keyOf(m.template, m.state);
-      if (!rows.has(k)) rows.set(k, { template: m.template, state: m.state, stateName: STATES[m.state] || "", sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0,
+      if (!rows.has(k)) rows.set(k, { template: m.template, state: m.state, stateName: STATES[m.state] || "", sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0, cost: 0,
         visitors: 0, clicks: 0, sales: 0, payout: 0, byLink: 0, byState: 0 });
       return rows.get(k);
     };
@@ -307,7 +324,8 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
     const sum = (k) => campaigns.reduce((n, r) => n + (r[k] || 0), 0);
     return {
       range: R.range, from: R.from, to: R.to, title: R.title, since, until, realOnly: real, hidden, crmHiddenIndia: crm.hiddenIndia || 0,
-      totals: { sent: crm.sent, failed: crm.failed, delivered: crm.delivered, read: crm.read, waiting: crm.waiting, replied: crm.replied, stops: crm.stops, aiReplies: crm.aiReplies,
+      price: crm.price,
+      totals: { sent: crm.sent, failed: crm.failed, delivered: crm.delivered, read: crm.read, waiting: crm.waiting, replied: crm.replied, stops: crm.stops, aiReplies: crm.aiReplies, cost: crm.cost,
         visitors: visits.length, clicks: clicks.length, sales: sales.length, payout: Math.round(sales.reduce((n, x) => n + x.payout, 0) * 100) / 100,
         matchedByLink: sum("byLink"), matchedByState: sum("byState") },
       campaigns, unmatched: { ...unmatched, payout: Math.round(unmatched.payout * 100) / 100 }, visits: each, status: status(),
@@ -337,7 +355,7 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       res.end(PAGE || "WhatsApp panel page is missing"); return true;
     }
-    if (p !== "/api/admin/wacrm" && p !== "/api/admin/wacrm/sync" && p !== "/api/admin/whatsapp") return false;
+    if (p !== "/api/admin/wacrm" && p !== "/api/admin/wacrm/sync" && p !== "/api/admin/wacrm/rates" && p !== "/api/admin/whatsapp") return false;
     if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
     if (method === "GET" && p === "/api/admin/whatsapp") {
       try { send(res, 200, panel(new URLSearchParams(url.split("?")[1] || "")), { "Cache-Control": "no-store" }); }
@@ -345,6 +363,15 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
       return true;
     }
     if (method === "GET" && p === "/api/admin/wacrm") { send(res, 200, status(), { "Cache-Control": "no-store" }); return true; }
+    if (method === "POST" && p === "/api/admin/wacrm/rates") {
+      let b = {}; try { b = JSON.parse(await new Promise((ok, no) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 1e4) req.destroy(); }); req.on("end", () => ok(d)); req.on("error", no); }) || "{}"); } catch {}
+      if (b.reset) { if (setSetting) setSetting("wacrm_rates", ""); send(res, 200, { ok: true, price: rates() }); return true; }
+      const us = Number(b.us), inr = Number(b.in), ok = (x) => isFinite(x) && x >= 0 && x < 100;
+      if (!ok(us) || !ok(inr)) { send(res, 400, { error: "Rates must be rupees per message, between 0 and 100." }); return true; }
+      if (!setSetting) { send(res, 500, { error: "settings aren't writable here" }); return true; }
+      setSetting("wacrm_rates", JSON.stringify({ us: Math.round(us * 10000) / 10000, in: Math.round(inr * 10000) / 10000 }));
+      send(res, 200, { ok: true, price: rates() }); return true;
+    }
     if (method === "POST" && p === "/api/admin/wacrm/sync") { const out = await sync(); send(res, out.ok ? 200 : 502, { ...out, status: status() }); return true; }
     send(res, 405, { error: "method not allowed" }); return true;
   }

@@ -46,6 +46,12 @@
   .note{font-size:.78rem;color:var(--muted);margin-top:10px}
   .err{background:var(--bad-bg);color:var(--bad);padding:12px 14px;border-radius:12px;margin-bottom:14px;font-size:.88rem}
   .ok{color:var(--go);font-weight:700}
+  .costbox{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:12px 16px;border:1px solid #f0e2b6;border-radius:12px;background:#fffbef}
+  .costbox .cost{display:block;font-weight:800;font-size:1.4rem;line-height:1.1;letter-spacing:-.01em}
+  .costsub{flex:1;min-width:230px;font-size:.78rem;color:var(--muted)} .costsub b{color:var(--ink)}
+  a.rate-edit{font-size:.76rem;font-weight:700;color:var(--ink);cursor:pointer;text-decoration:underline dotted;white-space:nowrap}
+  .rateform{display:none;gap:8px;align-items:center;flex-wrap:wrap;flex-basis:100%;font-size:.8rem}.rateform.open{display:flex}
+  .rateform input{width:90px;font:inherit;font-size:.82rem;border:1px solid #dfdfe4;border-radius:8px;padding:5px 8px}
   a.hmbtn{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:4px 10px;border:1px solid #dfdfe4;border-radius:8px;background:#fff;color:var(--ink);font-size:.76rem;font-weight:700;text-decoration:none;white-space:nowrap}
   a.hmbtn:hover{background:#f6f6f7} a.hmbtn.big{margin:0;padding:7px 13px;font-size:.82rem}
   @media(max-width:1000px){.funnel{grid-template-columns:repeat(4,minmax(0,1fr))}.funnel>div{border-bottom:1px solid var(--line)}.funnel .hero{grid-column:span 2}.hide-m{display:none}}
@@ -82,6 +88,8 @@
   var esc=function(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
   var num=function(n){ return n==null?"—":Number(n).toLocaleString("en-US"); };
   var usd=function(n){ n=Number(n||0); return "$"+(Math.round(n)===n?n.toLocaleString("en-US"):n.toFixed(2)); };
+  var inr=function(n){ n=Number(n||0); return "₹"+n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}); };
+  var inrRate=function(n){ n=Number(n||0); return "₹"+n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:3}); };
   var rate=function(a,b){ return b?(Math.round(a/b*1000)/10)+"%":"—"; };
   var ago=function(iso){ if(!iso) return "never"; var s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000); return s<60?"just now":s<3600?Math.floor(s/60)+"m ago":s<86400?Math.floor(s/3600)+"h ago":Math.floor(s/86400)+"d ago"; };
   var et=function(iso){ try{ return new Date(iso).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" ET"; }catch(e){ return iso; } };
@@ -124,20 +132,32 @@
       cell("Visited our page",num(t.visitors),t.read?rate(t.visitors,t.read)+' of read':'from WhatsApp links',"site")+
       cell("Partner clicks",num(t.clicks),rate(t.clicks,t.visitors)+' of visitors',"site")+
       cell("Sales",num(t.sales),t.sales?usd(t.payout)+' payout':rate(t.sales,t.clicks)+' of clicks',"hero")+
-    '</div></div>';
+    '</div>';
+    /* what Meta charges for these sends, in rupees: delivered utility templates x the rate (owner, 2026-11-29) */
+    var pr=j.price||{us:0.32,"in":0.115}, per=[];
+    if(t.visitors) per.push('<b>'+inr(t.cost/t.visitors)+'</b> per visitor');
+    if(t.clicks) per.push('<b>'+inr(t.cost/t.clicks)+'</b> per partner click');
+    if(t.sales) per.push('<b>'+inr(t.cost/t.sales)+'</b> per sale');
+    h+='<div class="costbox"><div><span class="lbl">WhatsApp cost</span><span class="cost">'+inr(t.cost)+'</span></div>'+
+      '<div class="costsub">'+num(t.delivered)+' delivered utility message'+(t.delivered===1?'':'s')+' × '+inrRate(pr.us)+(j.realOnly?'':' (India numbers '+inrRate(pr["in"])+')')+
+        '. Meta only charges delivered messages: the '+num(t.failed+t.waiting)+' failed or undelivered cost nothing, and AI replies inside the 24-hour window are free.'+
+        (per.length?'<br>'+per.join(' · '):'')+'</div>'+
+      '<a class="rate-edit" id="rateEdit">Rate: US '+inrRate(pr.us)+' · India '+inrRate(pr["in"])+(pr.custom?'':' (Meta card)')+' · edit</a>'+
+      '<div class="rateform'+(S.editing?' open':'')+'" id="rateForm">Rupees per delivered utility message: US <input type="number" id="rateUs" step="0.001" min="0" value="'+esc(pr.us)+'"> India <input type="number" id="rateIn" step="0.001" min="0" value="'+esc(pr["in"])+'">'+
+        '<button class="btn" id="rateSave">Save</button><button class="btn" id="rateReset">Meta card ('+inrRate((pr.defaults||{}).us||0.32)+' / '+inrRate((pr.defaults||{})["in"]||0.115)+')</button><span class="muted small">US: US$0.0034 × about ₹95</span></div></div></div>';
     var cs=j.campaigns||[], u=j.unmatched||{};
     h+='<div class="card"><div class="row" style="margin-bottom:10px"><h2>By campaign</h2><span class="sp"></span><span class="muted small">one WhatsApp template sent to one state</span></div>';
     if(cs.length||u.visitors||u.clicks||u.sales){
-      h+='<div class="tablewrap"><table><thead><tr><th>Template · state</th><th class="n hide-s">Sent</th><th class="n hide-m">Failed</th><th class="n hide-m">Delivered</th><th class="n">Read</th><th class="n hide-m">Read rate</th><th class="n hide-m">Replied</th><th class="n hide-s">Stop</th>'+
+      h+='<div class="tablewrap"><table><thead><tr><th>Template · state</th><th class="n hide-s">Sent</th><th class="n hide-m">Failed</th><th class="n hide-m">Delivered</th><th class="n">Read</th><th class="n hide-m">Read rate</th><th class="n hide-m">Replied</th><th class="n hide-s">Stop</th><th class="n hide-m">Cost</th>'+
         '<th class="n site">Visited</th><th class="n site">Clicks</th><th class="n site">Sales</th><th class="n site hide-m">Payout</th></tr></thead><tbody>'+
         cs.map(function(c){ return '<tr><td><span class="tpl">'+esc(c.template)+'</span> '+(c.state?'<span class="pill wa">'+esc(c.stateName||c.state)+'</span>':'')+
           (c.visitors?'<div class="muted small">'+(c.byLink?num(c.byLink)+' by link tag':'')+(c.byLink&&c.byState?' · ':'')+(c.byState?num(c.byState)+' by visitor&#39;s state':'')+'</div>':'')+'</td>'+
           '<td class="n hide-s">'+num(c.sent)+'</td><td class="n hide-m">'+(c.failed?'<span class="bad">'+num(c.failed)+'</span>':'0')+'</td><td class="n hide-m">'+num(c.delivered)+'</td><td class="n"><b>'+num(c.read)+'</b></td>'+
-          '<td class="n hide-m">'+rate(c.read,c.delivered)+'</td><td class="n hide-m">'+num(c.replied)+'</td><td class="n hide-s">'+num(c.stops)+'</td>'+
+          '<td class="n hide-m">'+rate(c.read,c.delivered)+'</td><td class="n hide-m">'+num(c.replied)+'</td><td class="n hide-s">'+num(c.stops)+'</td><td class="n hide-m">'+inr(c.cost)+'</td>'+
           '<td class="n site"><b>'+num(c.visitors)+'</b></td><td class="n site">'+num(c.clicks)+'</td><td class="n site"><b>'+num(c.sales)+'</b></td><td class="n site hide-m">'+usd(c.payout)+'</td></tr>'; }).join("")+
-        ((u.visitors||u.clicks||u.sales)?'<tr><td><span class="muted">Not matched to a campaign</span><div class="muted small">no campaign tag and no state we send to</div></td><td class="n hide-s">—</td><td class="n hide-m">—</td><td class="n hide-m">—</td><td class="n">—</td><td class="n hide-m">—</td><td class="n hide-m">—</td><td class="n hide-s">—</td>'+
+        ((u.visitors||u.clicks||u.sales)?'<tr><td><span class="muted">Not matched to a campaign</span><div class="muted small">no campaign tag and no state we send to</div></td><td class="n hide-s">—</td><td class="n hide-m">—</td><td class="n hide-m">—</td><td class="n">—</td><td class="n hide-m">—</td><td class="n hide-m">—</td><td class="n hide-s">—</td><td class="n hide-m">—</td>'+
           '<td class="n site">'+num(u.visitors)+'</td><td class="n site">'+num(u.clicks)+'</td><td class="n site">'+num(u.sales)+'</td><td class="n site hide-m">'+usd(u.payout)+'</td></tr>':'')+
-        '<tr class="tot"><td>All WhatsApp</td><td class="n hide-s">'+num(t.sent)+'</td><td class="n hide-m">'+num(t.failed)+'</td><td class="n hide-m">'+num(t.delivered)+'</td><td class="n">'+num(t.read)+'</td><td class="n hide-m">'+rate(t.read,t.delivered)+'</td><td class="n hide-m">'+num(t.replied)+'</td><td class="n hide-s">'+num(t.stops)+'</td>'+
+        '<tr class="tot"><td>All WhatsApp</td><td class="n hide-s">'+num(t.sent)+'</td><td class="n hide-m">'+num(t.failed)+'</td><td class="n hide-m">'+num(t.delivered)+'</td><td class="n">'+num(t.read)+'</td><td class="n hide-m">'+rate(t.read,t.delivered)+'</td><td class="n hide-m">'+num(t.replied)+'</td><td class="n hide-s">'+num(t.stops)+'</td><td class="n hide-m">'+inr(t.cost)+'</td>'+
           '<td class="n site">'+num(t.visitors)+'</td><td class="n site">'+num(t.clicks)+'</td><td class="n site">'+num(t.sales)+'</td><td class="n site hide-m">'+usd(t.payout)+'</td></tr>'+
         '</tbody></table></div>';
     } else h+='<div class="empty">No WhatsApp messages went out and no WhatsApp visitors came in this period.</div>';
@@ -169,7 +189,15 @@
     try{ var r=await fetch("/api/admin/wacrm/sync",{method:"POST",credentials:"same-origin"}); var j=await r.json(); b.textContent=r.ok?"Synced":"Sync failed"; if(!r.ok&&j.error) alert(j.error); }
     catch(e){ b.textContent="Sync failed"; }
     setTimeout(function(){ b.disabled=false; b.textContent="Sync now"; },2500); load(); });
-  load(); setInterval(function(){ if(!document.hidden) load(); },60000);
+  $("out").addEventListener("click",async function(e){
+    var id=e.target&&e.target.id;
+    if(id==="rateEdit"){ S.editing=!S.editing; var f=$("rateForm"); if(f) f.className="rateform"+(S.editing?" open":""); return; }
+    if(id!=="rateSave"&&id!=="rateReset") return;
+    var body=id==="rateReset"?{reset:true}:{us:Number($("rateUs").value),"in":Number($("rateIn").value)};
+    try{ var r=await fetch("/api/admin/wacrm/rates",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      var j=await r.json(); if(!r.ok){ alert(j.error||("HTTP "+r.status)); return; } S.editing=false; load(); }catch(err){ alert("Couldn't save the rate"); }
+  });
+  load(); setInterval(function(){ if(!document.hidden&&!S.editing) load(); },60000);
 })();
 </script>
 </body>
