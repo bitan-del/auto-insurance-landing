@@ -11992,6 +11992,13 @@ const handleRequest = async (req, res) => {
   // every rural / small-town (T3/T4) area, using BOTH the delivery address the customer enters
   // (?city=&state=) AND the browsing IP (always available). Any high-RTO signal trips the ₹99.
   // Never exposes the tier as a label — just the advance + the city the client wraps in a note.
+  /* The visitor's US state from their IP, for /your-request's greeting ("Compare car rates in Florida"; owner, 2026-11-29).
+     Returns the state name only, and "" outside the US or when the lookup fails. Cached in the browser for an hour. */
+  if (method === "GET" && url.split("?")[0] === "/api/geo-state") {
+    let st = "";
+    try { const g = await geoForIp(ip); if (g && /^(united states|us)$/i.test(g.country || "")) st = String(g.region || "").slice(0, 40); } catch {}
+    return send(res, 200, { state: st }, { "Cache-Control": "private, max-age=3600" });
+  }
   if (method === "GET" && url.startsWith("/api/geo-tier")) {
     const qp = new URL(url, "http://x").searchParams;
     const dCity = (qp.get("city") || "").trim();      // used ONLY for the "your area" note label

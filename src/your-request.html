@@ -19,8 +19,8 @@
        Every button -> the main partner link via SRF_GO (WhatsApp link b, which falls back to a); the click is saved with
        landing=/your-request (+ the age when an age button was tapped). Nothing personal is read from the URL or stored here. -->
   <meta name="robots" content="noindex, nofollow">
-  <title>Your Request Details · SmartRateFind</title>
-  <meta name="description" content="Your car rate comparison request has been received. Select your age to see your rates.">
+  <title>Compare Car Rates · SmartRateFind</title>
+  <meta name="description" content="SmartRateFind is a free comparison site. Pick your age and compare car rates from several providers side by side.">
   <meta name="theme-color" content="#0D1E41">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
@@ -80,8 +80,10 @@
     @keyframes sp{to{transform:rotate(360deg)}}
 
     h1{margin:14px 0 0;font-size:31px;line-height:1.12;letter-spacing:-.03em;font-weight:800}
-    h1 .g{color:var(--go-l)}
-    .lead{display:none}
+    h1 .g{color:var(--go-l);white-space:nowrap}
+    /* what SmartRateFind is, on every screen (owner, 2026-11-29: "make them understand we are a comparison website") */
+    .lead{margin:10px auto 0;max-width:30em;font-size:14.5px;line-height:1.45;color:#C9D2E6}
+    .lead b{color:#fff;font-weight:700}
 
     /* the example, one line, a button too */
     .deal{appearance:none;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;margin:16px 0 0;padding:6px 7px;border-radius:99px;cursor:pointer;
@@ -148,7 +150,7 @@
       .wa svg{width:12px;height:12px}
       .status{margin-top:26px}
       h1{font-size:44px}
-      .lead{display:block;margin:12px auto 0;max-width:30em;font-size:17px;line-height:1.5;color:#C9D2E6}
+      .lead{margin:12px auto 0;font-size:17px;line-height:1.5}
       .deal{margin-top:20px}
       .card{padding:22px 22px 18px;border-radius:24px}
       .card h2{font-size:22px}
@@ -228,14 +230,14 @@
       </div>
 
       <div class="main">
-        <p class="status" id="status" aria-live="polite"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span id="stt">Processing your request&hellip;</span></p>
-        <h1>Your request is <span class="g">ready</span></h1>
-        <p class="lead">Select your age and you&rsquo;ll go straight to your rates on our partner&rsquo;s site. Free, with no obligation to buy.</p>
+        <p class="status" id="status" aria-live="polite"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span id="stt">Finding rates for you&hellip;</span></p>
+        <h1>Compare car rates <span class="g" id="where">near you</span></h1>
+        <p class="lead"><b>SmartRateFind is a free comparison site.</b> Pick your age and our partner shows you car rates from several providers side by side, so you can see if you could pay less.</p>
 
         <button type="button" class="deal" id="deal" data-go aria-label="Example: from $189 a month to $59 a month. See my rates"><span class="tag">Example</span><span class="p"><s>$189</s><small>/mo</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="p"><b id="now">$189</b><small>/mo</small></span><span class="cut">&minus;$130/mo</span></button>
 
         <section class="card" aria-labelledby="ask">
-          <h2 id="ask">Select your age to see your rates</h2>
+          <h2 id="ask">Select your age to compare rates</h2>
           <div class="ages" id="ages" role="group" aria-labelledby="ask">
             <button type="button" class="wide" data-age="65+"><b>65+</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             <button type="button" data-age="55-64"><b>55&ndash;64</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -306,9 +308,23 @@
     document.getElementById("yr").textContent=String(new Date().getFullYear());
     var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
     var st=document.getElementById("status"),stt=document.getElementById("stt"),now=document.getElementById("now"),deal=document.getElementById("deal");
-    /* the message said "processing it now": processing -> received, ready; then the example counts down from $189 to $59 */
+    /* THE VISITOR'S STATE (owner, 2026-11-29: greet WhatsApp visitors by their state): from the link (?st=FL / ?state=Florida,
+       or a campaign tag like utm_source=test_florida), else the server's guess from the visitor's connection
+       (/api/geo-state), used only if it answers within 2.5 s so the headline never changes under someone reading it. */
+    var STATES={AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",DC:"Washington DC",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming"};
+    function stateName(x){x=String(x||"").replace(/[_+.-]+/g," ").trim();if(!x)return "";if(STATES[x.toUpperCase()])return STATES[x.toUpperCase()];
+      for(var k in STATES){if(STATES[k].toLowerCase()===x.toLowerCase())return STATES[k];}return "";}
+    var sq=new URLSearchParams(location.search),isReady=false,place="",t0=Date.now();
+    /* owner: with no state, stay generic but say we compare rates and that this check is theirs */
+    function say(){stt.textContent=isReady?(place?"Your "+place+" rate check is ready":"Your free rate check is ready"):"Finding rates "+(place?"in "+place:"for you")+"\u2026";}
+    function setPlace(n){if(!n||place)return;place=n;document.getElementById("where").textContent="in "+n;say();}
+    var tagState=(/^test[\s_.-]?(.+)$/i.exec(sq.get("utm_source")||"")||[])[1];
+    setPlace(stateName(sq.get("st")||sq.get("state"))||stateName(tagState));
+    if(!place&&window.fetch){try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(d){if(Date.now()-t0<2500)setPlace(stateName(d&&d.state));}).catch(function(){});}catch(e){}}
+
+    /* the opening beat: finding rates -> ready to compare; then the example counts down from $189 to $59 */
     function ready(){
-      st.classList.add("ok");stt.textContent="Request received · Ready to view";
+      isReady=true;st.classList.add("ok");say();
       document.getElementById("ages").classList.add("lit");
       if(calm){now.textContent="$59";deal.classList.add("on");return;}
       var from=189,to=59,ms=1000,t0=null;
