@@ -175,12 +175,14 @@
     var vs=j.visits||[];
     var topPage=(function(){ var c={},best="/your-request",n=0; vs.forEach(function(v){ c[v.page]=(c[v.page]||0)+1; if(c[v.page]>n){ n=c[v.page]; best=v.page; } }); return best; })();
     var mob=vs.filter(function(v){ return v.device!=="desktop"; }).length;
-    var groupHref=heatHref(topPage,"whatsapp",mob>=vs.length-mob?"m":"d",j.from||todayNy,addDay(j.to||todayNy,1));
+    // open the device that holds the taps (phone and desktop maps are kept apart), else the one most visitors used
+    var gDev=(t.tapsPhone||t.tapsDesktop)?(t.tapsDesktop>t.tapsPhone?"d":"m"):(mob>=vs.length-mob?"m":"d");
+    var groupHref=heatHref(topPage,"whatsapp",gDev,j.from||todayNy,addDay(j.to||todayNy,1));
     h+='<div class="card"><div class="row" style="margin-bottom:10px"><h2>Each WhatsApp visitor</h2><span class="muted small">'+(vs.length?num(vs.length)+' in this period, newest first':'')+'</span><span class="sp"></span>'+
-      (vs.length?'<a class="hmbtn big" href="'+esc(groupHref)+'" title="Where WhatsApp visitors tap and how far they scroll on '+esc(topPage)+'">Heat map of all WhatsApp visitors →</a>':'')+'</div>';
+      (vs.length?'<a class="hmbtn big" href="'+esc(groupHref)+'" title="Where WhatsApp visitors tap and how far they scroll on '+esc(topPage)+'">Heat map of all WhatsApp visitors · '+num(t.taps||0)+' tap'+((t.taps||0)===1?'':'s')+' →</a>':'')+'</div>';
     h+=vs.length?('<div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>Where</th><th>Campaign</th><th class="hide-s">Link tag</th><th>Tapped</th><th class="n">Sale</th></tr></thead><tbody>'+
       vs.map(function(v){ return '<tr><td>'+esc(et(v.at))+'<div class="muted small">'+esc(v.page)+' · '+esc(v.device)+'</div>'+
-        (v.sid?'<a class="hmbtn" href="'+esc(heatHref(v.page,"sid:"+v.sid,v.device==="desktop"?"d":"m",istDay(v.at),todayIst))+'" title="Where this visitor tapped and how far they scrolled">Heat map →</a>':'')+'</td><td>'+(v.name?'<b>'+esc(v.name)+'</b>':v.known?'<span class="muted">contact not found</span>':'<span class="muted" title="The WhatsApp link didn&#39;t carry the contact&#39;s id, so we can&#39;t tell who this was">unknown</span>')+'</td><td>'+esc(v.where||"—")+'</td>'+
+        (v.sid?'<a class="hmbtn" href="'+esc(heatHref(v.heatPage||v.page,"sid:"+v.sid,v.heatDev||(v.device==="desktop"?"d":"m"),istDay(v.at),todayIst))+'" title="'+(v.taps?'Where this visitor tapped and how far they scrolled':'No taps from this visitor: the map shows how far they scrolled')+'">Heat map · '+(v.taps?num(v.taps)+' tap'+(v.taps===1?'':'s'):'no taps')+' →</a>':'')+'</td><td>'+(v.name?'<b>'+esc(v.name)+'</b>':v.known?'<span class="muted">contact not found</span>':'<span class="muted" title="The WhatsApp link didn&#39;t carry the contact&#39;s id, so we can&#39;t tell who this was">unknown</span>')+'</td><td>'+esc(v.where||"—")+'</td>'+
         '<td>'+(v.template?'<span class="tpl">'+esc(v.template)+'</span> '+(v.state?'<span class="pill wa">'+esc(v.stateName||v.state)+'</span>':'')+'<div class="muted small">'+(v.how==="contact"?'by contact':v.how==="link"?'by link tag':'by visitor&#39;s state')+'</div>':'<span class="muted">not matched</span>')+'</td>'+
         '<td class="hide-s">'+(v.tag?'<code>'+esc(v.tag)+'</code>':'<span class="muted">—</span>')+'</td>'+
         '<td>'+(v.clicks?'<span class="ok">✓ partner</span>'+(v.age?'<div class="muted small">age '+esc(v.age)+'</div>':''):'<span class="muted">no</span>')+'</td>'+

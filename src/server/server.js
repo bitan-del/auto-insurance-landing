@@ -3465,6 +3465,8 @@ const qVisitSections = db.prepare("UPDATE visits SET sections=:sections, last_se
 const qDeleteVisitsByPage = db.prepare("DELETE FROM visits WHERE page = :a OR page = :b OR page LIKE :c");
 const qVisitIp = db.prepare("UPDATE visits SET ip_type=:type, isp=:isp, ip_org=:org WHERE session_id=:sid");
 const qVisitDevice = db.prepare("UPDATE visits SET os=:os, brand=:brand, model=:model, browser=:browser, screen=:screen, device=:device WHERE session_id=:sid");
+// visits saved before 2026-11-29 read "K K": Chrome's reduced user agent hides the model, so say Android instead
+try { db.prepare("UPDATE visits SET brand = 'Android', model = '' WHERE brand = 'K' AND model = 'K'").run(); } catch {}
 // last_seen is set on insert and only moves forward (heartbeats), so last_seen >= first_seen
 // always holds — filtering on last_seen alone already captures every row the old
 // "OR first_seen >= :cutoff" would, while letting SQLite use idx_visits_last instead of
@@ -4070,7 +4072,8 @@ function parseDevice(ua, uaData, screen) {
     const mm = ua.match(/android[^;]*;\s*([^;)]+?)(?:\s+build\/|;|\))/i);
     if (mm) {
       const tok = mm[1].trim();
-      if (tok && !/^wv$/i.test(tok) && !/^[a-z]{2}-[a-z]{2}$/i.test(tok)) model = tok;
+      // "K" is Chrome's reduced user agent ("Android 10; K"): the real model is hidden, not a phone called K (2026-11-29)
+      if (tok && !/^wv$/i.test(tok) && !/^k$/i.test(tok) && !/^[a-z]{2}-[a-z]{2}$/i.test(tok)) model = tok;
     }
   }
   // ----- iPhone model from screen geometry -----
@@ -4080,6 +4083,7 @@ function parseDevice(ua, uaData, screen) {
   if (!brand) {
     if (/iphone|ipad|ipod/.test(low) || /mac/.test(low)) brand = "Apple";
     else if (/windows/.test(low)) brand = "PC";
+    else if (/android/.test(low)) brand = "Android";   // model hidden by the browser
   }
 
   // ----- browser from UA (fills gaps) -----

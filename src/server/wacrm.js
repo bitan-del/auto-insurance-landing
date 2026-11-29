@@ -342,9 +342,22 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
     const clickBySid = {}; for (const c of clicks) if (c.session_id) (clickBySid[c.session_id] ||= []).push(c);
     const saleByClick = {}; for (const x of sales) if (x.click_id) saleByClick[x.click_id] = x;
     const nameOf = await namesFor([...new Set(visits.slice(0, 150).map((v) => v.cid).filter(Boolean))]);
+    /* the heat map keeps phone and desktop taps apart by the visitor's screen, which can differ from the visit's device
+       label (Miami, 2026-11-28: "desktop" visit, tap on the phone map), so each button opens the device and page that
+       actually hold that visitor's taps (owner: "the USA clicks aren't visible in the heat maps") */
+    const tapsBySid = {};
+    if (has("heat_clicks")) {
+      const sids = visits.slice(0, 150).map((v) => v.session_id).filter(Boolean);
+      if (sids.length) for (const r of all(`SELECT sid, dev, page, COUNT(*) n FROM heat_clicks WHERE sid IN (SELECT value FROM json_each(?)) GROUP BY sid, dev, page`, JSON.stringify(sids))) {
+        const t = (tapsBySid[r.sid] ||= { n: 0, m: 0, d: 0, page: "", top: 0 }); t.n += r.n; t[r.dev === "d" ? "d" : "m"] += r.n;
+        if (r.n > t.top) { t.top = r.n; t.page = String(r.page || "").split("?")[0]; }
+      }
+    }
     const each = visits.slice(0, 150).map((v) => {
       const cs = clickBySid[v.session_id] || [], sale = cs.map((c) => saleByClick[c.click_id]).find(Boolean);
-      return { sid: v.session_id || "", at: v.first_seen, page: String(v.page || "").split("?")[0], where: [v.geo_city, v.geo_region].filter(Boolean).join(", ") || v.geo_country || "",
+      const tp = tapsBySid[v.session_id] || { n: 0, m: 0, d: 0, page: "" };
+      const dev = tp.n ? (tp.d > tp.m ? "d" : "m") : (v.device === "desktop" ? "d" : "m");
+      return { sid: v.session_id || "", taps: tp.n, heatDev: dev, heatPage: tp.page || String(v.page || "").split("?")[0], at: v.first_seen, page: String(v.page || "").split("?")[0], where: [v.geo_city, v.geo_region].filter(Boolean).join(", ") || v.geo_country || "",
         device: v.device || (/Mobile|Android|iPhone/i.test(v.ua || "") ? "mobile" : "desktop"),
         // owner, 2026-11-29: "write whatsapp, not test_florida" - a campaign's own tag (test_<state>) shows as whatsapp
         tag: stateFromTag(v.utm_source) || /whatsapp|^wa$/i.test(v.utm_source || "") ? "whatsapp" : v.utm_source || "",
@@ -360,7 +373,8 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
       price: crm.price,
       totals: { sent: crm.sent, failed: crm.failed, delivered: crm.delivered, read: crm.read, waiting: crm.waiting, replied: crm.replied, stops: crm.stops, aiReplies: crm.aiReplies, cost: crm.cost,
         visitors: visits.length, clicks: clicks.length, sales: sales.length, payout: Math.round(sales.reduce((n, x) => n + x.payout, 0) * 100) / 100,
-        matchedByLink: sum("byLink"), matchedByState: sum("byState"), named: each.filter((v) => v.name).length },
+        matchedByLink: sum("byLink"), matchedByState: sum("byState"), named: each.filter((v) => v.name).length,
+        taps: each.reduce((n, v) => n + v.taps, 0), tapsPhone: Object.values(tapsBySid).reduce((n, t) => n + t.m, 0), tapsDesktop: Object.values(tapsBySid).reduce((n, t) => n + t.d, 0) },
       campaigns, unmatched: { ...unmatched, payout: Math.round(unmatched.payout * 100) / 100 }, visits: each, status: status(),
     };
   }
@@ -448,9 +462,9 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
         "Real traffic excludes India (the owner's team), bots and the team's *_test links.",
       ],
     };
-    const system = `You are a sharp growth analyst for a small US affiliate business. Read the JSON and say, plainly and specifically, why WhatsApp isn't turning into partner fills and what to change first. Use the numbers (quote them), keep each point short, and be honest when a sample is too small to judge. Rank changes by expected extra partner fills per rupee and per hour of work. Cover the whole path: the contact list (numbers not on WhatsApp, wrong state), the template (open, trust, click), our /your-request page (tap to the partner), the partner offer, and timing. Rules: copy you suggest for our web pages must not use these words: insurance, insurer, insured, quote, quotes, premium, policy (except Privacy Policy), coverage, carrier, agent, broker, deductible, loan, credit; say compare, car rates, providers, plan, estimates. WhatsApp templates must stay transactional (utility) and truthful: never claim someone requested something they did not. Do not invent numbers. Reply as JSON only:
+    const system = `You are a sharp growth analyst for a small US affiliate business. Read the JSON and say, plainly and specifically, why WhatsApp isn't turning into partner fills and what to change first. Use the numbers (quote them), keep each point short, and be honest when a sample is too small to judge. Rank changes by expected extra partner fills per rupee and per hour of work. Cover the whole path: the contact list (numbers not on WhatsApp, wrong state), the template (open, trust, click), our /your-request page (tap to the partner), the partner offer, and timing. The landing page text given already follows the word rule below; do not say it breaks it (template wording is separate). Rules: copy you suggest for our web pages must not use these words: insurance, insurer, insured, quote, quotes, premium, policy (except Privacy Policy), coverage, carrier, agent, broker, deductible, loan, credit; say compare, car rates, providers, plan, estimates. WhatsApp templates must stay transactional (utility) and truthful: never claim someone requested something they did not. Do not invent numbers. Reply as JSON only:
 {"headline": "one sentence", "whats_happening": ["2-4 short points with numbers"], "actions": [{"title": "", "where": "WhatsApp list | WhatsApp template | Landing page | Partner offer | Meta ads | Timing | Tracking", "why": "", "how": "concrete steps or exact copy", "impact": "high | medium | low", "effort": "low | medium | high"}], "test_next": {"what": "", "measure": "", "how_long": ""}, "watch_out": ["0-3 short risks"]}
-Give 4 to 6 actions, best first.`;
+Give 4 to 6 actions, best first; every action names its "where".`;
     const out = await gemini({ key: g.key, model: g.model, system, contents: [{ role: "user", parts: [{ text: JSON.stringify(data) }] }], json: true, maxTokens: 2600 });
     const clean = {
       headline: String(out.headline || "").slice(0, 400),
