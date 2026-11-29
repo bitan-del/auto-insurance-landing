@@ -98,7 +98,7 @@ const mask = (first, last) => {
   return (f ? f.charAt(0).toUpperCase() + f.slice(1, 12).toLowerCase() : "") + (l ? " " + l.charAt(0).toUpperCase() + "." : "");
 };
 
-export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) {
+export function createAffiliateHome({ db, getSetting, config, isAuthed, send, wacrm = null }) {
   // offer id -> { name, vertical label }
   const OFFER = {}, VLABEL = {};
   let activeOffers = 0, pausedOffers = 0;
@@ -387,8 +387,20 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
         fills: fillsIn.list ? fillsIn.list(since, until) : [] };
     })();
 
+    /* WhatsApp CRM funnel (wacrm.js, owner 2026-11-29): sends -> failed / delivered -> read -> replied from the CRM,
+       then what those people did here: WhatsApp visitors and partner clicks (landing panel) and sales on the
+       WhatsApp shortlink b. Real traffic = US (+1) contacts only, as Home leaves India out. */
+    let whatsapp = null;
+    if (wacrm) try {
+      const s = wacrm.summary(since, until, !everything);
+      if (s) {
+        const w = (landing.sources || []).find((x) => x.key === "whatsapp") || {}, lb = (landing.links || []).find((l) => l.link === "b") || {};
+        whatsapp = { ...s, site: { visitors: w.visitors || 0, clicks: w.clicks || 0, sales: lb.fills || 0, payout: lb.payout || 0 } };
+      }
+    } catch (e) { whatsapp = { error: e.message }; }
+
     return {
-      landing, realOnly: !everything, hidden: cur.hidden,
+      landing, whatsapp, realOnly: !everything, hidden: cur.hidden,
       days, since, until, tz: TZ, range: R.range, from: R.from, to: R.to, title: R.title, prevLabel: R.prevLabel, kpi: k, prev: kp, rates, series, offers, campaigns, states, verticals,
       activity: act.slice(0, 15), setup, followUps, nowVisiting,
       totals: { leads: one("SELECT COUNT(*) n FROM ins_leads").n || 0 },
