@@ -19,8 +19,10 @@
        Every button -> the main partner link via SRF_GO (WhatsApp link b, which falls back to a); the click is saved with
        landing=/your-request (+ the age when an age button was tapped). Nothing personal is read from the URL or stored here. -->
   <meta name="robots" content="noindex, nofollow">
-  <title>Compare Car Rates · SmartRateFind</title>
-  <meta name="description" content="SmartRateFind is a free comparison site. Pick your age and compare car rates from several providers side by side.">
+  <!-- Owner, 2026-11-29: "mention this is an auto insurance compare site". This page is the one exception to the
+       no-insurance-wording rule on the public site (it is reached from WhatsApp templates, not Meta ads). -->
+  <title>Compare Auto Insurance Rates · SmartRateFind</title>
+  <meta name="description" content="SmartRateFind is a free auto insurance comparison site. Pick your age and compare auto insurance rates from several companies side by side.">
   <meta name="theme-color" content="#0D1E41">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
@@ -231,13 +233,13 @@
 
       <div class="main">
         <p class="status" id="status" aria-live="polite"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span id="stt">Finding rates for you&hellip;</span></p>
-        <h1>Compare car rates <span class="g" id="where">near you</span></h1>
-        <p class="lead"><b>SmartRateFind is a free comparison site.</b> Pick your age and our partner shows you car rates from several providers side by side, so you can see if you could pay less.</p>
+        <h1>Compare auto insurance <span class="g" id="where">near you</span></h1>
+        <p class="lead"><b>SmartRateFind is a free auto insurance comparison site.</b> Pick your age and our partner shows you auto insurance rates from several companies side by side, so you can see if you could pay less.</p>
 
         <button type="button" class="deal" id="deal" data-go aria-label="Example: from $189 a month to $59 a month. See my rates"><span class="tag">Example</span><span class="p"><s>$189</s><small>/mo</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span class="p"><b id="now">$189</b><small>/mo</small></span><span class="cut">&minus;$130/mo</span></button>
 
         <section class="card" aria-labelledby="ask">
-          <h2 id="ask">Select your age to compare rates</h2>
+          <h2 id="ask">Select your age to compare auto insurance rates</h2>
           <div class="ages" id="ages" role="group" aria-labelledby="ask">
             <button type="button" class="wide" data-age="65+"><b>65+</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
             <button type="button" data-age="55-64"><b>55&ndash;64</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -272,7 +274,7 @@
 
   <!-- the companies the partner page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
   <section class="band" aria-labelledby="bt">
-    <p class="bt" id="bt">Our partner compares companies like</p>
+    <p class="bt" id="bt">Our partner compares auto insurance companies like</p>
     <button type="button" class="belt" data-go aria-label="Progressive, Allstate, Liberty Mutual, Farmers, The General, Nationwide. See my rates">
       <span class="run"><span class="set"><img src="/assets/partners/progressive.png?v=1" alt="Progressive"><img src="/assets/partners/allstate.png?v=1" alt="Allstate"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img src="/assets/partners/farmers.png?v=1" alt="Farmers"><img src="/assets/partners/the-general.png?v=1" alt="The General"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt="Nationwide"></span><span class="set" aria-hidden="true"><img src="/assets/partners/progressive.png?v=1" alt=""><img src="/assets/partners/allstate.png?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img src="/assets/partners/farmers.png?v=1" alt=""><img src="/assets/partners/the-general.png?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></span></span>
     </button>
@@ -282,7 +284,7 @@
     <div class="wrap">
       <nav aria-label="Footer"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       <p>Didn&rsquo;t ask for this, or want no more messages? Reply STOP to our WhatsApp message.</p>
-      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Tapping a button takes you to our partner, where you answer the rest of the questions and see your rates. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
+      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Tapping a button takes you to our partner, where you answer the rest of the questions and see your rates. SmartRateFind is an independent auto insurance comparison site. We are not an insurance company or agent and do not sell insurance ourselves. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
       <p>Progressive, Allstate, Liberty Mutual, Farmers, The General and Nationwide names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
