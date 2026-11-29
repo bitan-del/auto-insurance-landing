@@ -1,24 +1,37 @@
 /* WhatsApp CRM (owner's own platform, waba.outreach-pro.in) connected to Ferrum (owner, 2026-11-29: "I made an API
- * for my platform, connect it with Ferrum"). The CRM sends the WhatsApp campaigns ("Test Campaign N/.../Florida": one
- * template per campaign, contacts tagged with their state). Its public REST API (/api/v1, Bearer key) has no campaign
- * stats, so Ferrum reads conversations and their messages and keeps one row per message: direction, template, status
- * (sent / delivered / read / failed), when, the contact's state tag and country. No names, phones, emails or message
- * text are stored; an inbound reply only keeps a "stop" flag (STOP / unsubscribe / wrong number ...).
+ * for my platform, connect it with Ferrum"; "show the WhatsApp data in its own panel called WhatsApp, do not clutter
+ * the home page"; "visited our page and partner clicks: the API doesn't track them, you need to find them").
+ * The CRM sends the WhatsApp campaigns ("Test Campaign N/.../Florida": one template per campaign, contacts tagged with
+ * their state). Its public REST API (/api/v1, Bearer key) has no campaign stats, so Ferrum reads conversations and
+ * their messages and keeps one row per message: direction, template, status (sent / delivered / read / failed), when,
+ * the contact's state tag and country. No names, phones, emails or message text are stored; an inbound reply only
+ * keeps a "stop" flag (STOP / unsubscribe / wrong number ...).
  *
  *   key   WACRM_API_KEY in the server .env (or the wacrm_api_key setting); base WACRM_API_BASE (default below)
- *   sync  every 15 min: list conversations newest first back to the last 3 days (21 on the first run), then fetch the
+ *   sync  every 20 min: list conversations newest first back to the last 3 days (21 on the first run), then fetch the
  *         messages of conversations that are new, have a newer last message, or still have a template that is only
  *         "sent"/"delivered" from the last 24 h (a status that can still move to read / failed). 2 requests at a time:
  *         8 at a time got HTTP 429 on 2026-11-29.
- *   GET  /api/admin/wacrm         connection status, last sync, row counts
- *   POST /api/admin/wacrm/sync    sync now
- *   summary(since, until, real)   funnel for Admin Home (affiliate-home.js): real = US (+1) contacts only, like Home
- *                                 leaves India out as the team.
+ *   /admin/whatsapp              the WhatsApp panel (wacrm.html)
+ *   GET  /api/admin/whatsapp     the panel's numbers: ?range=today|yesterday|7|30|custom&from&to (US Eastern days), &all=1
+ *   GET  /api/admin/wacrm        connection status, last sync, row counts
+ *   POST /api/admin/wacrm/sync   sync now
+ *
+ * Site visits, partner clicks and sales come from Ferrum's own tables (visits, ins_offer_clicks, ins_conversions), and
+ * are tied to a campaign by, in order: the link's utm_campaign naming a template, its utm_source "test_<state>"
+ * (test_florida), or the visitor's US state (each campaign goes to one state). Real traffic leaves out India (the
+ * team), bots and our own *_test checks, as Home does; on the CRM side it counts US (+1) numbers only.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { withHeader } from "./panel-header.js";
+import { classifySource } from "./lead-source.js";
+import { resolveRange, BOT, TEAM_COUNTRY, TEST_TAG, TEST_ID } from "./affiliate-home.js";
+
 const BASE_DEFAULT = "https://waba.outreach-pro.in/api/v1";
 const EVERY_MS = 20 * 60000;
 const STOP_RE = /\b(stop|unsubscribe|remove me|don'?t (text|message)|wrong number|not interested)\b/i;
-const FINAL = new Set(["read", "failed"]);
 const STATE_TAG = /^[A-Z]{2}$/;
 const STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA: "California", CO: "Colorado", CT: "Connecticut", DE: "Delaware",
   FL: "Florida", GA: "Georgia", HI: "Hawaii", ID: "Idaho", IL: "Illinois", IN: "Indiana", IA: "Iowa", KS: "Kansas", KY: "Kentucky", LA: "Louisiana",
@@ -27,6 +40,12 @@ const STATES = { AL: "Alabama", AK: "Alaska", AZ: "Arizona", AR: "Arkansas", CA:
   OK: "Oklahoma", OR: "Oregon", PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas",
   UT: "Utah", VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", DC: "Washington DC" };
 
+const STATE_BY_NAME = Object.fromEntries(Object.entries(STATES).map(([k, v]) => [v.toLowerCase(), k]));
+/* "test_florida" / "test_new_york" / "test_fl" -> FL; anything else -> "" */
+const stateFromTag = (us) => { const m = /^test[_\-\s.]?([a-z][a-z_\-\s.]*)$/i.exec(String(us || "").trim()); if (!m) return "";
+  const n = m[1].replace(/[_\-.]+/g, " ").trim().toLowerCase(); return STATE_BY_NAME[n] || (STATES[n.toUpperCase()] ? n.toUpperCase() : ""); };
+/* the visit's geo_region ("Florida" or "FL") -> FL */
+const stateFromRegion = (r) => { const x = String(r || "").trim(); return STATES[x.toUpperCase()] ? x.toUpperCase() : STATE_BY_NAME[x.toLowerCase()] || ""; };
 const countryOf = (phone) => { const p = String(phone || "").replace(/[^\d+]/g, ""); return /^\+?1\d{10}$/.test(p) ? "us" : /^\+?91\d{10}$/.test(p) ? "in" : p ? "other" : ""; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /* the CRM sends "2026-11-28T19:28:16.950523+00:00"; Ferrum compares ISO "...Z" strings, so store that form */
@@ -188,12 +207,131 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
       syncedAt: getS("synced_at"), lastError: getS("last_error"), account: getS("account"), configured: !!key() };
   }
 
+  /* ---- the WhatsApp panel: CRM funnel + what those people did on our pages, per campaign ---------------------- */
+  const has = (t) => { try { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t); } catch { return false; } };
+  const all = (sql, ...a) => { try { return db.prepare(sql).all(...a); } catch { return []; } };
+
+  function panel(q) {
+    const R = resolveRange(q, Date.now()), real = q.get("all") !== "1";
+    const iso = (t) => new Date(t).toISOString(), since = iso(R.since), until = iso(R.until);
+    const crm = summary(since, until, real) || { sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0, aiReplies: 0, hiddenIndia: 0, campaigns: [] };
+
+    // which template each state got (most sends, then the latest), for visits that only tell us their state
+    const tplByState = {};
+    for (const r of all(`SELECT c.state, m.template_name t, COUNT(*) n, MAX(m.created_at) last FROM wacrm_messages m JOIN wacrm_conversations c ON c.id = m.conversation_id
+        WHERE m.content_type = 'template' AND m.direction = 'outbound' AND c.state <> '' GROUP BY c.state, m.template_name ORDER BY n DESC, last DESC`))
+      if (!tplByState[r.state]) tplByState[r.state] = r.t;
+    const templates = new Set(all("SELECT DISTINCT template_name t FROM wacrm_messages WHERE template_name <> ''").map((r) => r.t));
+    const match = (utmCampaign, utmSource, region) => {
+      const uc = String(utmCampaign || "").trim(), tagState = stateFromTag(utmSource), geoState = stateFromRegion(region);
+      if (uc && templates.has(uc)) { const st = tagState || geoState; return { template: uc, state: st, how: "link" }; }
+      if (tagState) return { template: tplByState[tagState] || "", state: tagState, how: "link" };
+      if (geoState && tplByState[geoState]) return { template: tplByState[geoState], state: geoState, how: "state" };
+      return { template: "", state: geoState, how: "" };
+    };
+    const hidden = { india: 0, bots: 0, tests: 0 };
+    const isReal = (ua, us, cid, country) => {
+      if (!real) return true;
+      if (BOT.test(ua || "")) { hidden.bots++; return false; }
+      if (TEST_TAG.test(us || "") || TEST_ID.test(cid || "")) { hidden.tests++; return false; }
+      if (TEAM_COUNTRY.test(country || "")) { hidden.india++; return false; }
+      return true;
+    };
+
+    // WhatsApp visits that started in the range
+    const visits = [];
+    if (has("visits")) for (const v of all(`SELECT session_id, first_seen, page, ua, utm_source, utm_medium, utm_campaign, fbclid, referrer, geo_country, geo_region, geo_city, device
+        FROM visits WHERE first_seen >= ? AND first_seen < ? ORDER BY first_seen DESC`, since, until)) {
+      if (classifySource(v) !== "whatsapp") continue;
+      if (!isReal(v.ua, v.utm_source, "", v.geo_country)) continue;
+      visits.push({ ...v, m: match(v.utm_campaign, v.utm_source, v.geo_region) });
+    }
+    // WhatsApp partner clicks in the range (the click's own tags, else its visit's)
+    const isWaClick = (c) => c.source === "whatsapp" || c.partner_link === "b" ||
+      classifySource({ utm_source: c.utm_source || c.v_src, utm_medium: c.v_med, detail: c.detail, page: c.landing || c.v_page, referrer: c.v_ref }) === "whatsapp";
+    const clickSql = `SELECT c.created_at, c.click_id, c.session_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.ua, c.partner_link, c.landing,
+        v.utm_source v_src, v.utm_medium v_med, v.utm_campaign v_camp, v.page v_page, v.referrer v_ref, v.geo_country, v.geo_region, v.geo_city, v.device
+      FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''`;
+    const clicks = [];
+    if (has("ins_offer_clicks")) for (const c of all(clickSql + " WHERE c.created_at >= ? AND c.created_at < ? ORDER BY c.created_at DESC", since, until)) {
+      if (!isWaClick(c) || !isReal(c.ua, c.utm_source || c.v_src, c.click_id, c.geo_country)) continue;
+      clicks.push({ ...c, m: match(c.utm_campaign || c.v_camp, c.utm_source || c.v_src, c.geo_region) });
+    }
+    // sales (Spunkstats postbacks) in the range, tied to a WhatsApp click by our click id, or reported on the WhatsApp link b
+    const sales = [];
+    if (has("ins_conversions")) {
+      const conv = all(`SELECT at, click_id, payout, raw, status FROM ins_conversions WHERE status <> 'rejected' AND at >= ? AND at < ?
+        AND NOT (COALESCE(click_id, '') = '' AND COALESCE(network_click_id, '') = '' AND COALESCE(payout, 0) = 0)`, since, until);
+      const ids = [...new Set(conv.map((x) => x.click_id).filter(Boolean))], byId = {};
+      if (ids.length && has("ins_offer_clicks")) for (const c of all(clickSql + ` WHERE c.click_id IN (${ids.map(() => "?").join(",")})`, ...ids)) byId[c.click_id] = c;
+      for (const x of conv) {
+        let uc = ""; try { uc = String(JSON.parse(x.raw || "{}").utm_content || "").toLowerCase(); } catch {}
+        const c = byId[x.click_id];
+        if (c) { if (!isWaClick(c) || (real && (BOT.test(c.ua || "") || TEST_TAG.test(c.utm_source || c.v_src || "") || TEST_ID.test(c.click_id || "") || TEAM_COUNTRY.test(c.geo_country || "")))) continue;
+          sales.push({ at: x.at, payout: Number(x.payout || 0), status: x.status, click_id: x.click_id, m: match(c.utm_campaign || c.v_camp, c.utm_source || c.v_src, c.geo_region) }); }
+        else if (uc === "b") sales.push({ at: x.at, payout: Number(x.payout || 0), status: x.status, click_id: x.click_id || "", m: { template: "", state: "", how: "" } });
+      }
+    }
+
+    // one row per campaign (template + state): CRM numbers + site numbers
+    const rows = new Map();
+    const keyOf = (t, s) => (t || "") + "|" + (s || "");
+    for (const c of crm.campaigns) rows.set(keyOf(c.template, c.state), { ...c, visitors: 0, clicks: 0, sales: 0, payout: 0, byLink: 0, byState: 0 });
+    const unmatched = { visitors: 0, clicks: 0, sales: 0, payout: 0 };
+    const rowFor = (m) => {
+      if (!m.template) return null;
+      const k = keyOf(m.template, m.state);
+      if (!rows.has(k)) rows.set(k, { template: m.template, state: m.state, stateName: STATES[m.state] || "", sent: 0, failed: 0, delivered: 0, read: 0, waiting: 0, replied: 0, stops: 0,
+        visitors: 0, clicks: 0, sales: 0, payout: 0, byLink: 0, byState: 0 });
+      return rows.get(k);
+    };
+    for (const v of visits) { const r = rowFor(v.m); if (r) { r.visitors++; r[v.m.how === "link" ? "byLink" : "byState"]++; } else unmatched.visitors++; }
+    for (const c of clicks) { const r = rowFor(c.m); if (r) r.clicks++; else unmatched.clicks++; }
+    for (const x of sales) { const r = rowFor(x.m); if (r) { r.sales++; r.payout += x.payout; } else { unmatched.sales++; unmatched.payout += x.payout; } }
+    const campaigns = [...rows.values()].map((r) => ({ ...r, payout: Math.round(r.payout * 100) / 100 })).sort((a, b) => b.sent - a.sent || b.visitors - a.visitors);
+
+    // each WhatsApp visit, newest first: when, where, which campaign (and how we know), did they tap, did it sell
+    const clickBySid = {}; for (const c of clicks) if (c.session_id) (clickBySid[c.session_id] ||= []).push(c);
+    const saleByClick = {}; for (const x of sales) if (x.click_id) saleByClick[x.click_id] = x;
+    const each = visits.slice(0, 150).map((v) => {
+      const cs = clickBySid[v.session_id] || [], sale = cs.map((c) => saleByClick[c.click_id]).find(Boolean);
+      return { at: v.first_seen, page: String(v.page || "").split("?")[0], where: [v.geo_city, v.geo_region].filter(Boolean).join(", ") || v.geo_country || "",
+        device: v.device || (/Mobile|Android|iPhone/i.test(v.ua || "") ? "mobile" : "desktop"), tag: v.utm_source || "",
+        template: v.m.template, state: v.m.state, stateName: STATES[v.m.state] || "", how: v.m.how,
+        clicks: cs.length, age: cs.map((c) => (/^age /.test(c.detail || "") ? c.detail.slice(4) : "")).find(Boolean) || "",
+        sale: sale ? { payout: sale.payout, status: sale.status } : null };
+    });
+    const sum = (k) => campaigns.reduce((n, r) => n + (r[k] || 0), 0);
+    return {
+      range: R.range, from: R.from, to: R.to, title: R.title, since, until, realOnly: real, hidden, crmHiddenIndia: crm.hiddenIndia || 0,
+      totals: { sent: crm.sent, failed: crm.failed, delivered: crm.delivered, read: crm.read, waiting: crm.waiting, replied: crm.replied, stops: crm.stops, aiReplies: crm.aiReplies,
+        visitors: visits.length, clicks: clicks.length, sales: sales.length, payout: Math.round(sales.reduce((n, x) => n + x.payout, 0) * 100) / 100,
+        matchedByLink: sum("byLink"), matchedByState: sum("byState") },
+      campaigns, unmatched: { ...unmatched, payout: Math.round(unmatched.payout * 100) / 100 }, visits: each, status: status(),
+    };
+  }
+
+  let PAGE = "";
+  try { PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "wacrm.html"), "utf8"), "whatsapp"); }
+  catch (e) { log.error("[wacrm] page missing:", e.message); }
+
   async function handle(req, res, method, url) {
-    const path = url.split("?")[0];
-    if (path !== "/api/admin/wacrm" && path !== "/api/admin/wacrm/sync") return false;
+    const p = url.split("?")[0];
+    if (p === "/admin/whatsapp" || p === "/admin/whatsapp/") {
+      if (method !== "GET") return false;
+      if (!isAuthed(req)) { res.writeHead(302, { Location: "/admin/login" }); res.end(); return true; }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+      res.end(PAGE || "WhatsApp panel page is missing"); return true;
+    }
+    if (p !== "/api/admin/wacrm" && p !== "/api/admin/wacrm/sync" && p !== "/api/admin/whatsapp") return false;
     if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
-    if (method === "GET" && path === "/api/admin/wacrm") { send(res, 200, status(), { "Cache-Control": "no-store" }); return true; }
-    if (method === "POST" && path === "/api/admin/wacrm/sync") { const out = await sync(); send(res, out.ok ? 200 : 502, { ...out, status: status() }); return true; }
+    if (method === "GET" && p === "/api/admin/whatsapp") {
+      try { send(res, 200, panel(new URLSearchParams(url.split("?")[1] || "")), { "Cache-Control": "no-store" }); }
+      catch (e) { log.error("[wacrm] panel failed:", e.message); send(res, 500, { error: "Couldn't build the WhatsApp numbers: " + e.message }); }
+      return true;
+    }
+    if (method === "GET" && p === "/api/admin/wacrm") { send(res, 200, status(), { "Cache-Control": "no-store" }); return true; }
+    if (method === "POST" && p === "/api/admin/wacrm/sync") { const out = await sync(); send(res, out.ok ? 200 : 502, { ...out, status: status() }); return true; }
     send(res, 405, { error: "method not allowed" }); return true;
   }
 

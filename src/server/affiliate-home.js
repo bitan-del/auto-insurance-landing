@@ -23,12 +23,12 @@ const PLATFORMS = [
   ["facebook", "Facebook"], ["instagram", "Instagram"], ["audience_network", "Audience Network"], ["meta_other", "Meta, other placements"],
   ["meta_unknown", "Meta ads, placement not tagged"], ["whatsapp", "WhatsApp"],
 ];
-const TEAM_COUNTRY = /^(india|in)$/i;
+export const TEAM_COUNTRY = /^(india|in)$/i;
 /* A test is a tag that ENDS in "test" (test, fb_test, whatsapp_test: our own checks). Owner, 2026-11-29: "pass the
    miami click as real, I am segregating India and USA" - the WhatsApp campaigns are named "Test Campaign N/.../Florida"
    and their links carry utm_source test_florida, test_arizona ...; those are real US recipients (India is still left out
    as the team). Click ids: any "test" still marks a test. */
-const TEST_TAG = /(^|[_\-\s.])test$/i, TEST_ID = /test/i;
+export const TEST_TAG = /(^|[_\-\s.])test$/i, TEST_ID = /test/i;
 /* Facebook vs Instagram needs the ad link's utm_source ({{site_source_name}} gives fb / ig / an / msg);
    a Meta click with only fbclid can't be split, so it is counted as "placement not tagged". */
 function platformOf(utmSource, source, fbclid) {
@@ -43,9 +43,9 @@ function platformOf(utmSource, source, fbclid) {
 }
 
 const TZ = "America/New_York";
-const BOT = /bot|crawl|spider|slurp|facebookexternalhit|meta-externalagent|preview|headless|lighthouse|python|curl|wget/i;
+export const BOT = /bot|crawl|spider|slurp|facebookexternalhit|meta-externalagent|preview|headless|lighthouse|python|curl|wget/i;
 
-const dayKey = (iso) => {
+export const dayKey = (iso) => {
   try { return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso)); }
   catch { return String(iso).slice(0, 10); }
 };
@@ -59,7 +59,7 @@ const nyMidnight = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); cons
 const addDay = (ymd, n) => { const [y, m, d] = ymd.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const prettyDay = (ymd) => new Date(ymd + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
-function resolveRange(q, now) {
+export function resolveRange(q, now) {
   const today = dayKey(new Date(now).toISOString()), live = now + 60000;
   let range = q.get("range") || String(q.get("days") || "7");
   if (range === "custom") {
@@ -98,7 +98,7 @@ const mask = (first, last) => {
   return (f ? f.charAt(0).toUpperCase() + f.slice(1, 12).toLowerCase() : "") + (l ? " " + l.charAt(0).toUpperCase() + "." : "");
 };
 
-export function createAffiliateHome({ db, getSetting, config, isAuthed, send, wacrm = null }) {
+export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) {
   // offer id -> { name, vertical label }
   const OFFER = {}, VLABEL = {};
   let activeOffers = 0, pausedOffers = 0;
@@ -387,20 +387,8 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send, wa
         fills: fillsIn.list ? fillsIn.list(since, until) : [] };
     })();
 
-    /* WhatsApp CRM funnel (wacrm.js, owner 2026-11-29): sends -> failed / delivered -> read -> replied from the CRM,
-       then what those people did here: WhatsApp visitors and partner clicks (landing panel) and sales on the
-       WhatsApp shortlink b. Real traffic = US (+1) contacts only, as Home leaves India out. */
-    let whatsapp = null;
-    if (wacrm) try {
-      const s = wacrm.summary(since, until, !everything);
-      if (s) {
-        const w = (landing.sources || []).find((x) => x.key === "whatsapp") || {}, lb = (landing.links || []).find((l) => l.link === "b") || {};
-        whatsapp = { ...s, site: { visitors: w.visitors || 0, clicks: w.clicks || 0, sales: lb.fills || 0, payout: lb.payout || 0 } };
-      }
-    } catch (e) { whatsapp = { error: e.message }; }
-
     return {
-      landing, whatsapp, realOnly: !everything, hidden: cur.hidden,
+      landing, realOnly: !everything, hidden: cur.hidden,
       days, since, until, tz: TZ, range: R.range, from: R.from, to: R.to, title: R.title, prevLabel: R.prevLabel, kpi: k, prev: kp, rates, series, offers, campaigns, states, verticals,
       activity: act.slice(0, 15), setup, followUps, nowVisiting,
       totals: { leads: one("SELECT COUNT(*) n FROM ins_leads").n || 0 },

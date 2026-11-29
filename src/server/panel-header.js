@@ -17,6 +17,7 @@ const TOP = [
   ["clicks", "/admin/clicks", "Click-outs"],
   ["trends", "/admin/trends", "Trending ads"],
   ["meta", "/admin/meta", "Meta Ads"],
+  ["whatsapp", "/admin/whatsapp", "WhatsApp"],
   ["strategy", "/admin/strategy", "Strategy"],
 ];
 const MENUS = [

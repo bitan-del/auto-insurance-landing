@@ -10484,10 +10484,10 @@ const leads = createLeads({ db, isAuthed, send, config });
 // Partner offer pages per industry + tracked /out/<offer> redirects.
 const offers = createOffers({ db, isAuthed, send, config, getSetting, setSetting });
 // Admin Home for the affiliate funnel: visitors -> form -> leads -> partner clicks (affiliate-home.js).
-// WhatsApp CRM (waba.outreach-pro.in API, wacrm.js): message statuses synced every 20 min for the Home WhatsApp funnel.
+// WhatsApp CRM (waba.outreach-pro.in API, wacrm.js): message statuses synced every 20 min; the WhatsApp panel /admin/whatsapp.
 const waCrm = createWaCrm({ db, getSetting, isAuthed, send });
 waCrm.start();
-const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, send, wacrm: waCrm });
+const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, send });
 // Jev compare: which creative / which video will bring more leads. Gemini (full video + sound) and Jev (frames) side by side (jev-compare.js, gemini-video.js).
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
 // Trending ads: daily Meta Ad Library scans per category, ranked 4 ways (trends.js + the scanner container).
@@ -27616,17 +27616,6 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .hm-pill.dir{background:#fff4e0;color:#8a5300;border-color:#f3dcb0}
   .hm-ok{color:var(--green);font-weight:700}
   .hm-empty{font-size:.82rem;color:var(--muted);padding:18px;text-align:center;background:var(--bg);border-radius:12px}
-  /* WhatsApp CRM funnel card (wacrm.js) */
-  .wa-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden}
-  .wa-steps>div{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-right:1px solid var(--line);min-width:0}
-  .wa-steps>div:last-child{border-right:0}
-  .wa-steps .wa-n{font:800 1.55rem/1.05 var(--sans);letter-spacing:-.02em}
-  .wa-steps .wa-site{background:var(--bg)}
-  .wa-steps .wa-bad{color:#c0392b;font-weight:700}
-  .wa-head{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-  .wa-tpl{white-space:normal;overflow-wrap:anywhere}
-  @media(max-width:900px){.wa-steps{grid-template-columns:repeat(3,minmax(0,1fr))}.wa-steps>div{border-bottom:1px solid var(--line)}}
-  @media(max-width:480px){.wa-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .hm-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto;margin-top:2px}
   .hm-tabs button{border:0;background:none;padding:9px 12px;font:inherit;font-size:.8rem;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
   .hm-tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
@@ -27788,8 +27777,9 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .navgroup .navtop span[id$="Badge"]{margin-left:3px!important}
   .hdr-meta{display:flex;align-items:center;gap:16px;font-size:.74rem;color:var(--faint)}
   @media (min-width:761px){ main{padding-top:32px} .navmenu{top:calc(100% + 9px);padding:8px} .navmenu .tab{padding:9px 14px} }
-  /* small laptops and tablets in landscape: the roomy bar would run past the edge, so it tightens */
-  @media (min-width:761px) and (max-width:1180px){
+  /* small laptops and tablets in landscape: the roomy bar would run past the edge, so it tightens (to 1279px since the
+     WhatsApp tab joined the bar, 2026-11-29) */
+  @media (min-width:761px) and (max-width:1279px){
     header{gap:10px}
     header h1{font-size:.74rem;letter-spacing:.14em}
     header .tabs{gap:1px;padding:4px}
@@ -27797,6 +27787,13 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
     .hdr-live{font-size:0;gap:0}
     .hdr-live i{font-size:.74rem}
     .hdr-meta{gap:8px}
+  }
+  /* 1280-1519px laptops: a little less padding keeps every tab label on one line */
+  @media (min-width:1280px) and (max-width:1519px){
+    header .tabs{gap:2px}
+    header .tabs > .tab,header .navgroup > .navtop{padding:8px 10px;white-space:nowrap}
+    header h1,.hdr-out{white-space:nowrap}
+    header{gap:12px}
   }
   .hdr-live{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .hdr-live i{width:7px;height:7px;border-radius:50%;background:#1d7a44;box-shadow:0 0 0 3px rgba(29,122,68,.14)}
@@ -27950,6 +27947,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
     <a class="tab" href="/admin/clicks" style="text-decoration:none;display:inline-flex;align-items:center">Click-outs</a>
     <a class="tab" href="/admin/trends" style="text-decoration:none;display:inline-flex;align-items:center">Trending ads</a>
     <a class="tab" href="/admin/meta" style="text-decoration:none;display:inline-flex;align-items:center">Meta Ads</a>
+    <a class="tab" href="/admin/whatsapp" style="text-decoration:none;display:inline-flex;align-items:center">WhatsApp</a>
     <a class="tab" href="/admin/strategy" style="text-decoration:none;display:inline-flex;align-items:center">Strategy</a>
     <div class="navgroup"><button class="navtop">Insights<svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="navmenu">
       <button class="tab" id="tabAnalytics" onclick="showTab('analytics')">Analytics</button>
@@ -33577,41 +33575,8 @@ function homeHtml(j){
       step("Payout",hUsd(k.fillPayout),k.fillPayout,p.fillPayout,"from Spunkstats","money")+
     '</div><div class="hm-foot">Our own quote form (separate from the ad pages): '+hNum(k.started)+' started · '+hNum(k.leads)+' finished · '+hNum(k.metaSent)+' sent to Meta</div></div>';
   var more=false; try{ more=localStorage.getItem("srf_home_more")==="1"; }catch(e){}
-  return head+funnel+homeSalesHtml(j)+homeWhatsappHtml(j)+homeTrendHtml(j)+homeLandingHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+
+  return head+funnel+homeSalesHtml(j)+homeTrendHtml(j)+homeLandingHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+
     '<details class="b span4 hm-more"'+(more?' open':'')+' ontoggle="homeMore(this.open)"><summary><span class="b-lbl">Setup, compliance and shortcuts</span><span class="hm-chev">▾</span></summary><div class="bento hm-inner">'+homeSetupHtml(j)+homeShortcutsHtml(j)+'</div></details>';
-}
-/* WHATSAPP CAMPAIGNS (owner, 2026-11-29: "connect my WhatsApp platform's API with Ferrum"): the CRM's sends and their
-   status (wacrm.js, synced every 20 min) next to what those people then did on our pages. US numbers only on Real traffic. */
-function homeWhatsappHtml(j){
-  var w=j.whatsapp; if(!w) return "";
-  if(w.error) return '<div class="b span4"><span class="b-lbl">WhatsApp campaigns</span><span class="b-sub">Couldn&#39;t read the WhatsApp numbers: '+esc(w.error)+'</span></div>';
-  var s=w.site||{}, r=w.rates||{};
-  var cell=function(lbl,n,sub,cls){ return '<div class="'+(cls||"")+'"><span class="b-lbl">'+lbl+'</span><span class="wa-n">'+n+'</span><span class="b-sub">'+sub+'</span></div>'; };
-  var steps='<div class="wa-steps">'+
-    cell("Sent",hNum(w.sent),w.failed?'<span class="wa-bad">'+hNum(w.failed)+' failed</span> · not on WhatsApp':'none failed')+
-    cell("Delivered",hNum(w.delivered),r.delivered!=null?hPct(r.delivered)+' of sent':'—')+
-    cell("Read",hNum(w.read),r.read!=null?hPct(r.read)+' of delivered':'—')+
-    cell("Replied",hNum(w.replied),(w.stops?hNum(w.stops)+' asked to stop':'no stop requests')+(w.aiReplies?' · '+hNum(w.aiReplies)+' AI replies':''))+
-    cell("Visited our page",hNum(s.visitors),w.read?hRate(s.visitors,w.read)+' of read':'from WhatsApp links','wa-site')+
-    cell("Partner clicks",hNum(s.clicks),'<b>'+hNum(s.sales)+' sale'+(s.sales===1?'':'s')+'</b>'+(s.payout?' · '+hUsd(s.payout):''),'wa-site')+
-  '</div>';
-  var cs=w.campaigns||[];
-  var table=cs.length?('<table class="ah-t" style="margin-top:12px"><thead><tr><th>Template · state</th><th class="n">Sent</th><th class="n ah-ind">Failed</th><th class="n ah-ind">Delivered</th><th class="n">Read</th><th class="n ah-ind">Read rate</th><th class="n ah-ind">Replied</th><th class="n">Stop</th></tr></thead><tbody>'+
-    cs.map(function(c){ return '<tr><td><b class="wa-tpl">'+esc(c.template)+'</b>'+(c.state?' <span class="hm-pill wa">'+esc(c.stateName||c.state)+'</span>':'')+'</td><td class="n">'+hNum(c.sent)+'</td><td class="n ah-ind">'+(c.failed?'<span class="wa-bad">'+hNum(c.failed)+'</span>':'0')+'</td>'+
-      '<td class="n ah-ind">'+hNum(c.delivered)+'</td><td class="n"><b>'+hNum(c.read)+'</b></td><td class="n ah-ind">'+hRate(c.read,c.delivered)+'</td><td class="n ah-ind">'+hNum(c.replied)+'</td><td class="n">'+hNum(c.stops)+'</td></tr>'; }).join("")+'</tbody></table>')
-    :'<div class="hm-empty" style="margin-top:12px">No WhatsApp messages went out in this period.</div>';
-  var foot=[];
-  foot.push(w.syncedAt?'From the WhatsApp CRM'+(w.account?' ('+esc(w.account)+')':'')+', synced '+esc(hAgo(w.syncedAt)):'Not synced yet');
-  if(j.realOnly) foot.push('US numbers only'+(w.hiddenIndia?' ('+hNum(w.hiddenIndia)+' sends to India left out)':''));
-  if(w.lastError) foot.push('<b style="color:#c0392b">Last sync failed: '+esc(w.lastError)+'</b>');
-  foot.push('Visits and clicks are people who came from any WhatsApp link, so they aren&#39;t split by template.');
-  return '<div class="b span4"><div class="wa-head"><span class="b-lbl"><span class="hm-pill wa">WhatsApp</span> campaigns</span>'+
-    '<a class="ah-a" id="waSyncBtn" onclick="homeWaSync()">Sync now</a></div>'+steps+table+'<span class="b-sub" style="margin-top:8px">'+foot.join(' · ')+'</span></div>';
-}
-async function homeWaSync(){
-  var b=document.getElementById("waSyncBtn"); if(b){ b.textContent="Syncing…"; b.style.pointerEvents="none"; }
-  try{ var r=await fetch("/api/admin/wacrm/sync",{method:"POST",credentials:"same-origin"}); var j=await r.json(); if(!r.ok&&b){ b.textContent="Sync failed: "+(j.error||r.status); b.style.pointerEvents=""; return; } }catch(e){ if(b){ b.textContent="Sync failed"; b.style.pointerEvents=""; } return; }
-  renderHome(true);
 }
 function homeTrendHtml(j){
   var s=j.series||[]; if(!s.length) return "";

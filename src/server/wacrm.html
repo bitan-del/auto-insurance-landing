@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>WhatsApp — Ferum AI</title>
+<style>
+  :root{--ink:#0c0c0d;--muted:#6b6b75;--faint:#a1a1aa;--line:#ebebee;--bg:#f7f7f8;--card:#fff;--go:#1d7a44;--go-bg:#e8f5ee;--wa:#127a3c;--wa-bg:#e6f6ec;--wa-line:#c9ebd6;
+    --warn:#9a5b00;--warn-bg:#fff6e5;--bad:#b42318;--bad-bg:#fdecea}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  main{max-width:1240px;margin:0 auto;padding:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+  .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.sp{flex:1}
+  h1{font-size:1.5rem;margin:0;letter-spacing:-.02em} h2{font-size:1rem;margin:0}
+  .muted{color:var(--muted)} .small{font-size:.8rem}
+  .lbl{font-size:.68rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:99px;font-size:.72rem;font-weight:800;white-space:nowrap;background:#f1f1f3;color:#52525b;border:1px solid var(--line)}
+  .pill.wa{background:var(--wa-bg);color:var(--wa);border-color:var(--wa-line)} .pill.warn{background:var(--warn-bg);color:var(--warn);border-color:#f3dcb0}
+  .seg{display:inline-flex;gap:2px;background:#f1f1f3;border:1px solid var(--line);border-radius:11px;padding:3px;flex-wrap:wrap}
+  .seg button{font:inherit;font-size:.82rem;font-weight:600;border:0;background:transparent;color:#52525b;padding:7px 13px;border-radius:8px;cursor:pointer;white-space:nowrap}
+  .seg button.on{background:var(--ink);color:#fff}
+  button.btn{font:inherit;font-size:.82rem;font-weight:600;border:1px solid #dfdfe4;background:#fff;color:var(--ink);border-radius:10px;padding:7px 13px;cursor:pointer;white-space:nowrap}
+  button.btn:disabled{opacity:.55;cursor:default}
+  input[type=date]{font:inherit;font-size:.82rem;border:1px solid #dfdfe4;border-radius:9px;padding:6px 8px;background:#fff;color:var(--ink)}
+  .custom{display:none;gap:6px;align-items:center;flex-wrap:wrap}.custom.open{display:flex}
+  /* funnel: CRM half (white) then our-site half (grey) */
+  .funnel{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+  .funnel>div{display:flex;flex-direction:column;gap:3px;padding:14px 16px;border-right:1px solid var(--line);min-width:0}
+  .funnel>div:last-child{border-right:0}
+  .funnel .n{font-weight:800;font-size:1.7rem;line-height:1.05;letter-spacing:-.02em;margin:2px 0}
+  .funnel .site{background:var(--bg)} .funnel .hero{background:var(--ink);color:#fff} .funnel .hero .lbl,.funnel .hero .sub{color:rgba(255,255,255,.75)}
+  .funnel .sub{font-size:.76rem;color:var(--muted)}
+  .bad{color:var(--bad);font-weight:700}
+  .split{display:flex;justify-content:space-between;gap:8px;font-size:.7rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 2px 6px}
+  .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;font-size:.84rem}
+  th{text-align:left;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:9px 8px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafafb}
+  td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  th.site,td.site{background:#fafafb}
+  tr.tot td{font-weight:800;border-top:1px solid #d9d9de}
+  .tpl{font-weight:700;overflow-wrap:anywhere}
+  .empty{padding:18px;text-align:center;color:var(--muted);background:var(--bg);border-radius:12px;font-size:.86rem}
+  .note{font-size:.78rem;color:var(--muted);margin-top:10px}
+  .err{background:var(--bad-bg);color:var(--bad);padding:12px 14px;border-radius:12px;margin-bottom:14px;font-size:.88rem}
+  .ok{color:var(--go);font-weight:700}
+  @media(max-width:1000px){.funnel{grid-template-columns:repeat(4,minmax(0,1fr))}.funnel>div{border-bottom:1px solid var(--line)}.funnel .hero{grid-column:span 2}.hide-m{display:none}}
+  @media(max-width:560px){main{padding:16px}.funnel{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:16px}.hide-s{display:none}.split{display:none}td,th{padding:8px 6px}}
+</style>
+</head>
+<body>
+<!--FERUM_HEADER-->
+<main>
+  <div class="card">
+    <div class="row">
+      <div>
+        <h1><span id="title">WhatsApp</span></h1>
+        <div class="muted small" id="sub">Loading…</div>
+      </div>
+      <span class="sp"></span>
+      <div class="seg" id="rangeSeg">
+        <button data-r="today">Today</button><button data-r="yesterday">Yesterday</button><button data-r="7">7 days</button><button data-r="30">30 days</button><button data-r="custom">Custom</button>
+      </div>
+      <div class="seg" id="realSeg"><button data-a="0">Real traffic</button><button data-a="1">All</button></div>
+      <button class="btn" id="syncBtn">Sync now</button>
+    </div>
+    <div class="custom row" id="customBox" style="margin-top:10px;justify-content:flex-end">
+      <input type="date" id="from"><span class="muted small">to</span><input type="date" id="to"><button class="btn" id="applyBtn">Apply</button>
+    </div>
+  </div>
+  <div id="out"></div>
+</main>
+<script>
+(function(){
+  var S={range:"yesterday",from:"",to:"",all:false,data:null};
+  try{ var saved=JSON.parse(localStorage.getItem("srf_wa_panel")||"null"); if(saved&&saved.range) S.range=saved.range, S.from=saved.from||"", S.to=saved.to||"", S.all=!!saved.all; }catch(e){}
+  var $=function(id){ return document.getElementById(id); };
+  var esc=function(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+  var num=function(n){ return n==null?"—":Number(n).toLocaleString("en-US"); };
+  var usd=function(n){ n=Number(n||0); return "$"+(Math.round(n)===n?n.toLocaleString("en-US"):n.toFixed(2)); };
+  var rate=function(a,b){ return b?(Math.round(a/b*1000)/10)+"%":"—"; };
+  var ago=function(iso){ if(!iso) return "never"; var s=Math.max(0,(Date.now()-new Date(iso).getTime())/1000); return s<60?"just now":s<3600?Math.floor(s/60)+"m ago":s<86400?Math.floor(s/3600)+"h ago":Math.floor(s/86400)+"d ago"; };
+  var et=function(iso){ try{ return new Date(iso).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" ET"; }catch(e){ return iso; } };
+  var todayNy=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(new Date());
+  function save(){ try{ localStorage.setItem("srf_wa_panel",JSON.stringify({range:S.range,from:S.from,to:S.to,all:S.all})); }catch(e){} }
+  function paintControls(){
+    [].forEach.call($("rangeSeg").children,function(b){ b.className=b.getAttribute("data-r")===S.range?"on":""; });
+    [].forEach.call($("realSeg").children,function(b){ b.className=(b.getAttribute("data-a")==="1")===S.all?"on":""; });
+    $("customBox").className="custom row"+(S.range==="custom"?" open":"");
+    $("from").max=$("to").max=todayNy; if(!$("from").value) $("from").value=S.from||todayNy; if(!$("to").value) $("to").value=S.to||todayNy;
+  }
+  async function load(){
+    paintControls();
+    var q="range="+encodeURIComponent(S.range)+(S.range==="custom"?"&from="+encodeURIComponent(S.from||todayNy)+"&to="+encodeURIComponent(S.to||todayNy):"")+(S.all?"&all=1":"");
+    try{
+      var r=await fetch("/api/admin/whatsapp?"+q,{credentials:"same-origin"});
+      if(r.status===401){ location.href="/admin/login"; return; }
+      var j=await r.json(); if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
+      S.data=j; render(j);
+    }catch(e){ $("out").innerHTML='<div class="err">Couldn&#39;t load the WhatsApp numbers: '+esc(e.message||e)+'</div>'; }
+  }
+  function render(j){
+    var t=j.totals||{}, st=j.status||{};
+    $("sub").innerHTML=esc(j.title||"")+' · days in US Eastern time · '+(st.configured?('CRM'+(st.account?' ('+esc(st.account)+')':'')+' synced '+esc(ago(st.syncedAt))):'<b class="bad">CRM not connected</b>')+
+      (j.realOnly?' · real traffic: US numbers, no India, bots or tests':' · <b>all traffic</b>');
+    var h="";
+    if(!st.configured) h+='<div class="err">The WhatsApp CRM key isn&#39;t set on the server (WACRM_API_KEY), so sends, reads and replies can&#39;t be read. Site visits and clicks below still work.</div>';
+    if(st.lastError) h+='<div class="err">Last sync failed '+esc(ago(st.lastErrorAt))+': '+esc(st.lastError)+'</div>';
+    var cell=function(lbl,n,sub,cls){ return '<div class="'+(cls||"")+'"><span class="lbl">'+lbl+'</span><span class="n">'+n+'</span><span class="sub">'+sub+'</span></div>'; };
+    h+='<div class="card"><div class="split"><span>From the WhatsApp CRM</span><span>On our pages (found by Ferrum)</span></div><div class="funnel">'+
+      cell("Sent",num(t.sent),t.failed?'<span class="bad">'+num(t.failed)+' failed</span> · not on WhatsApp':'none failed')+
+      cell("Delivered",num(t.delivered),rate(t.delivered,t.sent)+' of sent'+(t.waiting?' · '+num(t.waiting)+' no receipt yet':''))+
+      cell("Read",num(t.read),rate(t.read,t.delivered)+' of delivered')+
+      cell("Replied",num(t.replied),(t.stops?num(t.stops)+' asked to stop':'no stop requests')+(t.aiReplies?' · '+num(t.aiReplies)+' AI replies':''))+
+      cell("Visited our page",num(t.visitors),t.read?rate(t.visitors,t.read)+' of read':'from WhatsApp links',"site")+
+      cell("Partner clicks",num(t.clicks),rate(t.clicks,t.visitors)+' of visitors',"site")+
+      cell("Sales",num(t.sales),t.sales?usd(t.payout)+' payout':rate(t.sales,t.clicks)+' of clicks',"hero")+
+    '</div></div>';
+    var cs=j.campaigns||[], u=j.unmatched||{};
+    h+='<div class="card"><div class="row" style="margin-bottom:10px"><h2>By campaign</h2><span class="sp"></span><span class="muted small">one WhatsApp template sent to one state</span></div>';
+    if(cs.length||u.visitors||u.clicks||u.sales){
+      h+='<div class="tablewrap"><table><thead><tr><th>Template · state</th><th class="n hide-s">Sent</th><th class="n hide-m">Failed</th><th class="n hide-m">Delivered</th><th class="n">Read</th><th class="n hide-m">Read rate</th><th class="n hide-m">Replied</th><th class="n hide-s">Stop</th>'+
+        '<th class="n site">Visited</th><th class="n site">Clicks</th><th class="n site">Sales</th><th class="n site hide-m">Payout</th></tr></thead><tbody>'+
+        cs.map(function(c){ return '<tr><td><span class="tpl">'+esc(c.template)+'</span> '+(c.state?'<span class="pill wa">'+esc(c.stateName||c.state)+'</span>':'')+
+          (c.visitors?'<div class="muted small">'+(c.byLink?num(c.byLink)+' by link tag':'')+(c.byLink&&c.byState?' · ':'')+(c.byState?num(c.byState)+' by visitor&#39;s state':'')+'</div>':'')+'</td>'+
+          '<td class="n hide-s">'+num(c.sent)+'</td><td class="n hide-m">'+(c.failed?'<span class="bad">'+num(c.failed)+'</span>':'0')+'</td><td class="n hide-m">'+num(c.delivered)+'</td><td class="n"><b>'+num(c.read)+'</b></td>'+
+          '<td class="n hide-m">'+rate(c.read,c.delivered)+'</td><td class="n hide-m">'+num(c.replied)+'</td><td class="n hide-s">'+num(c.stops)+'</td>'+
+          '<td class="n site"><b>'+num(c.visitors)+'</b></td><td class="n site">'+num(c.clicks)+'</td><td class="n site"><b>'+num(c.sales)+'</b></td><td class="n site hide-m">'+usd(c.payout)+'</td></tr>'; }).join("")+
+        ((u.visitors||u.clicks||u.sales)?'<tr><td><span class="muted">Not matched to a campaign</span><div class="muted small">no campaign tag and no state we send to</div></td><td class="n hide-s">—</td><td class="n hide-m">—</td><td class="n hide-m">—</td><td class="n">—</td><td class="n hide-m">—</td><td class="n hide-m">—</td><td class="n hide-s">—</td>'+
+          '<td class="n site">'+num(u.visitors)+'</td><td class="n site">'+num(u.clicks)+'</td><td class="n site">'+num(u.sales)+'</td><td class="n site hide-m">'+usd(u.payout)+'</td></tr>':'')+
+        '<tr class="tot"><td>All WhatsApp</td><td class="n hide-s">'+num(t.sent)+'</td><td class="n hide-m">'+num(t.failed)+'</td><td class="n hide-m">'+num(t.delivered)+'</td><td class="n">'+num(t.read)+'</td><td class="n hide-m">'+rate(t.read,t.delivered)+'</td><td class="n hide-m">'+num(t.replied)+'</td><td class="n hide-s">'+num(t.stops)+'</td>'+
+          '<td class="n site">'+num(t.visitors)+'</td><td class="n site">'+num(t.clicks)+'</td><td class="n site">'+num(t.sales)+'</td><td class="n site hide-m">'+usd(t.payout)+'</td></tr>'+
+        '</tbody></table></div>';
+    } else h+='<div class="empty">No WhatsApp messages went out and no WhatsApp visitors came in this period.</div>';
+    h+='<div class="note">The CRM can&#39;t see our pages, so Ferrum finds the visits, partner clicks and sales itself and ties each one to a campaign by the link&#39;s tag (<code>utm_campaign</code> = template name, or <code>utm_source</code> like <code>test_florida</code>), otherwise by the visitor&#39;s US state, since each campaign goes to one state. '+
+      'For an exact match, add <code>utm_campaign=&lt;template name&gt;</code> to each template&#39;s link.</div></div>';
+    var vs=j.visits||[];
+    h+='<div class="card"><div class="row" style="margin-bottom:10px"><h2>Each WhatsApp visitor</h2><span class="sp"></span><span class="muted small">'+(vs.length?num(vs.length)+' in this period, newest first':'')+'</span></div>';
+    h+=vs.length?('<div class="tablewrap"><table><thead><tr><th>When</th><th>Where</th><th>Campaign</th><th class="hide-s">Link tag</th><th>Tapped</th><th class="n">Sale</th></tr></thead><tbody>'+
+      vs.map(function(v){ return '<tr><td>'+esc(et(v.at))+'<div class="muted small">'+esc(v.page)+' · '+esc(v.device)+'</div></td><td>'+esc(v.where||"—")+'</td>'+
+        '<td>'+(v.template?'<span class="tpl">'+esc(v.template)+'</span> '+(v.state?'<span class="pill wa">'+esc(v.stateName||v.state)+'</span>':'')+'<div class="muted small">'+(v.how==="link"?'by link tag':'by visitor&#39;s state')+'</div>':'<span class="muted">not matched</span>')+'</td>'+
+        '<td class="hide-s">'+(v.tag?'<code>'+esc(v.tag)+'</code>':'<span class="muted">—</span>')+'</td>'+
+        '<td>'+(v.clicks?'<span class="ok">✓ partner</span>'+(v.age?'<div class="muted small">age '+esc(v.age)+'</div>':''):'<span class="muted">no</span>')+'</td>'+
+        '<td class="n">'+(v.sale?'<span class="ok">'+usd(v.sale.payout)+'</span>'+(v.sale.status==="pending"?'<div class="muted small">pending</div>':''):'<span class="muted">—</span>')+'</td></tr>'; }).join("")+'</tbody></table></div>')
+      :'<div class="empty">No WhatsApp visitors in this period.</div>';
+    var hd=j.hidden||{}, hn=(hd.india||0)+(hd.bots||0)+(hd.tests||0);
+    if(j.realOnly&&(hn||j.crmHiddenIndia)) h+='<div class="note">Left out: '+[hd.india?num(hd.india)+' visits/clicks from India':'',hd.bots?num(hd.bots)+' bots':'',hd.tests?num(hd.tests)+' of our own tests':'',j.crmHiddenIndia?num(j.crmHiddenIndia)+' sends to India numbers':''].filter(Boolean).join(' · ')+'. Switch to All to see them.</div>';
+    h+='</div>';
+    $("out").innerHTML=h;
+  }
+  $("rangeSeg").addEventListener("click",function(e){ var r=e.target.getAttribute&&e.target.getAttribute("data-r"); if(!r) return; S.range=r; if(r==="custom"){ paintControls(); return; } save(); load(); });
+  $("realSeg").addEventListener("click",function(e){ var a=e.target.getAttribute&&e.target.getAttribute("data-a"); if(a==null) return; S.all=a==="1"; save(); load(); });
+  $("applyBtn").addEventListener("click",function(){ S.from=$("from").value; S.to=$("to").value; if(S.from>S.to){ var x=S.from; S.from=S.to; S.to=x; } S.range="custom"; save(); load(); });
+  $("syncBtn").addEventListener("click",async function(){ var b=$("syncBtn"); b.disabled=true; b.textContent="Syncing…";
+    try{ var r=await fetch("/api/admin/wacrm/sync",{method:"POST",credentials:"same-origin"}); var j=await r.json(); b.textContent=r.ok?"Synced":"Sync failed"; if(!r.ok&&j.error) alert(j.error); }
+    catch(e){ b.textContent="Sync failed"; }
+    setTimeout(function(){ b.disabled=false; b.textContent="Sync now"; },2500); load(); });
+  load(); setInterval(function(){ if(!document.hidden) load(); },60000);
+})();
+</script>
+</body>
+</html>
