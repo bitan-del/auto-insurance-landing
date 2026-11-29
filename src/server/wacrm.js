@@ -15,6 +15,7 @@
  *   /admin/whatsapp              the WhatsApp panel (wacrm.html)
  *   GET  /api/admin/whatsapp     the panel's numbers: ?range=today|yesterday|7|30|custom&from&to (US Eastern days), &all=1
  *   GET  /api/admin/wacrm        connection status, last sync, row counts
+ *   whatsappSids()               visitor ids of real WhatsApp visitors, for the heat map's who=whatsapp (server.js)
  *   POST /api/admin/wacrm/sync   sync now
  *
  * Site visits, partner clicks and sales come from Ferrum's own tables (visits, ins_offer_clicks, ins_conversions), and
@@ -295,8 +296,10 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
     const saleByClick = {}; for (const x of sales) if (x.click_id) saleByClick[x.click_id] = x;
     const each = visits.slice(0, 150).map((v) => {
       const cs = clickBySid[v.session_id] || [], sale = cs.map((c) => saleByClick[c.click_id]).find(Boolean);
-      return { at: v.first_seen, page: String(v.page || "").split("?")[0], where: [v.geo_city, v.geo_region].filter(Boolean).join(", ") || v.geo_country || "",
-        device: v.device || (/Mobile|Android|iPhone/i.test(v.ua || "") ? "mobile" : "desktop"), tag: v.utm_source || "",
+      return { sid: v.session_id || "", at: v.first_seen, page: String(v.page || "").split("?")[0], where: [v.geo_city, v.geo_region].filter(Boolean).join(", ") || v.geo_country || "",
+        device: v.device || (/Mobile|Android|iPhone/i.test(v.ua || "") ? "mobile" : "desktop"),
+        // owner, 2026-11-29: "write whatsapp, not test_florida" - a campaign's own tag (test_<state>) shows as whatsapp
+        tag: stateFromTag(v.utm_source) || /whatsapp|^wa$/i.test(v.utm_source || "") ? "whatsapp" : v.utm_source || "",
         template: v.m.template, state: v.m.state, stateName: STATES[v.m.state] || "", how: v.m.how,
         clicks: cs.length, age: cs.map((c) => (/^age /.test(c.detail || "") ? c.detail.slice(4) : "")).find(Boolean) || "",
         sale: sale ? { payout: sale.payout, status: sale.status } : null };
@@ -309,6 +312,17 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
         matchedByLink: sum("byLink"), matchedByState: sum("byState") },
       campaigns, unmatched: { ...unmatched, payout: Math.round(unmatched.payout * 100) / 100 }, visits: each, status: status(),
     };
+  }
+
+  /* Visitor ids of every real WhatsApp visitor (any day), for the heat map's "WhatsApp visitors" filter
+     (owner, 2026-11-29: "a button to see the heat map of those who visited"). */
+  function whatsappSids() {
+    if (!has("visits")) return [];
+    return all(`SELECT session_id, page, ua, utm_source, utm_medium, referrer, geo_country FROM visits WHERE COALESCE(session_id, '') <> '' AND (
+        page LIKE '/your-%' OR LOWER(COALESCE(utm_source, '')) LIKE '%whatsapp%' OR LOWER(COALESCE(utm_source, '')) = 'wa' OR LOWER(COALESCE(utm_source, '')) LIKE 'test%'
+        OR LOWER(COALESCE(utm_medium, '')) LIKE '%whatsapp%' OR LOWER(COALESCE(referrer, '')) LIKE '%whatsapp%' OR LOWER(COALESCE(referrer, '')) LIKE '%wa.me%')`)
+      .filter((v) => classifySource(v) === "whatsapp" && !BOT.test(v.ua || "") && !TEST_TAG.test(v.utm_source || "") && !TEAM_COUNTRY.test(v.geo_country || ""))
+      .map((v) => v.session_id);
   }
 
   let PAGE = "";
@@ -335,5 +349,5 @@ export function createWaCrm({ db, getSetting, isAuthed, send, fetchImpl = fetch,
     send(res, 405, { error: "method not allowed" }); return true;
   }
 
-  return { start, sync, status, summary, handle };
+  return { start, sync, status, summary, handle, whatsappSids };
 }

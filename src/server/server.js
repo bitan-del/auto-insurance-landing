@@ -14229,12 +14229,17 @@ const handleRequest = async (req, res) => {
        went on to do something. Taps, visits and partner clicks share the visitor id (nh_sid / session_id).
        filled = their partner click became a completed partner form (Spunkstats, not rejected); tapped = they tapped
        through to the partner offer; ourform = they finished our own quote form. */
-    const who = ["filled", "tapped", "ourform"].includes(p.get("who")) ? p.get("who") : "all";
+    /* + whatsapp (every real WhatsApp visitor) and sid:<id> (one visitor), for the WhatsApp panel's heat map buttons
+       (owner, 2026-11-29: "a button to see the users heat map of those who had visited"). */
+    const whoQ = String(p.get("who") || "");
+    const who = ["filled", "tapped", "ourform", "whatsapp"].includes(whoQ) || /^sid:[A-Za-z0-9_.-]{4,80}$/.test(whoQ) ? whoQ : "all";
     const sidsFor = (w) => { try {
       if (w === "filled") return db.prepare(`SELECT DISTINCT c.session_id s FROM ins_conversions x JOIN ins_offer_clicks c ON c.click_id = x.click_id
           WHERE x.click_id <> '' AND x.status <> 'rejected' AND c.session_id <> ''`).all().map((r) => r.s);
       if (w === "tapped") return db.prepare("SELECT DISTINCT session_id s FROM ins_offer_clicks WHERE session_id <> ''").all().map((r) => r.s);
       if (w === "ourform") return db.prepare("SELECT DISTINCT session_id s FROM ins_leads WHERE COALESCE(session_id,'') <> ''").all().map((r) => r.s);
+      if (w === "whatsapp") return waCrm.whatsappSids();
+      if (w.startsWith("sid:")) return [w.slice(4)];
     } catch {} return []; };
     const whoSids = who === "all" ? null : sidsFor(who);
     const W = whoSids ? " AND sid IN (SELECT value FROM json_each(?))" : "";
@@ -37101,7 +37106,7 @@ function renderHeat(){
     + seg('dev', [['m', 'Phone'], ['d', 'Desktop']])
     + seg('mode', [['taps', 'Where they tap'], ['scroll', 'How far they scroll']])
     + (views.length > 1 ? seg('view', views) : '')
-    + seg('who', [['all', 'Everyone'], ['tapped', 'Tapped the offer'], ['filled', 'Completed the form'], ['ourform', 'Our quote form']])
+    + seg('who', [['all', 'Everyone'], ['tapped', 'Tapped the offer'], ['filled', 'Completed the form'], ['ourform', 'Our quote form'], ['whatsapp', 'WhatsApp visitors']].concat(String(HM.who).indexOf('sid:') === 0 ? [[HM.who, 'One visitor']] : []))
     + '<span class="hm-status" id="hmStatus">' + esc(status) + (d.people != null ? ' · ' + d.people + ' visitor' + (d.people === 1 ? '' : 's') + ' in this group' : '') + '</span></div>'
     + (d.who === 'filled' ? '<div class="amuted" style="margin:-4px 0 10px;font-size:.76rem">Only visitors whose tap to the partner became a <b>completed form</b> (Spunkstats). Compare with “Everyone” to see what the people who convert do differently.</div>' : '');
 
@@ -41649,6 +41654,32 @@ function jvcDeepLink(){
 jvcDeepLink(); window.addEventListener("hashchange", jvcDeepLink);
 // /admin#tab=analytics (or team, pages, sites, settings, adalerts…) opens that section — the Strategy and
 // Trending-ads pages link into the panel's Insights / Manage menus this way.
+/* /admin#tab=analytics&heat=<page>&who=whatsapp|sid:<id>&dev=m|d&from=&to= opens Analytics on that page with the heat
+   map narrowed to WhatsApp visitors or one visitor, and scrolls to it (the WhatsApp panel's heat map buttons, 2026-11-29). */
+function heatDeepLink(){
+  var h=location.hash||""; if(h.indexOf("heat=")<0) return;
+  var q={}; h.replace(/^#/,"").split("&").forEach(function(kv){ var i=kv.indexOf("="); if(i>0){ try{ q[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1)); }catch(e){} } });
+  var page=q.heat||""; if(!page||page.charAt(0)!=="/"||page.indexOf(":")>=0) return;
+  var tries=0, t=setInterval(function(){
+    var sel=document.getElementById("apage"), view=document.getElementById("analyticsView");
+    if(!sel||!view||view.hidden){ if(++tries>80) clearInterval(t); return; }
+    var has=[].some.call(sel.options,function(o){ return o.value===page; });
+    if(!has){ if(++tries<24) return; var o=document.createElement("option"); o.value=page; o.textContent=page; sel.appendChild(o); }
+    clearInterval(t);
+    sel.value=page;
+    var day=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+    if(day.test(q.from||"")&&day.test(q.to||"")){ document.getElementById("aFrom").value=q.from; document.getElementById("aTo").value=q.to; try{ afSync(); }catch(e){} }
+    HM.who=(q.who==="whatsapp"||/^sid:[A-Za-z0-9_.-]{4,80}$/.test(q.who||""))?q.who:"all";
+    HM.dev=q.dev==="d"?"d":"m"; HM.mode="taps"; HM.view=""; HM.data=null;
+    loadAnalytics();
+    var n=0, s=setInterval(function(){ var p=document.getElementById("heatPanel");
+      if(p&&!p.hidden&&HM.data){ clearInterval(s);
+        // the heat map sits on the "On the page" sub-tab; asetGo redraws it once it is visible
+        try{ if(typeof ASET==="undefined"||(ASET!=="behaviour"&&ASET!=="all")) asetGo("behaviour"); }catch(e){}
+        setTimeout(function(){ p.scrollIntoView({behavior:"smooth",block:"start"}); },150); } else if(++n>120) clearInterval(s); },250);
+  },250);
+}
+heatDeepLink(); window.addEventListener("hashchange", heatDeepLink);
 function tabDeepLink(){ var m=/[#&]tab=([a-z]+)/i.exec(location.hash||""); if(!m) return; var n=m[1].toLowerCase();
   setTimeout(function(){ try{ showTab(n); }catch(e){} },300); }
 tabDeepLink(); window.addEventListener("hashchange", tabDeepLink);
