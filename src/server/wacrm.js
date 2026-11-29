@@ -287,7 +287,7 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
 
     // WhatsApp visits that started in the range
     const visits = [];
-    if (has("visits")) for (const v of all(`SELECT session_id, first_seen, page, ua, utm_source, utm_medium, utm_campaign, utm_content, utm_term, fbclid, referrer, geo_country, geo_region, geo_city, device
+    if (has("visits")) for (const v of all(`SELECT session_id, first_seen, last_seen, max_scroll, page, ua, utm_source, utm_medium, utm_campaign, utm_content, utm_term, fbclid, referrer, geo_country, geo_region, geo_city, device
         FROM visits WHERE first_seen >= ? AND first_seen < ? ORDER BY first_seen DESC`, since, until)) {
       if (classifySource(v) !== "whatsapp") continue;
       if (!isReal(v.ua, v.utm_source, "", v.geo_country)) continue;
@@ -345,6 +345,14 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
     /* the heat map keeps phone and desktop taps apart by the visitor's screen, which can differ from the visit's device
        label (Miami, 2026-11-28: "desktop" visit, tap on the phone map), so each button opens the device and page that
        actually hold that visitor's taps (owner: "the USA clicks aren't visible in the heat maps") */
+    /* most visitors who never tap still have a session recording: link it, with how long they stayed and how far they
+       scrolled (owner, 2026-11-29: "these 5, why can't I see them in the heat map": 4 of the 5 never tapped) */
+    const recBySid = {};
+    if (has("replays")) {
+      const sids = visits.slice(0, 150).map((v) => v.session_id).filter(Boolean);
+      if (sids.length) for (const r of all(`SELECT sid, rid, t_first, t_last, started_at FROM replays WHERE sid IN (SELECT value FROM json_each(?)) ORDER BY started_at`, JSON.stringify(sids)))
+        recBySid[r.sid] = { rid: r.rid, secs: r.t_first && r.t_last ? Math.max(0, Math.round((r.t_last - r.t_first) / 1000)) : 0 };
+    }
     const tapsBySid = {};
     if (has("heat_clicks")) {
       const sids = visits.slice(0, 150).map((v) => v.session_id).filter(Boolean);
@@ -357,7 +365,10 @@ export function createWaCrm({ db, getSetting, setSetting = null, isAuthed, send,
       const cs = clickBySid[v.session_id] || [], sale = cs.map((c) => saleByClick[c.click_id]).find(Boolean);
       const tp = tapsBySid[v.session_id] || { n: 0, m: 0, d: 0, page: "" };
       const dev = tp.n ? (tp.d > tp.m ? "d" : "m") : (v.device === "desktop" ? "d" : "m");
-      return { sid: v.session_id || "", taps: tp.n, heatDev: dev, heatPage: tp.page || String(v.page || "").split("?")[0], at: v.first_seen, page: String(v.page || "").split("?")[0], where: [v.geo_city, v.geo_region].filter(Boolean).join(", ") || v.geo_country || "",
+      const rec = recBySid[v.session_id] || null;
+      const stayed = v.last_seen && v.first_seen ? Math.max(0, Math.round((Date.parse(v.last_seen) - Date.parse(v.first_seen)) / 1000)) : null;
+      return { sid: v.session_id || "", rid: rec && /^r[a-z0-9]{8,40}$/.test(rec.rid) ? rec.rid : "", recSecs: rec ? rec.secs : null,
+        scroll: Math.max(0, Math.min(100, Number(v.max_scroll) || 0)), stayed, taps: tp.n, heatDev: dev, heatPage: tp.page || String(v.page || "").split("?")[0], at: v.first_seen, page: String(v.page || "").split("?")[0], where: [v.geo_city, v.geo_region].filter(Boolean).join(", ") || v.geo_country || "",
         device: v.device || (/Mobile|Android|iPhone/i.test(v.ua || "") ? "mobile" : "desktop"),
         // owner, 2026-11-29: "write whatsapp, not test_florida" - a campaign's own tag (test_<state>) shows as whatsapp
         tag: stateFromTag(v.utm_source) || /whatsapp|^wa$/i.test(v.utm_source || "") ? "whatsapp" : v.utm_source || "",

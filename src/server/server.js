@@ -41684,6 +41684,16 @@ function heatDeepLink(){
   },250);
 }
 heatDeepLink(); window.addEventListener("hashchange", heatDeepLink);
+/* /admin#tab=analytics&replay=<rid> opens that session recording (the WhatsApp panel's "Watch recording", 2026-11-29) */
+function replayDeepLink(){
+  var m=/[#&]replay=(r[a-z0-9]{8,40})(?:&|$)/.exec(location.hash||""); if(!m) return;
+  var rid=m[1], tries=0, t=setInterval(function(){
+    var view=document.getElementById("analyticsView");
+    if((!view||view.hidden||typeof rcWatch!=="function")&&++tries<60) return;
+    clearInterval(t); try{ rcWatch(rid); }catch(e){}
+  },250);
+}
+replayDeepLink(); window.addEventListener("hashchange", replayDeepLink);
 function tabDeepLink(){ var m=/[#&]tab=([a-z]+)/i.exec(location.hash||""); if(!m) return; var n=m[1].toLowerCase();
   setTimeout(function(){ try{ showTab(n); }catch(e){} },300); }
 tabDeepLink(); window.addEventListener("hashchange", tabDeepLink);

@@ -184,7 +184,10 @@
     h+='<div class="card"><div class="row" style="margin-bottom:10px"><h2>Each WhatsApp visitor</h2><span class="muted small">'+(vs.length?num(vs.length)+' in this period, newest first':'')+'</span><span class="sp"></span>'+
       (vs.length?'<a class="hmbtn big" href="'+esc(groupHref)+'" title="Where WhatsApp visitors tap and how far they scroll on '+esc(topPage)+'">Heat map of all WhatsApp visitors · '+num(t.taps||0)+' tap'+((t.taps||0)===1?'':'s')+' →</a>':'')+'</div>';
     h+=vs.length?('<div class="tablewrap"><table><thead><tr><th>When</th><th>Who</th><th>Where</th><th>Campaign</th><th class="hide-s">Link tag</th><th>Tapped</th><th class="n">Sale</th></tr></thead><tbody>'+
-      vs.map(function(v){ return '<tr><td>'+esc(et(v.at))+'<div class="muted small">'+esc(v.page)+' · '+esc(v.device)+'</div>'+
+      vs.map(function(v){ var secs=v.recSecs!=null&&v.recSecs>0?v.recSecs:v.stayed;
+        return '<tr><td>'+esc(et(v.at))+'<div class="muted small">'+esc(v.page)+' · '+esc(v.device)+'</div>'+
+        '<div class="muted small">scrolled '+num(v.scroll||0)+'%'+(secs!=null?' · stayed '+(secs<60?num(secs)+' s':Math.round(secs/60)+' min'):'')+'</div>'+
+        (v.rid?'<a class="hmbtn" href="/admin#tab=analytics&amp;replay='+esc(v.rid)+'" title="Watch what this visitor saw and did">▶ Watch recording</a> ':'')+
         (v.sid?'<a class="hmbtn" href="'+esc(heatHref(v.heatPage||v.page,"sid:"+v.sid,v.heatDev||(v.device==="desktop"?"d":"m"),istDay(v.at),todayIst))+'" title="'+(v.taps?'Where this visitor tapped and how far they scrolled':'No taps from this visitor: the map shows how far they scrolled')+'">Heat map · '+(v.taps?num(v.taps)+' tap'+(v.taps===1?'':'s'):'no taps')+' →</a>':'')+'</td><td>'+(v.name?'<b>'+esc(v.name)+'</b>':v.known?'<span class="muted">contact not found</span>':'<span class="muted" title="The WhatsApp link didn&#39;t carry the contact&#39;s id, so we can&#39;t tell who this was">unknown</span>')+'</td><td>'+esc(v.where||"—")+'</td>'+
         '<td>'+(v.template?'<span class="tpl">'+esc(v.template)+'</span> '+(v.state?'<span class="pill wa">'+esc(v.stateName||v.state)+'</span>':'')+'<div class="muted small">'+(v.how==="contact"?'by contact':v.how==="link"?'by link tag':'by visitor&#39;s state')+'</div>':'<span class="muted">not matched</span>')+'</td>'+
         '<td class="hide-s">'+(v.tag?'<code>'+esc(v.tag)+'</code>':'<span class="muted">—</span>')+'</td>'+
@@ -192,6 +195,7 @@
         '<td class="n">'+(v.sale?'<span class="ok">'+usd(v.sale.payout)+'</span>'+(v.sale.status==="pending"?'<div class="muted small">pending</div>':''):'<span class="muted">—</span>')+'</td></tr>'; }).join("")+'</tbody></table></div>')
       :'<div class="empty">No WhatsApp visitors in this period.</div>';
     var hd=j.hidden||{}, hn=(hd.india||0)+(hd.bots||0)+(hd.tests||0);
+    if(vs.some(function(v){ return !v.taps; })) h+='<div class="note">The heat map only paints <b>taps</b>. Visitors with no taps left without touching the page; watch their recording to see what they saw. Some leave before a recording starts (under about 2 seconds).</div>';
     if(vs.length&&!vs.some(function(v){ return v.known; })) h+='<div class="note"><b>Names:</b> a visitor&#39;s name shows when the WhatsApp link carries their CRM contact id. Set each template&#39;s button link to '+
       '<code>https://smartratefind.com/your-request?utm_source=whatsapp&amp;utm_medium=chat&amp;utm_content={{contact id}}</code> and have the CRM fill in the contact&#39;s id. Visits before that can&#39;t be named.</div>';
     if(j.realOnly&&(hn||j.crmHiddenIndia)) h+='<div class="note">Left out: '+[hd.india?num(hd.india)+' visits/clicks from India':'',hd.bots?num(hd.bots)+' bots':'',hd.tests?num(hd.tests)+' of our own tests':'',j.crmHiddenIndia?num(j.crmHiddenIndia)+' sends to India numbers':''].filter(Boolean).join(' · ')+'. Switch to All to see them.</div>';
