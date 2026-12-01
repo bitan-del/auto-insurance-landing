@@ -11,8 +11,10 @@
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
   <link rel="apple-touch-icon" href="/assets/brand/favicon-192.png?v=5">
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <!-- Plus Jakarta Sans from this site (was a Google Fonts stylesheet: it blocked the first paint and needed two more
+       hosts). One variable font file, latin, weights 200-800, preloaded; SIL OFL, /assets/fonts/OFL-plus-jakarta-sans.txt -->
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
+  <style>@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:200 800;font-display:swap;src:url(/assets/fonts/plus-jakarta-sans-latin.woff2?v=1) format("woff2")}</style>
   <style>
     /* same brand as the home page: Cetacean Blue / Lavender / Ghost White, Plus Jakarta Sans */
     :root{--navy:#15142A;--lav:#8B80FF;--lav-d:#5B4CF0;--ghost:#F5F7FC;--ink:#15142A;--muted:#5b5677;--line:#E6E5F2}

@@ -52,8 +52,10 @@
       location.assign(u);
     };
   })();</script>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <!-- Plus Jakarta Sans from this site (was a Google Fonts stylesheet: it blocked the first paint and needed two more
+       hosts). One variable font file, latin, weights 200-800, preloaded; SIL OFL, /assets/fonts/OFL-plus-jakarta-sans.txt -->
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
+  <style>@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:200 800;font-display:swap;src:url(/assets/fonts/plus-jakarta-sans-latin.woff2?v=1) format("woff2")}</style>
   <style>
     /* partner-page palette (sampled 2026-11-27): navy #0D1E41, green #20AB56, light band #F6F8FC, ink #0E2041 */
     :root{--nv:#0D1E41;--nv2:#091631;--go:#20AB56;--go-d:#178A44;--go-l:#52D58A;--band:#F6F8FC;--ink:#0E2041;--muted:#5A6785;--soft:#B9C3DA;--red:#FF7A7A;--wa:#25D366}
@@ -259,10 +261,10 @@
         <div class="art" data-go aria-hidden="true">
           <span class="aphone"><img src="/assets/brand/logo-primary-green.svg?v=1" alt=""></span>
           <span class="acards">
-            <span class="acard"><img src="/assets/partners/progressive.png?v=1" alt=""></span>
+            <span class="acard"><img src="/assets/partners/progressive.webp?v=1" alt=""></span>
             <span class="acard"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><em class="dd">$$<small>/mo</small></em></span>
-            <span class="acard"><img class="gn" src="/assets/partners/the-general.png?v=1" alt=""></span>
-            <span class="acard"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></span>
+            <span class="acard"><img class="gn" src="/assets/partners/the-general.webp?v=1" alt=""></span>
+            <span class="acard"><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt=""></span>
           </span>
           <picture class="agirl"><source media="(min-width:1200px)" srcset="/assets/hero-person-phone.webp?v=1"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" width="635" height="1100"></picture>
           <span class="afade"></span>
@@ -276,7 +278,7 @@
   <section class="band" aria-labelledby="bt">
     <p class="bt" id="bt">Our partner compares auto insurance companies like</p>
     <button type="button" class="belt" data-go aria-label="Progressive, Allstate, Liberty Mutual, Farmers, The General, Nationwide. See my rates">
-      <span class="run"><span class="set"><img src="/assets/partners/progressive.png?v=1" alt="Progressive"><img src="/assets/partners/allstate.png?v=1" alt="Allstate"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img src="/assets/partners/farmers.png?v=1" alt="Farmers"><img src="/assets/partners/the-general.png?v=1" alt="The General"><img class="nw" src="/assets/partners/nationwide.png?v=2" alt="Nationwide"></span><span class="set" aria-hidden="true"><img src="/assets/partners/progressive.png?v=1" alt=""><img src="/assets/partners/allstate.png?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img src="/assets/partners/farmers.png?v=1" alt=""><img src="/assets/partners/the-general.png?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.png?v=2" alt=""></span></span>
+      <span class="run"><span class="set"><img src="/assets/partners/progressive.webp?v=1" alt="Progressive"><img src="/assets/partners/allstate.webp?v=1" alt="Allstate"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img src="/assets/partners/farmers.webp?v=1" alt="Farmers"><img src="/assets/partners/the-general.webp?v=1" alt="The General"><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt="Nationwide"></span><span class="set" aria-hidden="true"><img src="/assets/partners/progressive.webp?v=1" alt=""><img src="/assets/partners/allstate.webp?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img src="/assets/partners/farmers.webp?v=1" alt=""><img src="/assets/partners/the-general.webp?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt=""></span></span>
     </button>
   </section>
 
