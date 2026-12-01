@@ -446,6 +446,10 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       if (r.length) t.excluded_geo_locations = { ...(t.excluded_geo_locations || {}), regions: r }; else if (t.excluded_geo_locations) delete t.excluded_geo_locations.regions;
       if (t.excluded_geo_locations && !Object.keys(t.excluded_geo_locations).length) delete t.excluded_geo_locations;
     }
+    /* customer-list audiences (owner, 2026-12-01: "use the audience that i have, they are email interested people") */
+    const audIds = (xs) => xs.map(String).filter((x) => /^\d{6,25}$/.test(x)).map((id) => ({ id }));
+    if (Array.isArray(ch.customAudiences)) { const v = audIds(ch.customAudiences); if (v.length) t.custom_audiences = v; else delete t.custom_audiences; }
+    if (Array.isArray(ch.excludedCustomAudiences)) { const v = audIds(ch.excludedCustomAudiences); if (v.length) t.excluded_custom_audiences = v; else delete t.excluded_custom_audiences; }
     if (ch.ageMin != null) t.age_min = Math.max(18, Math.min(65, Number(ch.ageMin) || 18));
     if (ch.ageMax != null) t.age_max = Math.max(t.age_min || 18, Math.min(65, Number(ch.ageMax) || 65));
     if (ch.genders) { const g = ch.genders.filter((x) => x === 1 || x === 2); if (g.length === 1) t.genders = g; else delete t.genders; }
@@ -463,7 +467,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
   }
 
   // ---- writes ------------------------------------------------------------------------------
-  const MONEY = new Set(["start", "budget", "schedule", "targeting", "copy"]);
+  const MONEY = new Set(["start", "budget", "spendcap", "schedule", "targeting", "copy"]);
   async function act(body, ip) {
     const { id, action } = body;
     if (MONEY.has(action) && body.confirm !== true) throw new MetaError("Please confirm this change first.");
@@ -494,6 +498,11 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         entry.before = { [kind]: toMajor(o[kind], a) }; after = { [kind]: toMinor(body.amount, a) };
         await call("POST", id, after);
         after = { [kind]: Number(body.amount) };
+      } else if (action === "spendcap") {
+        if (level !== "campaign") throw new MetaError("Spending limits are set on campaigns.");
+        entry.before = { spend_cap: o.spend_cap ? toMajor(o.spend_cap, a) : null };
+        await call("POST", id, { spend_cap: toMinor(body.amount, a) });
+        after = { spend_cap: Number(body.amount) };
       } else if (action === "schedule") {
         after = {};
         if (level === "ad") throw new MetaError("Schedules are set on campaigns or ad sets.");
@@ -527,6 +536,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     if (cats.length) p.special_ad_category_country = ["US"];
     if (b.dailyBudget) { p.daily_budget = toMinor(b.dailyBudget, a); p.bid_strategy = "LOWEST_COST_WITHOUT_CAP"; }
     else p.is_adset_budget_sharing_enabled = false;
+    if (b.spendCap) p.spend_cap = toMinor(b.spendCap, a);   // campaign spending limit, so a test cannot run past its money
     const entry = { action: "create_campaign", name, level: "campaign", ip, before: null };
     try { const r = await call("POST", a.id + "/campaigns", p); log({ ...entry, id: r.id, after: { ...p, daily_budget: b.dailyBudget || null }, ok: true }); return { ok: true, id: r.id }; }
     catch (e) { log({ ...entry, after: p, ok: false, error: e.message }); throw e; }
@@ -543,6 +553,11 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       targeting: buildTargeting({ geo_locations: { countries: ["US"] }, age_min: 18, age_max: 65 }, b.targeting || {}) };
     if (!(camp.daily_budget && camp.daily_budget !== "0") && !(camp.lifetime_budget && camp.lifetime_budget !== "0")) {
       p.daily_budget = toMinor(b.dailyBudget, a); p.bid_strategy = "LOWEST_COST_WITHOUT_CAP";
+      if (b.bidStrategy === "COST_CAP") {   // Ads Manager's "cost per result goal": Meta aims to keep the average near it
+        const amt = Number(b.bidAmount);
+        if (!(amt > 0)) throw new MetaError("Enter the cost per result goal.");
+        p.bid_strategy = "COST_CAP"; p.bid_amount = Math.round(amt * a.offset);
+      }
     }
     if (goal === "OFFSITE_CONVERSIONS") {
       const c = b.conversion || {};
