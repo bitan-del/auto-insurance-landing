@@ -339,14 +339,21 @@
     /* every button goes to the partner */
     var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"],q=new URLSearchParams(location.search);
     var all=document.querySelectorAll("[data-age],[data-go]");
+    /* One InitiateCheckout per visit (this tab; fix 2026-12-01). The first tap's click id is kept and used as Meta's
+       event id on every later tap, so Back + another tap is not a second checkout: the pixel fires on the first tap
+       only, and /go/compare (eid) sends nothing to Meta for a later one. Each tap keeps its own cid for the postback. */
+    function icOnce(cid){var p="";try{p=sessionStorage.getItem("srf_ic_eid")||"";}catch(e){}
+      if(/^[\w-]{1,80}$/.test(p))return{eid:p,first:false};
+      try{sessionStorage.setItem("srf_ic_eid",cid);}catch(e){}
+      return{eid:cid,first:true};}
     function go(age,b){
-      var cid="wr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      var cid="wr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),ic=icOnce(cid);
       Array.prototype.forEach.call(all,function(x){x.disabled=true;});
       if(age){var lb=b.querySelector("b");if(lb)lb.textContent="Opening…";}
-      var u=new URLSearchParams({cid:cid,sid:window.NH_SID||"",utm_source:q.get("utm_source")||"whatsapp"});
+      var u=new URLSearchParams({cid:cid,eid:ic.eid,sid:window.NH_SID||"",utm_source:q.get("utm_source")||"whatsapp"});
       if(age)u.set("age",age);
       KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
-      try{if(window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&window.SRF_LINK.internal))fbq("track","InitiateCheckout",age?{content_name:"whatsapp_request_clickout",age_range:age}:{content_name:"whatsapp_request_clickout"},{eventID:cid});}catch(e){}
+      try{if(ic.first&&window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&window.SRF_LINK.internal))fbq("track","InitiateCheckout",age?{content_name:"whatsapp_request_clickout",age_range:age}:{content_name:"whatsapp_request_clickout"},{eventID:ic.eid});}catch(e){}
       window.SRF_GO(u);
     }
     Array.prototype.forEach.call(all,function(b){b.addEventListener("click",function(){go(b.getAttribute("data-age")||"",b);});});

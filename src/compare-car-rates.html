@@ -296,14 +296,21 @@
       ask.querySelector(".hint").textContent="Thanks for chatting with us. Pick your age range to see your rates.";
     }
     var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"],q=new URLSearchParams(location.search);
+    /* One InitiateCheckout per visit (this tab; fix 2026-12-01). The first tap's click id is kept and used as Meta's
+       event id on every later tap, so Back + another tap is not a second checkout: the pixel fires on the first tap
+       only, and /go/compare (eid) sends nothing to Meta for a later one. Each tap keeps its own cid for the postback. */
+    function icOnce(cid){var p="";try{p=sessionStorage.getItem("srf_ic_eid")||"";}catch(e){}
+      if(/^[\w-]{1,80}$/.test(p))return{eid:p,first:false};
+      try{sessionStorage.setItem("srf_ic_eid",cid);}catch(e){}
+      return{eid:cid,first:true};}
     Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(b){
       b.addEventListener("click",function(){
-        var age=b.getAttribute("data-age"),cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+        var age=b.getAttribute("data-age"),cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),ic=icOnce(cid);
         Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(x){x.disabled=true;});
         var s=b.querySelector("span");if(s)s.textContent="Loading your rates…";
-        var u=new URLSearchParams({age:age,cid:cid,sid:window.NH_SID||"",lp:"/compare-car-rates"});
+        var u=new URLSearchParams({age:age,cid:cid,eid:ic.eid,sid:window.NH_SID||"",lp:"/compare-car-rates"});
         KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
-        try{if(window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&window.SRF_LINK.internal))fbq("track","InitiateCheckout",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:age},{eventID:cid});}catch(e){}
+        try{if(ic.first&&window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&window.SRF_LINK.internal))fbq("track","InitiateCheckout",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:age},{eventID:ic.eid});}catch(e){}
         window.SRF_GO(u);   // no waiting: the pixel call above is already queued
       });
     });

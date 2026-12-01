@@ -85,7 +85,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN detail TEXT"); } catch {}
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN source TEXT"); } catch {}
   // landing-page clicks also go to Meta server-side (Conversions API "InitiateCheckout", formerly the custom OfferClick; same event id as the browser pixel,
-  // so Meta counts it once); capi_status = sent | failed | skipped, so the admin can see what Meta received
+  // so Meta counts it once); capi_status = sent | failed | skipped | internal | repeat (a second tap in the same visit:
+  // nothing sent, Meta already has that checkout), so the admin can see what Meta received
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN capi_status TEXT"); } catch {}
   // which Spunkstats shortlink the click went out on: "a" (Facebook / Meta) or "b" (WhatsApp)
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN partner_link TEXT"); } catch {}
@@ -518,15 +519,23 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           .run(lpPixel, clip(readCookie(req, "_fbp"), 200), clip(readCookie(req, "_fbc") || (q.get("fbclid") ? "fb.1." + Date.now() + "." + clip(q.get("fbclid"), 500) : ""), 700), safeId(q.get("cid")), o.id);
         setSource(safeId(q.get("cid")), o.id, q, req, detail);
         const cid = safeId(q.get("cid"));
+        /* One InitiateCheckout per visit (fix 2026-12-01: Back + tap again sent Meta a second checkout with a new id).
+           The page keeps the visit's first click id and sends it as eid on every tap; that is Meta's event id, the
+           same one the browser pixel used. A later tap (eid = an earlier tap we already recorded) sends nothing to
+           Meta. Each tap keeps its own cid, so the partner postback still matches exactly one click row. */
+        const eid = safeId(q.get("eid")) || cid;
+        let repeat = false;
+        if (cid && eid !== cid) { try { repeat = !!db.prepare("SELECT 1 FROM ins_offer_clicks WHERE click_id = ? LIMIT 1").get(eid); } catch {} }
         if (cid) {
           const mark = (st) => { try { db.prepare("UPDATE ins_offer_clicks SET capi_status = ? WHERE click_id = ? AND offer_id = ?").run(st, cid, o.id); } catch {} };
           if (isOwnSite(linkFor(o, isWaQ(q)).url)) mark("internal");   // holding page on this site: no partner click for Meta
+          else if (repeat) mark("repeat");   // same visitor tapped again: Meta already has this checkout
           else if (isOptedOut(req)) mark("skipped");   // Global Privacy Control: nothing goes to Meta
           else {
             let fbc = readCookie(req, "_fbc");
             const fbclid = clip(q.get("fbclid"), 500);
             if (!fbc && fbclid) fbc = "fb.1." + Date.now() + "." + fbclid;
-            sendCapiEvent({ config, pixelId: lpPixel || undefined, eventName: "InitiateCheckout", eventId: cid, eventSourceUrl: clip(req.headers.referer, 500) || undefined,
+            sendCapiEvent({ config, pixelId: lpPixel || undefined, eventName: "InitiateCheckout", eventId: eid, eventSourceUrl: clip(req.headers.referer, 500) || undefined,
               user: { country: "us", ip: clip(ip, 64), userAgent: clip(req.headers["user-agent"], 300), fbp: readCookie(req, "_fbp"), fbc, sessionId: safeId(q.get("sid")) },
               custom: { content_name: detail === "whatsapp" ? "whatsapp_quotes_clickout" : "compare_age_clickout", content_category: "auto_insurance", ...(age ? { age_range: age } : {}) } })
               .then((r) => mark(r && r.ok ? "sent" : r && r.skipped ? "skipped" : "failed")).catch(() => mark("failed"));
