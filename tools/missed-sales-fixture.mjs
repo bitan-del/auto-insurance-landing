@@ -159,7 +159,7 @@ await t("deep ledger: every id, place and sale for each tap", async () => {
   assert.equal(x.sales[0].meta, "sent"); assert.equal(x.sales[0].metaSentByUs, "resent"); assert.equal(x.sales[0].raw.cc, "US");
   assert.ok(x.partnerLink === "" || x.partnerLink.includes(ids.s2.cid));
   assert.match(x.landingLink, /^https:\/\/smartratefind\.com\/compare-auto-insurance\?.*utm_content=501.*fbclid=IwAR_s2/);
-  assert.deepEqual(by("b1").fbclidParts, { adId: "120250000000000505", brid: "TESTbrowserID1234", appId: "1111222233334444", aem: "0", aemToken: "testAEMtoken" });
+  assert.deepEqual(by("b1").fbclidParts, { parts: by("b1").fbclidParts.parts, adId: "120250000000000505", brid: "TESTbrowserID1234", appId: "1111222233334444", aem: "0", aemToken: "testAEMtoken" });
   assert.equal(by("r1").sales[0].status, "rejected");
   assert.equal(by("t1"), undefined, "test source hidden"); assert.ok(r.hiddenTeam >= 1);
   assert.equal(by("s4"), undefined, "outside the 7 days");

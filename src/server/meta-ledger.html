@@ -103,7 +103,7 @@ function detail(x){
   var h='<div class="kv"><h3>Ids</h3>'+kv("Our click id (s1 / sub1 / subid)",x.clickId,1)+kv("Visitor id (sent to Meta as external_id)",x.sessionId,1)+kv("fbclid (from the ad link)",x.fbclid,1)+
     kv("Landing link they arrived on",x.landingLink,1)+kv("fbc ("+(x.fbcFrom||"none")+")",x.fbc,1)+
     kv("Inside the fbclid: browser id (brid)",(x.fbclidParts||{}).brid,1)+kv("Inside the fbclid: ad id",(x.fbclidParts||{}).adId,1)+kv("Inside the fbclid: Facebook app id",(x.fbclidParts||{}).appId,1)+
-    kv("Inside the fbclid: aem",(x.fbclidParts||{}).aem)+kv("fbclid aem token",(x.fbclidParts||{}).aemToken,1)+kv("fbp (Meta browser id)",x.fbp||"not stored for this page",x.fbp)+kv("Checkout sent to Meta",x.checkoutToMeta)+kv("Pixel",x.pixel||"site pixel");
+    kv("Inside the fbclid: aem",(x.fbclidParts||{}).aem)+kv("fbclid aem token",(x.fbclidParts||{}).aemToken,1)+kv("Everything inside the fbclid",Object.entries((x.fbclidParts||{}).parts||{}).map(function(e){return e[0]+"="+e[1];}).join("  "),1)+kv("fbp (Meta browser id)",x.fbp||"not stored for this page",x.fbp)+kv("Checkout sent to Meta",x.checkoutToMeta)+kv("Pixel",x.pixel||"site pixel");
   h+='<h3>Ad</h3>'+kv("Campaign",(x.campaignName?x.campaignName+" · ":"")+(x.campaignId||x.utm.campaign),1)+kv("Ad",(x.adName?x.adName+" · ":"")+(x.adId||x.utm.content),1)+
     kv("utm_source / medium",x.utm.source+(x.utm.medium?" / "+x.utm.medium:""))+kv("utm_term",x.utm.term)+kv("Source we gave the tap",x.source)+kv("Referrer",x.referrer);
   h+='<h3>Visit and tap</h3>'+kv("Landed (IST)",ist(x.landedAt))+kv("Tapped (IST)",ist(x.at))+kv("Tapped (US Eastern)",x.atEt)+kv("Seconds from landing to tap",x.secsToTap)+

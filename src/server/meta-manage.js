@@ -898,11 +898,24 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     let b;
     try { b = Buffer.from(body.slice(2).replace(/-/g, "+").replace(/_/g, "/"), "base64"); } catch { return out; }
     const s = b.toString("latin1");
-    const str = (key) => { const i = s.indexOf(key); if (i < 0) return ""; const n = s.charCodeAt(i + key.length); const v = s.substr(i + key.length + 1, n);
-      return n > 0 && n < 64 && /^[\x20-\x7e]+$/.test(v) ? v : ""; };
-    const i = s.indexOf("adid");
-    if (i >= 0 && i + 12 <= b.length) { try { out.adId = b.readBigUInt64BE(i + 4).toString(); } catch {} }
-    for (const k of ["brid", "app_id", "aem"]) { const v = str(k); if (v) out[k === "app_id" ? "appId" : k] = v; }
+    // every key Facebook puts in (seen live: clck, ext, aem, pdof, fdid, adid, srtc, brid, app_id, rdv, sqe, usrm, dwk):
+    // a string value is a length byte + printable text; adid is 8 bytes; anything else is shown as hex
+    const parts = {};
+    const KEYS = ["clck", "aem", "fdid", "adid", "srtc", "brid", "app_id", "rdv", "sqe", "usrm", "dwk"];
+    const re = new RegExp("(" + KEYS.join("|") + ")", "g");
+    let m;
+    while ((m = re.exec(s))) {
+      const k = m[1], at = m.index + k.length;
+      if (parts[k] !== undefined) continue;
+      if (k === "adid" && at + 8 <= b.length) { try { parts[k] = b.readBigUInt64BE(at).toString(); } catch {} continue; }
+      const n = s.charCodeAt(at), v = s.substr(at + 1, n);
+      if (n > 0 && n < 80 && v.length === n && /^[\x20-\x7e]+$/.test(v) && !KEYS.includes(v)) { parts[k] = v; re.lastIndex = at + 1 + n; }
+    }
+    if (Object.keys(parts).length) out.parts = parts;
+    if (parts.adid) out.adId = parts.adid;
+    if (parts.brid) out.brid = parts.brid;
+    if (parts.app_id && /^\d+$/.test(parts.app_id)) out.appId = parts.app_id;
+    if (parts.aem && parts.aem.length < 4) out.aem = parts.aem;
     if (/_aem_/.test(String(fbclid))) out.aemToken = String(fbclid).split("_aem_")[1] || "";
     return out;
   }
