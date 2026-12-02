@@ -109,7 +109,7 @@ function detail(x){
   h+='<h3>Ad</h3>'+kv("Campaign",(x.campaignName?x.campaignName+" · ":"")+(x.campaignId||x.utm.campaign),1)+kv("Ad",(x.adName?x.adName+" · ":"")+(x.adId||x.utm.content),1)+
     kv("utm_source / medium",x.utm.source+(x.utm.medium?" / "+x.utm.medium:""))+kv("utm_term",x.utm.term)+kv("Source we gave the tap",x.source)+kv("Referrer",x.referrer);
   h+='<h3>Visit and tap</h3>'+kv("Landed (IST)",ist(x.landedAt))+kv("Tapped (IST)",ist(x.at))+kv("Tapped (US Eastern)",x.atEt)+kv("Seconds from landing to tap",x.secsToTap)+
-    kv("Landing page",x.landingPage)+kv("Age picked",x.age||x.detail)+kv("Pages viewed / scroll",x.pageviews+" / "+x.scroll+"%")+kv("Partner link (a = FB, b = WhatsApp)",x.partnerLinkTag)+kv("Partner link sent (s1/sub1/subid = our click id)",x.partnerLink,1);
+    kv("Landing page",x.landingPage)+kv("Age picked",x.age||x.detail)+kv("Pages viewed / scroll",x.pageviews+" / "+x.scroll+"%")+kv("Partner link (a = FB, b = WhatsApp)",x.partnerLinkTag)+kv(x.partnerLinkSaved?"Partner link sent, exactly as it left the page (s1/sub1/subid = our click id)":"Partner link (rebuilt, taps before 2 Dec 2026 evening: fbp/fbc not known)",x.partnerLink,1);
   h+='<h3>Location and network</h3>'+kv("Place",x.place)+kv("Country",x.country)+kv("IP address",x.ip,1)+kv("Network type",x.ipType)+kv("ISP / organisation",[x.isp,x.ipOrg].filter(Boolean).join(" · "));
   h+='<h3>Device</h3>'+kv("Device",x.device)+kv("OS",x.os)+kv("Phone",x.brand)+kv("Browser",x.browser+(x.inApp?" ("+x.inApp+")":""))+kv("Screen",x.screen)+kv("User agent",x.ua,1);
   x.sales.forEach(function(s,i){ var m=META[s.meta];

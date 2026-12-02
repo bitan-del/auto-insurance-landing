@@ -22,11 +22,14 @@ const allowed = (req, v) => isOptedOut(req) || completedVerticals(req).includes(
    trk.min.js does for links it sees, so its Conversions API can match a sale to the ad click.
    Only spunkstats hosts; never for visitors who opted out of sharing. */
 const TRACKER_HOSTS = new Set(["goo.truerateguide.com", "offers.spunkstats.net", "fbt.smartratefind.com"]);
-function withMetaIds(dest, req) {
+function withMetaIds(dest, req, fbclid = "") {
   try {
     const u = new URL(dest);
     if (!TRACKER_HOSTS.has(u.host) || isOptedOut(req)) return dest;
-    const fbp = readCookie(req, "_fbp"), fbc = readCookie(req, "_fbc");
+    const fbp = readCookie(req, "_fbp");
+    let fbc = readCookie(req, "_fbc");
+    // no Meta cookie yet: the ad click from the landing fbclid (owner, 2026-12-02: every ad tap carries fbc)
+    if (!/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc || "") && /^[\w-]{8,500}$/.test(fbclid || "")) fbc = "fb.1." + Date.now() + "." + fbclid;
     if (/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp || "")) u.searchParams.set("fbp", fbp);
     if (/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc || "")) u.searchParams.set("fbc", fbc);
     return u.toString();
@@ -97,6 +100,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN pixel TEXT"); } catch {}
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN fbp TEXT"); } catch {}
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN fbc TEXT"); } catch {}
+  // the exact link sent to the partner on this tap (owner, 2026-12-02), with the fbp / fbc it carried
+  try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN partner_link_sent TEXT"); } catch {}
   /* Conversions reported back by the affiliate network (Spunkstats postback). One row per conversion;
      click_id is ours (from s1/sub1 on the partner link) when the network sends it back. */
   db.exec(`CREATE TABLE IF NOT EXISTS ins_conversions (
@@ -519,6 +524,15 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           .run(lpPixel, clip(readCookie(req, "_fbp"), 200), clip(readCookie(req, "_fbc") || (q.get("fbclid") ? "fb.1." + Date.now() + "." + clip(q.get("fbclid"), 500) : ""), 700), safeId(q.get("cid")), o.id);
         setSource(safeId(q.get("cid")), o.id, q, req, detail);
         const cid = safeId(q.get("cid"));
+        // the page sends the link it is about to open (pl); its fbp / fbc are what the partner (and so Spunkstats' Lead) got
+        let sentFbc = "";
+        const pl = String(q.get("pl") || "").slice(0, 2000);
+        if (pl && cid) { try { const pu = new URL(pl);
+          if (pu.protocol === "https:" && (TRACKER_HOSTS.has(pu.host) || pu.host === new URL(linkFor(o, isWaQ(q)).url).host)) {
+            const fp = clip(pu.searchParams.get("fbp"), 200), fc = clip(pu.searchParams.get("fbc"), 700); sentFbc = fc;
+            db.prepare("UPDATE ins_offer_clicks SET partner_link_sent = ?, fbp = CASE WHEN ? <> '' THEN ? ELSE fbp END, fbc = CASE WHEN ? <> '' THEN ? ELSE fbc END WHERE click_id = ? AND offer_id = ?")
+              .run(pu.toString(), fp, fp, fc, fc, cid, o.id);
+          } } catch {} }
         /* One InitiateCheckout per visit (fix 2026-12-01: Back + tap again sent Meta a second checkout with a new id).
            The page keeps the visit's first click id and sends it as eid on every tap; that is Meta's event id, the
            same one the browser pixel used. A later tap (eid = an earlier tap we already recorded) sends nothing to
@@ -532,7 +546,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           else if (repeat) mark("repeat");   // same visitor tapped again: Meta already has this checkout
           else if (isOptedOut(req)) mark("skipped");   // Global Privacy Control: nothing goes to Meta
           else {
-            let fbc = readCookie(req, "_fbc");
+            let fbc = readCookie(req, "_fbc") || sentFbc;
             const fbclid = clip(q.get("fbclid"), 500);
             if (!fbc && fbclid) fbc = "fb.1." + Date.now() + "." + fbclid;
             sendCapiEvent({ config, pixelId: lpPixel || undefined, eventName: "InitiateCheckout", eventId: eid, eventSourceUrl: clip(req.headers.referer, 500) || undefined,
@@ -543,7 +557,11 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         }
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       if (method === "POST" || q.get("beacon") === "1") { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return true; }
-      res.writeHead(302, { Location: withClickId(withMetaIds(withPageTag(linkFor(o, isWaQ(q)).url, q.get("lp")), req), safeId(q.get("cid"))), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
+      const dest = withClickId(withMetaIds(withPageTag(linkFor(o, isWaQ(q)).url, q.get("lp")), req, clip(q.get("fbclid"), 500)), safeId(q.get("cid")));
+      if (safeId(q.get("cid")) && /^https:/.test(dest)) { try { const du = new URL(dest);
+        db.prepare("UPDATE ins_offer_clicks SET partner_link_sent = ?, fbp = CASE WHEN ? <> '' THEN ? ELSE fbp END, fbc = CASE WHEN ? <> '' THEN ? ELSE fbc END WHERE click_id = ? AND offer_id = ?")
+          .run(dest, clip(du.searchParams.get("fbp"), 200), clip(du.searchParams.get("fbp"), 200), clip(du.searchParams.get("fbc"), 700), clip(du.searchParams.get("fbc"), 700), safeId(q.get("cid")), o.id); } catch {} }
+      res.writeHead(302, { Location: dest, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer-when-downgrade" });
       res.end();
       return true;
     }

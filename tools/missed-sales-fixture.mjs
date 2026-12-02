@@ -171,6 +171,55 @@ await t("live rupee rate: answers with a sane rate, signed in only", async () =>
 await t("home page shows the spend beside the payout", async () => {
   const h = await (await fetch(B + "/admin", { headers: H })).text(); assert.ok(h.includes("homeSpendLoad(j)") && h.includes('id="hmSpend"'));
 });
+await t("tap: the exact partner link is saved with its fbp / fbc; links to other hosts are ignored", async () => {
+  const lo = await (await fetch(B + "/api/landing-offer")).json(); assert.match(lo.url || "", /^https:\/\//, "a partner link is set");
+  const link = new URL(lo.url); for (const k of ["s1", "sub1", "subid"]) link.searchParams.set(k, "cc_tapA");
+  link.searchParams.set("fbp", "fb.1.1700000000000.123456789"); link.searchParams.set("fbc", "fb.1.1700000000500.IwAR_tapA");
+  let r = await fetch(B + "/go/compare?beacon=1&age=65%2B&cid=cc_tapA&eid=cc_tapA&sid=nh_tapA&utm_source=fb&utm_content=501&utm_campaign=7001&fbclid=IwAR_tapA&pl=" + encodeURIComponent(link.toString()), { method: "POST" });
+  assert.equal(r.status, 204);
+  const row = db.prepare("SELECT partner_link_sent, fbp, fbc FROM ins_offer_clicks WHERE click_id = 'cc_tapA'").get();
+  assert.equal(row.partner_link_sent, link.toString()); assert.equal(row.fbp, "fb.1.1700000000000.123456789"); assert.equal(row.fbc, "fb.1.1700000000500.IwAR_tapA");
+  const led = await get("/api/admin/meta/ledger?team=1"); const x = led.items.find((i) => i.clickId === "cc_tapA");
+  assert.ok(x && x.partnerLinkSaved); assert.equal(x.partnerLink, link.toString()); assert.equal(x.fbp, "fb.1.1700000000000.123456789"); assert.equal(x.fbcFrom, "sent on the partner link");
+  await fetch(B + "/go/compare?beacon=1&cid=cc_tapB&sid=nh_tapB&pl=" + encodeURIComponent("https://evil.example.com/x?fbc=fb.1.1.abc"), { method: "POST" });
+  assert.equal(db.prepare("SELECT partner_link_sent FROM ins_offer_clicks WHERE click_id = 'cc_tapB'").get().partner_link_sent, null);
+});
+await t("tap without the page's link (server redirect): fbc built from the fbclid when there is no cookie, and saved", async () => {
+  const r = await fetch(B + "/go/compare?age=65%2B&cid=cc_tapC&sid=nh_tapC&utm_source=fb&fbclid=IwAR_tapC123", { redirect: "manual" });
+  assert.equal(r.status, 302); const loc = new URL(r.headers.get("location"));
+  assert.match(loc.searchParams.get("fbc") || "", /^fb\.1\.\d{13}\.IwAR_tapC123$/); assert.equal(loc.searchParams.get("s1"), "cc_tapC");
+  assert.equal(db.prepare("SELECT partner_link_sent FROM ins_offer_clicks WHERE click_id = 'cc_tapC'").get().partner_link_sent, loc.toString());
+});
+await t("the four pages: a fast tap still sends fbc from the fbclid, and the beacon carries the exact link", async () => {
+  const vm = await import("node:vm");
+  for (const page of ["compare-auto-insurance", "compare-car-rates", "your-request", "your-quotes"]) {
+    const html = fs.readFileSync(path.join(ROOT, "src", page + ".html"), "utf8");
+    const code = html.match(/<script>(window\.SRF_LP="[^"]*";)?window\.SRF_GO=\(function\(\)\{[\s\S]*?\}\)\(\);<\/script>/)[0].replace(/^<script>|<\/script>$/g, "");
+    const run = async (cookie, search, stored) => {
+      const beacons = [], store = { ...(stored || {}) }; let went = "";
+      const ctx = { window: {}, navigator: { sendBeacon: (u) => (beacons.push(u), true) }, URL, URLSearchParams, JSON, Date, encodeURIComponent, decodeURIComponent, RegExp,
+        document: { cookie, createElement: () => ({}), head: { appendChild() {} } },
+        location: { search, assign: (u) => (went = u) },
+        localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => (store[k] = String(v)) },
+        fetch: () => Promise.resolve({ json: () => ({ url: "https://fbt.smartratefind.com/9RZxT6", link: "a", warm: [] }) }) };
+      ctx.window = ctx; vm.createContext(ctx); vm.runInContext(code, ctx);
+      await new Promise((r) => setTimeout(r, 20));
+      ctx.window.SRF_GO(new URLSearchParams("age=65%2B&cid=cc_v1&sid=nh_v1" + (search.includes("fbclid") ? "&fbclid=" + new URLSearchParams(search).get("fbclid") : "")));
+      return { went: new URL(went), beacon: beacons[0] || "", store };
+    };
+    // no Meta cookies yet, fbclid in the address: fbc built from it with the landing time
+    let o = await run("", "?fbclid=IwZXh0bgNhZW0BMABfast", null);
+    assert.match(o.went.searchParams.get("fbc") || "", /^fb\.1\.\d{13}\.IwZXh0bgNhZW0BMABfast$/, page);
+    assert.equal(o.went.searchParams.get("s1"), "cc_v1");
+    const pl = new URLSearchParams(o.beacon.split("?")[1]).get("pl"); assert.equal(pl, o.went.toString(), page + ": beacon carries the exact link");
+    // Meta's cookies win when set
+    o = await run("_fbp=fb.1.1700000000000.42; _fbc=fb.1.1700000000001.IwFromCookie", "?fbclid=IwZXh0bgNhZW0BMABfast", null);
+    assert.equal(o.went.searchParams.get("fbc"), "fb.1.1700000000001.IwFromCookie"); assert.equal(o.went.searchParams.get("fbp"), "fb.1.1700000000000.42");
+    // a later page with no fbclid in the address: the stored one (with its landing time) is used
+    o = await run("", "", { srf_fbclid: JSON.stringify({ f: "IwStoredClick123", t: Date.now() - 60000 }) });
+    assert.match(o.went.searchParams.get("fbc") || "", /^fb\.1\.\d{13}\.IwStoredClick123$/, page + ": stored fbclid");
+  }
+});
 await t("the send is in the change log", async () => {
   const c = await get("/api/admin/meta/changes"); assert.ok(c.items.some((x) => x.action === "send_missed_sales" && x.ok));
 });

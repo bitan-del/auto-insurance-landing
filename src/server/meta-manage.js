@@ -1043,7 +1043,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     const lo = new Date(tzHourStart(tz, from, 0)).toISOString(), hi = new Date(tzHourStart(tz, to, 0) + DAY).toISOString();
     const scope = q.get("scope") === "all" ? "all" : "meta", team = q.get("team") === "1";
     const clicks = db.prepare(`SELECT c.id, c.created_at, c.offer_id, c.click_id, c.session_id, c.utm_source, c.utm_campaign, c.utm_content, c.ip, c.ua,
-        c.detail, c.source, c.capi_status, c.partner_link, c.partner_url, c.landing, c.pixel, c.fbp, c.fbc,
+        c.detail, c.source, c.capi_status, c.partner_link, c.partner_url, c.partner_link_sent, c.landing, c.pixel, c.fbp, c.fbc,
         v.first_seen, v.page vpage, v.referrer, v.fbclid, v.utm_source vsrc, v.utm_medium vmed, v.utm_campaign vcamp, v.utm_content vcontent, v.utm_term vterm,
         v.geo_city, v.geo_region, v.geo_country, v.ip_type, v.isp, v.ip_org, v.os, v.brand, v.model, v.browser, v.screen, v.device, v.pageviews, v.max_scroll
       FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id
@@ -1067,8 +1067,9 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         return { id: c.id, at: c.at, status: c.status, payout: Number(c.payout) || 0, currency: c.currency || "USD", offer: c.offer || "",
           partnerConversionId: String(c.dedupe || "").replace(/^spk:/, ""), partnerClickToken: c.network_click_id || raw.clickid || "",
           via: String(c.dedupe || "").startsWith("spk:") ? "Spunkstats sync" : "postback", metaSentByUs: c.capi_lead || "", meta: metaState[c.id] || "", raw }; });
-      let partnerLink = r.partner_url || "";
-      try { if (partnerLink && r.click_id) { const u = new URL(partnerLink); for (const k of ["s1", "sub1", "subid"]) u.searchParams.set(k, r.click_id); partnerLink = u.toString(); } } catch {}
+      // the exact link the page sent (saved since 2026-12-02); older taps: rebuilt from the link and our click id
+      let partnerLink = r.partner_link_sent || r.partner_url || "";
+      try { if (!r.partner_link_sent && partnerLink && r.click_id) { const u = new URL(partnerLink); for (const k of ["s1", "sub1", "subid"]) u.searchParams.set(k, r.click_id); partnerLink = u.toString(); } } catch {}
       return {
         at: r.created_at, atEt: etFmt.format(new Date(r.created_at)), landedAt: r.first_seen || "", secsToTap: r.first_seen ? Math.round((Date.parse(r.created_at) - Date.parse(r.first_seen)) / 1000) : null,
         clickId: r.click_id || "", sessionId: r.session_id || "", offer: r.offer_id || "", age: String(r.detail || "").replace(/^age /, ""), detail: r.detail || "",
@@ -1081,13 +1082,13 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
           set("utm_medium", r.vmed); set("utm_source", r.vsrc || r.utm_source); set("utm_content", r.vcontent || r.utm_content); set("utm_term", r.vterm);
           set("utm_campaign", r.vcamp || r.utm_campaign); set("fbclid", r.fbclid); return u.toString(); } catch { return ""; } })(),
         fbclidParts: decodeFbclid(r.fbclid),
-        fbclid: r.fbclid || "", fbc: r.fbc || fbcBuilt, fbcFrom: r.fbc ? "browser cookie (stored)" : fbcBuilt ? "rebuilt from fbclid + landing time" : "",
+        fbclid: r.fbclid || "", fbc: r.fbc || fbcBuilt, fbcFrom: r.fbc && r.partner_link_sent ? "sent on the partner link" : r.fbc ? "browser cookie (stored)" : fbcBuilt ? "rebuilt from fbclid + landing time" : "",
         fbp: r.fbp || "", pixel: r.pixel || "", checkoutToMeta: r.capi_status || "",
         place: [r.geo_city, r.geo_region].filter(Boolean).join(", "), country: r.geo_country || "", ip: r.ip || "", ipType: r.ip_type || "", isp: r.isp || "", ipOrg: r.ip_org || "",
         device: r.device || "", os: r.os || "", brand: [r.brand, r.model].filter(Boolean).join(" "), browser: r.browser || "", screen: r.screen || "", ua: r.ua || "",
         inApp: /FBAN|FBAV|FB_IAB|Instagram/i.test(String(r.ua || "")) ? (/Instagram/i.test(String(r.ua)) ? "Instagram app" : "Facebook app") : "",
         pageviews: r.pageviews || 0, scroll: r.max_scroll || 0,
-        partnerLinkTag: r.partner_link || "", partnerLink, sales,
+        partnerLinkTag: r.partner_link || "", partnerLink, partnerLinkSaved: !!r.partner_link_sent, sales,
       };
     });
     return { ok: true, tz, from, to, scope, team, hiddenTeam, truncated: clicks.length >= 5000, items: out };
