@@ -97,7 +97,8 @@ function shown(){
 function saleCell(x){
   if(!x.sales.length) return '<span class="muted">—</span>';
   return x.sales.map(function(s){ var m=META[s.meta];
-    return '<span class="pill '+(s.status==="rejected"?"bad":"ok")+'">'+esc(s.status)+' $'+s.payout+'</span>'+(m?' <span class="pill '+m[0]+'">'+esc(m[1])+'</span>':''); }).join("<br>");
+    return '<span class="pill '+(s.status==="rejected"?"bad":"ok")+'">'+esc(s.status)+' $'+s.payout+'</span>'+(m?' <span class="pill '+m[0]+'"'+(s.metaCreditedAd?' title="Meta credited it to '+esc(s.metaCreditedAd)+'"':'')+'>'+esc(m[1])+(s.metaCreditedAd?' (other ad)':'')+'</span>':'')+
+      (s.metaSentByUs&&s.meta!=="sent"&&/^(resent|auto)$/.test(s.metaSentByUs)?' <span class="pill ok">Sent by us</span>':''); }).join("<br>");
 }
 function kv(k,v,copy){ var t=v==null||v===""?"—":String(v);
   return '<div><div class="k">'+esc(k)+'</div><div class="v"><span class="mono">'+esc(t)+'</span>'+(copy&&v?'<button class="cp" data-copy="'+esc(v)+'">Copy</button>':'')+'</div></div>'; }
@@ -110,18 +111,19 @@ function detail(x){
     kv("utm_source / medium",x.utm.source+(x.utm.medium?" / "+x.utm.medium:""))+kv("utm_term",x.utm.term)+kv("Source we gave the tap",x.source)+kv("Referrer",x.referrer);
   h+='<h3>Visit and tap</h3>'+kv("Landed (IST)",ist(x.landedAt))+kv("Tapped (IST)",ist(x.at))+kv("Tapped (US Eastern)",x.atEt)+kv("Seconds from landing to tap",x.secsToTap)+
     kv("Landing page",x.landingPage)+kv("Age picked",x.age||x.detail)+kv("Pages viewed / scroll",x.pageviews+" / "+x.scroll+"%")+kv("Partner link (a = FB, b = WhatsApp)",x.partnerLinkTag)+kv(x.partnerLinkSaved?"Partner link sent, exactly as it left the page (s1/sub1/subid = our click id)":"Partner link (rebuilt, taps before 2 Dec 2026 evening: fbp/fbc not known)",x.partnerLink,1);
+  if(x.samePerson&&x.samePerson.length) h+='<h3>Same person</h3>'+kv("Same ad click (fbclid) also seen as",x.samePerson.map(function(p){return (p.place||"?")+", first seen "+ist(p.firstSeen)+" ("+p.sessionId+")";}).join(" · "))+'<div class="muted small">Counted as one person: they may be travelling or on another device.</div>';
   h+='<h3>Location and network</h3>'+kv("Place",x.place)+kv("Country",x.country)+kv("IP address",x.ip,1)+kv("Network type",x.ipType)+kv("ISP / organisation",[x.isp,x.ipOrg].filter(Boolean).join(" · "));
   h+='<h3>Device</h3>'+kv("Device",x.device)+kv("OS",x.os)+kv("Phone",x.brand)+kv("Browser",x.browser+(x.inApp?" ("+x.inApp+")":""))+kv("Screen",x.screen)+kv("User agent",x.ua,1);
   x.sales.forEach(function(s,i){ var m=META[s.meta];
     h+='<h3>Sale'+(x.sales.length>1?" "+(i+1):"")+'</h3>'+kv("Sale time (IST)",ist(s.at))+kv("Status / payout",s.status+" · $"+s.payout+" "+s.currency)+kv("Offer",s.offer)+
       kv("Partner click token (Spunkstats clickid)",s.partnerClickToken,1)+kv("Partner conversion id",s.partnerConversionId,1)+kv("Came in by",s.via)+
-      kv("Meta",m?m[1]:"not checked (over 7 days or no ad)")+kv("Sent to Meta by us",s.metaSentByUs||"no")+kv("Partner's full report",JSON.stringify(s.raw),1); });
+      kv("Meta",m?m[1]+(s.metaCreditedAd?" · on the ad "+s.metaCreditedAd+" (same ad set or campaign; Meta picks the ad it thinks the person responded to)":""):"not checked (over 7 days or no ad)")+kv("Sent to Meta by us",s.metaSentByUs||"no")+kv("Partner's full report",JSON.stringify(s.raw),1); });
   return h+'</div>';
 }
 function render(){
   var list=shown();
   var sales=list.filter(function(x){return x.sales.some(function(s){return s.status!=="rejected";});}).length, fb=list.filter(function(x){return x.fbclid;}).length,
-      ppl=new Set(list.map(function(x){return x.sessionId;})).size, missed=list.filter(function(x){return x.sales.some(function(s){return s.meta==="ready"||s.meta==="waiting";});}).length,
+      ppl=new Set(list.map(function(x){return x.personId||x.sessionId;})).size, missed=list.filter(function(x){return x.sales.some(function(s){return s.meta==="ready"||s.meta==="waiting";});}).length,
       iph=list.filter(function(x){return /iPhone|iPad/.test(x.ua);}).length;
   $("strip").innerHTML='<div><b>'+list.length+'</b><span>Taps to partner</span></div><div><b>'+ppl+'</b><span>People</span></div><div><b>'+fb+'</b><span>With fbclid</span></div><div><b>'+iph+'</b><span>iPhone taps</span></div><div><b>'+sales+'</b><span>Sales</span></div><div><b>'+missed+'</b><span>Sales Meta missed</span></div>';
   $("msg").innerHTML=(DATA.hiddenTeam&&!DATA.team?'<div class="muted small" style="margin-top:10px">'+DATA.hiddenTeam+' team tap'+(DATA.hiddenTeam>1?'s':'')+' hidden (India or a *test source).</div>':'')+(DATA.truncated?'<div class="banner warn">Showing the newest 5,000 taps. Pick a shorter range for the rest.</div>':'');

@@ -787,7 +787,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     const tz = a.timezone_name || "UTC";
     const now = Date.now();
     let rows = db.prepare(`SELECT x.id xid, x.at, x.payout, x.capi_lead, c.click_id cid, MAX(c.created_at) tap_at, MAX(c.session_id) sid,
-        MAX(c.ip) ip, MAX(c.ua) ua, MAX(c.utm_content) ad, MAX(c.utm_source) src, MAX(c.capi_status) capi_status, MAX(c.fbp) fbp, MAX(c.fbc) fbc,
+        MAX(c.ip) ip, MAX(c.ua) ua, MAX(c.utm_content) ad, MAX(c.utm_campaign) camp, MAX(c.utm_source) src, MAX(c.capi_status) capi_status, MAX(c.fbp) fbp, MAX(c.fbc) fbc,
         MAX(c.detail) detail, MAX(c.landing) landing
       FROM ins_conversions x JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
       WHERE x.status <> 'rejected' GROUP BY x.id ORDER BY x.at`).all();
@@ -802,55 +802,64 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     const recent = rows.filter((r) => now - r.ms < 8 * DAY);
     if (!recent.length) return { ok: true, tz, items: [], counts: {} };
     const adIds = [...new Set(recent.map((r) => r.ad))];
-    // Meta's lifetime Leads per ad, the pixel each ad's ad set optimises on, and Leads per hour over the window
-    const life = await all(a.id + "/insights", { level: "ad", date_preset: "maximum", fields: "ad_id,ad_name,actions",
-      filtering: [{ field: "ad.id", operator: "IN", value: adIds }], limit: 500 }, 10);
-    const metaLife = {}, adName = {};
-    for (const x of life) { metaLife[x.ad_id] = (metaLife[x.ad_id] || 0) + leadsOf(x); adName[x.ad_id] = x.ad_name; }
-    const pixelOf = {};
-    for (const id of adIds) { try { const o = await call("GET", id, { fields: "id,name,adset{promoted_object}" }); adName[id] = adName[id] || o.name;
+    /* WHERE META PUT THE SALE (owner, 2026-12-02: Houston tapped the Walt ad, Meta credited the Denise ad in the same
+       ad set; "why does it not say Meta counted, fix it"). Meta credits a sale to whichever ad IT thinks the person
+       responded to, so a sale is paired with a Meta Lead on its own ad first, then on any ad in the same ad set, then
+       in the same campaign. The cap (never call more sales missing than Meta is short) is per campaign. */
+    const adMeta = {}, pixelOf = {}, adName = {};
+    for (const id of adIds) { try { const o = await call("GET", id, { fields: "id,name,campaign_id,adset_id,adset{promoted_object}" });
+      adMeta[id] = { adset: String(o.adset_id || ""), camp: String(o.campaign_id || "") }; adName[id] = o.name || "";
       pixelOf[id] = String((o.adset && o.adset.promoted_object && o.adset.promoted_object.pixel_id) || ""); } catch {} }
+    const campOf = (r) => (adMeta[r.ad] && adMeta[r.ad].camp) || (isId(r.camp) ? String(r.camp) : "");
+    const camps = [...new Set(rows.map(campOf).filter(Boolean))];
+    const scope = camps.length ? [{ field: "campaign.id", operator: "IN", value: camps }] : [{ field: "ad.id", operator: "IN", value: adIds }];
+    const life = await all(a.id + "/insights", { level: "ad", date_preset: "maximum", fields: "ad_id,ad_name,adset_id,campaign_id,actions", filtering: scope, limit: 500 }, 10);
+    const metaLife = {}, metaCamp = {};
+    for (const x of life) { const n = leadsOf(x); metaLife[x.ad_id] = (metaLife[x.ad_id] || 0) + n; metaCamp[x.campaign_id] = (metaCamp[x.campaign_id] || 0) + n;
+      adName[x.ad_id] = adName[x.ad_id] || x.ad_name; if (!adMeta[x.ad_id]) adMeta[x.ad_id] = { adset: String(x.adset_id || ""), camp: String(x.campaign_id || "") }; }
     const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
     const from = dayOf(Math.min(...recent.map((r) => r.tapMs)) - DAY), to = dayOf(now);
-    const hrs = await all(a.id + "/insights", { level: "ad", fields: "ad_id,actions", time_range: { since: from, until: to }, time_increment: 1,
-      breakdowns: "hourly_stats_aggregated_by_advertiser_time_zone", filtering: [{ field: "ad.id", operator: "IN", value: adIds }], limit: 500 }, 20);
-    const buckets = {};
+    const hrs = await all(a.id + "/insights", { level: "ad", fields: "ad_id,ad_name,adset_id,campaign_id,actions", time_range: { since: from, until: to }, time_increment: 1,
+      breakdowns: "hourly_stats_aggregated_by_advertiser_time_zone", filtering: scope, limit: 500 }, 20);
+    const buckets = [];
     for (const x of hrs) {
       const n = leadsOf(x); if (!n) continue;
       const h = Number(String(x.hourly_stats_aggregated_by_advertiser_time_zone || "").slice(0, 2)); if (!Number.isFinite(h)) continue;
-      (buckets[x.ad_id] || (buckets[x.ad_id] = [])).push({ start: tzHourStart(tz, x.date_start, h), n });
+      adName[x.ad_id] = adName[x.ad_id] || x.ad_name || "";
+      buckets.push({ ad: String(x.ad_id), adset: String(x.adset_id || ""), camp: String(x.campaign_id || ""), start: tzHourStart(tz, x.date_start, h), n });
     }
-    const items = [];
-    for (const ad of adIds) {
-      const all8 = recent.filter((r) => r.ad === ad);
-      const oursLife = rows.filter((r) => r.ad === ad).length;
-      const gap = Math.max(0, oursLife - (metaLife[ad] || 0));
-      const bs = (buckets[ad] || []).sort((p, q) => p.start - q.start);
-      const unpaired = [];
-      for (const r of all8) {   // pair with a Meta Lead filed from 2 h before the tap's hour to 1 h after the sale
+    buckets.sort((p, q) => p.start - q.start);
+    const todo = recent.slice().sort((p, q) => p.ms - q.ms);
+    const keyOf = [(r) => ["ad", r.ad], (r) => ["adset", adMeta[r.ad] && adMeta[r.ad].adset], (r) => ["camp", campOf(r)]];
+    for (const k of keyOf) {   // pair with a Meta Lead filed from 3 h before the tap to 1 h after the sale: own ad, then ad set, then campaign
+      for (const r of todo) {
+        if (r.credit) continue;
+        const [field, val] = k(r); if (!val) continue;
         const lo = r.tapMs - 3 * 3600000, hi = r.ms + 3600000;
-        const b = bs.find((x) => x.n > 0 && x.start >= lo && x.start <= hi);
-        if (b) { b.n--; r.state = "counted"; } else unpaired.push(r);
+        const b = buckets.find((x) => x.n > 0 && x[field] === val && x.start >= lo && x.start <= hi);
+        if (b) { b.n--; r.credit = b.ad; }
       }
-      const sent = unpaired.filter((r) => SENT_BY_US.has(r.capi_lead));
-      const open = unpaired.filter((r) => !SENT_BY_US.has(r.capi_lead));
-      for (const r of sent) r.state = "sent";
-      const room = Math.max(0, gap - sent.length);
-      for (const r of open) r.state = room >= open.length ? "missing" : room === 0 ? "counted" : "unsure";
-      for (const r of all8) {
-        const age = now - r.ms, wait = 0;   // owner, 2026-12-02: "fire it asap as soon as meta misses, do not wait" (was 72 h iPhone / 24 h others)
-        let state = r.state;
-        if (state === "missing") {
-          if (r.capi_status === "skipped") state = "opted_out";
-          else if (age > 7 * DAY - 3600000) state = "too_old";
-          else if (age < wait) state = "waiting";
-          else state = "ready";
-        }
-        items.push({ id: r.xid, at: r.at, tapAt: r.tap_at, payout: Number(r.payout) || 0, ad, adName: adName[ad] || "", state,
-          readyAt: state === "waiting" ? new Date(r.ms + wait).toISOString() : null, device: r.iphone ? "iPhone" : /Android/i.test(r.ua || "") ? "Android" : /Mobile/i.test(r.ua || "") ? "phone" : "desktop",
-          place: [r.v.geo_city, r.v.geo_region].filter(Boolean).join(", "), clickId: !!(r.fbc || r.v.fbclid), pixel: pixelOf[ad] || "",
-          metaLeads: metaLife[ad] || 0, ourSales: oursLife });
+    }
+    const oursCamp = {}; for (const r of rows) { const c = campOf(r); if (c) oursCamp[c] = (oursCamp[c] || 0) + 1; }
+    const room = {}; for (const c of Object.keys(oursCamp)) room[c] = Math.max(0, oursCamp[c] - (metaCamp[c] || 0));
+    for (const r of todo) if (!r.credit && SENT_BY_US.has(r.capi_lead)) { const c = campOf(r); room[c] = Math.max(0, (room[c] || 0) - 1); }
+    const openBy = {}; for (const r of todo) if (!r.credit && !SENT_BY_US.has(r.capi_lead)) (openBy[campOf(r)] || (openBy[campOf(r)] = [])).push(r);
+    const items = [];
+    for (const r of todo) {
+      const sentByUs = SENT_BY_US.has(r.capi_lead), c = campOf(r);
+      let state = r.credit ? "counted" : sentByUs ? "sent" : (room[c] || 0) >= openBy[c].length ? "missing" : !room[c] ? "counted" : "unsure";
+      const age = now - r.ms, wait = 0;   // owner, 2026-12-02: "fire it asap as soon as meta misses, do not wait" (was 72 h iPhone / 24 h others)
+      if (state === "missing") {
+        if (r.capi_status === "skipped") state = "opted_out";
+        else if (age > 7 * DAY - 3600000) state = "too_old";
+        else if (age < wait) state = "waiting";
+        else state = "ready";
       }
+      items.push({ id: r.xid, at: r.at, tapAt: r.tap_at, payout: Number(r.payout) || 0, ad: r.ad, adName: adName[r.ad] || "", state, sentByUs,
+        creditedAd: r.credit && r.credit !== r.ad ? r.credit : "", creditedAdName: r.credit && r.credit !== r.ad ? adName[r.credit] || r.credit : "",
+        readyAt: state === "waiting" ? new Date(r.ms + wait).toISOString() : null, device: r.iphone ? "iPhone" : /Android/i.test(r.ua || "") ? "Android" : /Mobile/i.test(r.ua || "") ? "phone" : "desktop",
+        place: [r.v.geo_city, r.v.geo_region].filter(Boolean).join(", "), clickId: !!(r.fbc || r.v.fbclid), pixel: pixelOf[r.ad] || "",
+        metaLeads: metaLife[r.ad] || 0, ourSales: rows.filter((x) => x.ad === r.ad).length });
     }
     items.sort((p, q) => Date.parse(q.at) - Date.parse(p.at));
     const counts = {}; for (const x of items) counts[x.state] = (counts[x.state] || 0) + 1;
@@ -1058,7 +1067,8 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     for (const r of rows) { if (!r.click_id || conv[r.click_id]) continue; try { const c = qConv.all(r.click_id); if (c.length) conv[r.click_id] = c; } catch {} }
     // whether Meta counted each sale (last 7 days only; needs Meta)
     let metaState = {};
-    if (Object.keys(conv).length) { try { const m = await missedSales(); for (const x of m.items) metaState[x.id] = x.state; } catch {} }
+    const metaAd = {};
+    if (Object.keys(conv).length) { try { const m = await missedSales(); for (const x of m.items) { metaState[x.id] = x.state; metaAd[x.id] = x.creditedAdName || ""; } } catch {} }
     const nm = await names(rows.flatMap((r) => [r.utm_content, r.utm_campaign]));
     const etFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const out = rows.map((r) => {
@@ -1066,7 +1076,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       const sales = (conv[r.click_id] || []).map((c) => { let raw = {}; try { raw = JSON.parse(c.raw || "{}"); } catch {}
         return { id: c.id, at: c.at, status: c.status, payout: Number(c.payout) || 0, currency: c.currency || "USD", offer: c.offer || "",
           partnerConversionId: String(c.dedupe || "").replace(/^spk:/, ""), partnerClickToken: c.network_click_id || raw.clickid || "",
-          via: String(c.dedupe || "").startsWith("spk:") ? "Spunkstats sync" : "postback", metaSentByUs: c.capi_lead || "", meta: metaState[c.id] || "", raw }; });
+          via: String(c.dedupe || "").startsWith("spk:") ? "Spunkstats sync" : "postback", metaSentByUs: c.capi_lead || "", meta: metaState[c.id] || "", metaCreditedAd: metaAd[c.id] || "", raw }; });
       // the exact link the page sent (saved since 2026-12-02); older taps: rebuilt from the link and our click id
       let partnerLink = r.partner_link_sent || r.partner_url || "";
       try { if (!r.partner_link_sent && partnerLink && r.click_id) { const u = new URL(partnerLink); for (const k of ["s1", "sub1", "subid"]) u.searchParams.set(k, r.click_id); partnerLink = u.toString(); } } catch {}
@@ -1091,6 +1101,29 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         partnerLinkTag: r.partner_link || "", partnerLink, partnerLinkSaved: !!r.partner_link_sent, sales,
       };
     });
+    /* ONE PERSON PER AD CLICK (owner, 2026-12-02: the same fbclid turned up in two cities, "they might be travelling,
+       attribute it as one person"). Visitor ids that arrived with the same fbclid, anywhere in our visits, are one
+       person: personId is shared, and samePerson lists their other visits (place, first seen). */
+    try {
+      const fbs = [...new Set(out.map((x) => x.fbclid).filter(Boolean))];
+      const bySid = {}, parent = {};
+      const find = (k) => { while (parent[k] && parent[k] !== k) k = parent[k]; return k; };
+      const join = (p, q) => { const a2 = find(p), b2 = find(q); if (a2 !== b2) parent[a2 < b2 ? b2 : a2] = a2 < b2 ? a2 : b2; };
+      for (let i = 0; i < fbs.length; i += 200) {
+        const part = fbs.slice(i, i + 200);
+        const vr = db.prepare(`SELECT session_id, fbclid, first_seen, geo_city, geo_region FROM visits WHERE fbclid IN (${part.map(() => "?").join(",")})`).all(...part);
+        const firstOf = {};
+        for (const v of vr) { bySid[v.session_id] = v; parent[v.session_id] = parent[v.session_id] || v.session_id;
+          if (firstOf[v.fbclid]) join(firstOf[v.fbclid], v.session_id); else firstOf[v.fbclid] = v.session_id; }
+      }
+      const members = {}; for (const sid of Object.keys(parent)) (members[find(sid)] || (members[find(sid)] = [])).push(sid);
+      for (const x of out) {
+        const root = parent[x.sessionId] ? find(x.sessionId) : x.sessionId;
+        x.personId = root;
+        x.samePerson = (members[root] || []).filter((sid) => sid !== x.sessionId).map((sid) => ({ sessionId: sid,
+          place: [bySid[sid].geo_city, bySid[sid].geo_region].filter(Boolean).join(", "), firstSeen: bySid[sid].first_seen }));
+      }
+    } catch (e) { for (const x of out) { x.personId = x.sessionId; x.samePerson = []; } }
     return { ok: true, tz, from, to, scope, team, hiddenTeam, truncated: clicks.length >= 5000, items: out };
   }
 

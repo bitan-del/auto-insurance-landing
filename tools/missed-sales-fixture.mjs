@@ -36,10 +36,14 @@ const sales = [
   { k: "d1", ad: "504", ago: 7.5 * DAY, ua: ANDROID },               // past Meta's 7 days -> too old
   { k: "t1", ad: "501", ago: 2 * DAY, ua: ANDROID, src: "rdp_test" },// our own test -> left out
   { k: "r1", ad: "501", ago: 2 * DAY, ua: ANDROID, rejected: true }, // rejected by the partner -> left out
+  { k: "e1", ad: "505", ago: 3.5 * DAY, ua: ANDROID },               // tapped ad 505; Meta filed its Lead on ad 506, same ad set -> counted
 ];
-const metaLife = { "501": 2, "502": 1 };
+const metaLife = { "501": 2, "502": 1, "506": 1 };
+// each ad's campaign and ad set (Meta's): 501, 505 and 506 share campaign 7001 and ad set 9501
+const CAMP = { "501": "7001", "502": "7002", "503": "7003", "504": "7004", "505": "7001", "506": "7001" };
+const ADSET = { "501": "9501", "505": "9501", "506": "9501", "502": "9502", "503": "9503", "504": "9504" };
 const s1Tap = now - 2 * DAY - 40000;
-const hourly = [{ ad_id: "501", ...ist(s1Tap) }];
+const hourly = [{ ad_id: "501", ...ist(s1Tap) }, { ad_id: "506", ...ist(now - 3.5 * DAY) }];
 
 // ---------------- fake Graph ----------------
 const calls = [];
@@ -51,12 +55,12 @@ const graph = http.createServer((req, res) => {
   if (p === "act_" + ACC) return j(200, { id: "act_" + ACC, account_id: ACC, name: "SRF", currency: "INR", timezone_name: TZ, account_status: 1 });
   if (p === "me/permissions") return j(200, { data: [{ permission: "ads_read", status: "granted" }] });
   if (p === `act_${ACC}/insights` && u.searchParams.get("date_preset") === "maximum")
-    return j(200, { data: Object.entries(metaLife).map(([ad, n]) => ({ ad_id: ad, ad_name: "Ad " + ad, actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: String(n) }, { action_type: "lead", value: String(n) }] })) });
+    return j(200, { data: Object.entries(metaLife).map(([ad, n]) => ({ ad_id: ad, ad_name: "Ad " + ad, campaign_id: CAMP[ad], adset_id: ADSET[ad], actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: String(n) }, { action_type: "lead", value: String(n) }] })) });
   if (p === `act_${ACC}/insights` && u.searchParams.get("breakdowns"))
-    return j(200, { data: hourly.map((h) => ({ ad_id: h.ad_id, date_start: h.day, date_stop: h.day, hourly_stats_aggregated_by_advertiser_time_zone: `${h.hour}:00:00 - ${h.hour}:59:59`,
+    return j(200, { data: hourly.map((h) => ({ ad_id: h.ad_id, ad_name: "Ad " + h.ad_id, campaign_id: CAMP[h.ad_id], adset_id: ADSET[h.ad_id], date_start: h.day, date_stop: h.day, hourly_stats_aggregated_by_advertiser_time_zone: `${h.hour}:00:00 - ${h.hour}:59:59`,
       spend: "100.00", actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: "1" }] })) });
   if (p === "" && u.searchParams.get("ids")) return j(200, Object.fromEntries(u.searchParams.get("ids").split(",").map((id) => [id, { id, name: (id === "7001" ? "Campaign " : "Ad ") + id }])));
-  if (/^50\d$/.test(p)) return j(200, { id: p, name: "Ad " + p, adset: { promoted_object: { pixel_id: PIXEL, custom_event_type: "INITIATED_CHECKOUT" }, id: "9" + p } });
+  if (/^50\d$/.test(p)) return j(200, { id: p, name: "Ad " + p, campaign_id: CAMP[p], adset_id: ADSET[p], adset: { promoted_object: { pixel_id: PIXEL, custom_event_type: "INITIATED_CHECKOUT" }, id: "9" + p } });
   return j(400, { error: { message: "Unsupported get request: " + p } });
 });
 await new Promise((r) => graph.listen(GPORT, r));
@@ -110,6 +114,8 @@ await t("each sale gets the right state", async () => {
   const want = { s1: "counted", s2: "ready", s3: "ready", b1: "unsure", b2: "unsure", c1: "opted_out", d1: "too_old" };
   for (const [k, st] of Object.entries(want)) assert.equal(stateOf(list, k), st, k);
   for (const k of ["s4", "t1", "r1"]) assert.equal(stateOf(list, k), undefined, k + " should be left out");
+  const e1 = list.items.find((x) => x.id === ids.e1.xid);
+  assert.equal(e1.state, "counted", "Meta's Lead on another ad of the same ad set counts"); assert.equal(e1.creditedAdName, "Ad 506");
   const s3 = list.items.find((x) => x.id === ids.s3.xid);
   assert.equal(s3.device, "iPhone"); assert.equal(s3.readyAt, null, "no waiting");
 });
@@ -219,6 +225,15 @@ await t("the four pages: a fast tap still sends fbc from the fbclid, and the bea
     o = await run("", "", { srf_fbclid: JSON.stringify({ f: "IwStoredClick123", t: Date.now() - 60000 }) });
     assert.match(o.went.searchParams.get("fbc") || "", /^fb\.1\.\d{13}\.IwStoredClick123$/, page + ": stored fbclid");
   }
+});
+await t("deep ledger: visitors who came in on the same ad click are one person", async () => {
+  db.prepare(`INSERT INTO visits (session_id, first_seen, last_seen, ip, ua, device, page, utm_source, fbclid, geo_city, geo_region)
+    VALUES ('nh_travel', ?, ?, '198.51.100.9', ?, 'mobile', '/compare-auto-insurance', 'facebook', 'IwAR_s2', 'Austin', 'Texas')`).run(new Date(now - DAY).toISOString(), new Date(now - DAY).toISOString(), ANDROID);
+  const r = await get("/api/admin/meta/ledger"); const x = r.items.find((i) => i.clickId === ids.s2.cid);
+  assert.equal(x.samePerson.length, 1); assert.equal(x.samePerson[0].place, "Austin, Texas");
+  assert.equal(x.personId, [ids.s2.sid, "nh_travel"].sort()[0]);
+  const other = r.items.find((i) => i.clickId === ids.s1.cid); assert.equal(other.samePerson.length, 0);
+  const sale = x.sales[0]; assert.equal(sale.meta, "sent");
 });
 await t("the send is in the change log", async () => {
   const c = await get("/api/admin/meta/changes"); assert.ok(c.items.some((x) => x.action === "send_missed_sales" && x.ok));

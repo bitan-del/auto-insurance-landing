@@ -396,7 +396,7 @@ window.missedDlg=async function(){
   var c=r.counts||{}, ready=c.ready||0, waiting=c.waiting||0;
   var rows=(r.items||[]).map(function(x){ var st=MISSED_STATE[x.state]||["",x.state];
     return '<tr><td>'+esc(missedWhen(x.at))+'</td><td>'+esc(x.place||"—")+'</td><td>'+esc(x.device)+'</td><td>'+esc(x.adName||x.ad)+'<div class="muted small">Meta '+x.metaLeads+' · ours '+x.ourSales+'</div></td>'+
-      '<td><span class="pill '+st[0]+'">'+esc(st[1])+'</span>'+(x.state==="waiting"&&x.readyAt?'<div class="muted small">ready '+esc(missedWhen(x.readyAt))+'</div>':'')+'</td></tr>'; }).join("");
+      '<td><span class="pill '+st[0]+'">'+esc(st[1])+'</span>'+(x.sentByUs&&x.state!=="sent"?' <span class="pill ok">Sent by us</span>':'')+(x.creditedAdName?'<div class="muted small">Meta put it on '+esc(x.creditedAdName)+'</div>':'')+(x.state==="waiting"&&x.readyAt?'<div class="muted small">ready '+esc(missedWhen(x.readyAt))+'</div>':'')+'</td></tr>'; }).join("");
   $("mbox").innerHTML='<h2>Send missed sales to Meta</h2>'+
     '<div class="muted">Facebook-ad sales from the last 7 days. A sale Meta didn\'t count is sent from our server as a Lead, dated when it happened, with the buyer\'s Facebook click id, IP, browser and the visitor id of their checkout. '+
     'iPhone sales wait 72 hours and others 24 hours first, because Meta can report them late and an early send could count a sale twice.</div>'+
