@@ -80,6 +80,8 @@ var $=function(id){return document.getElementById(id);};
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function ist(s){ if(!s) return "—"; var d=new Date(s); return isNaN(d)?"—":d.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",second:"2-digit"}); }
 var DATA=null, OPEN={};
+var FB_APPS={"350685531728":"Facebook for Android","6628568379":"Facebook for iPhone"};
+function appName(id){ return id?(FB_APPS[id]?FB_APPS[id]+" · "+id:id):""; }
 var META={counted:["ok","Meta counted"],sent:["ok","Sent by us"],ready:["bad","Meta missed"],waiting:["warn","Meta missed (waiting)"],unsure:["","Unclear"],opted_out:["","Opted out"],too_old:["","Over 7 days"]};
 function ymd(d){ return new Date(d.getTime()+5.5*3600000).toISOString().slice(0,10); }
 $("to").value=ymd(new Date()); $("from").value=ymd(new Date(Date.now()-6*86400000));
@@ -102,7 +104,7 @@ function kv(k,v,copy){ var t=v==null||v===""?"—":String(v);
 function detail(x){
   var h='<div class="kv"><h3>Ids</h3>'+kv("Our click id (s1 / sub1 / subid)",x.clickId,1)+kv("Visitor id (sent to Meta as external_id)",x.sessionId,1)+kv("fbclid (from the ad link)",x.fbclid,1)+
     kv("Landing link they arrived on",x.landingLink,1)+kv("fbc ("+(x.fbcFrom||"none")+")",x.fbc,1)+
-    kv("Inside the fbclid: browser id (brid)",(x.fbclidParts||{}).brid,1)+kv("Inside the fbclid: ad id",(x.fbclidParts||{}).adId,1)+kv("Inside the fbclid: Facebook app id",(x.fbclidParts||{}).appId,1)+
+    kv("Inside the fbclid: browser id (brid)",(x.fbclidParts||{}).brid,1)+kv("Inside the fbclid: adid (Facebook's own id, not the ad id above)",(x.fbclidParts||{}).adId,1)+kv("Inside the fbclid: app it was opened in",appName((x.fbclidParts||{}).appId),1)+
     kv("Inside the fbclid: aem",(x.fbclidParts||{}).aem)+kv("fbclid aem token",(x.fbclidParts||{}).aemToken,1)+kv("Everything inside the fbclid",Object.entries((x.fbclidParts||{}).parts||{}).map(function(e){return e[0]+"="+e[1];}).join("  "),1)+kv("fbp (Meta browser id)",x.fbp||"not stored for this page",x.fbp)+kv("Checkout sent to Meta",x.checkoutToMeta)+kv("Pixel",x.pixel||"site pixel");
   h+='<h3>Ad</h3>'+kv("Campaign",(x.campaignName?x.campaignName+" · ":"")+(x.campaignId||x.utm.campaign),1)+kv("Ad",(x.adName?x.adName+" · ":"")+(x.adId||x.utm.content),1)+
     kv("utm_source / medium",x.utm.source+(x.utm.medium?" / "+x.utm.medium:""))+kv("utm_term",x.utm.term)+kv("Source we gave the tap",x.source)+kv("Referrer",x.referrer);
