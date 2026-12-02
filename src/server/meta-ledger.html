@@ -89,7 +89,7 @@ function shown(){
   return DATA.items.filter(function(x){
     if(sold && !x.sales.length) return false;
     if(!q) return true;
-    return [x.clickId,x.sessionId,x.fbclid,x.fbc,x.fbp,x.ip,x.place,x.isp,x.adId,x.adName,x.campaignId,x.campaignName,x.ua].concat(x.sales.map(function(s){return s.partnerClickToken+" "+s.partnerConversionId;})).join(" ").toLowerCase().indexOf(q)>=0;
+    return [x.clickId,x.sessionId,x.fbclid,(x.fbclidParts||{}).brid,x.fbc,x.fbp,x.ip,x.place,x.isp,x.adId,x.adName,x.campaignId,x.campaignName,x.ua].concat(x.sales.map(function(s){return s.partnerClickToken+" "+s.partnerConversionId;})).join(" ").toLowerCase().indexOf(q)>=0;
   });
 }
 function saleCell(x){
@@ -101,7 +101,9 @@ function kv(k,v,copy){ var t=v==null||v===""?"—":String(v);
   return '<div><div class="k">'+esc(k)+'</div><div class="v"><span class="mono">'+esc(t)+'</span>'+(copy&&v?'<button class="cp" data-copy="'+esc(v)+'">Copy</button>':'')+'</div></div>'; }
 function detail(x){
   var h='<div class="kv"><h3>Ids</h3>'+kv("Our click id (s1 / sub1 / subid)",x.clickId,1)+kv("Visitor id (sent to Meta as external_id)",x.sessionId,1)+kv("fbclid (from the ad link)",x.fbclid,1)+
-    kv("fbc ("+(x.fbcFrom||"none")+")",x.fbc,1)+kv("fbp (Meta browser id)",x.fbp||"not stored for this page",x.fbp)+kv("Checkout sent to Meta",x.checkoutToMeta)+kv("Pixel",x.pixel||"site pixel");
+    kv("Landing link they arrived on",x.landingLink,1)+kv("fbc ("+(x.fbcFrom||"none")+")",x.fbc,1)+
+    kv("Inside the fbclid: browser id (brid)",(x.fbclidParts||{}).brid,1)+kv("Inside the fbclid: ad id",(x.fbclidParts||{}).adId,1)+kv("Inside the fbclid: Facebook app id",(x.fbclidParts||{}).appId,1)+
+    kv("Inside the fbclid: aem",(x.fbclidParts||{}).aem)+kv("fbclid aem token",(x.fbclidParts||{}).aemToken,1)+kv("fbp (Meta browser id)",x.fbp||"not stored for this page",x.fbp)+kv("Checkout sent to Meta",x.checkoutToMeta)+kv("Pixel",x.pixel||"site pixel");
   h+='<h3>Ad</h3>'+kv("Campaign",(x.campaignName?x.campaignName+" · ":"")+(x.campaignId||x.utm.campaign),1)+kv("Ad",(x.adName?x.adName+" · ":"")+(x.adId||x.utm.content),1)+
     kv("utm_source / medium",x.utm.source+(x.utm.medium?" / "+x.utm.medium:""))+kv("utm_term",x.utm.term)+kv("Source we gave the tap",x.source)+kv("Referrer",x.referrer);
   h+='<h3>Visit and tap</h3>'+kv("Landed (IST)",ist(x.landedAt))+kv("Tapped (IST)",ist(x.at))+kv("Tapped (US Eastern)",x.atEt)+kv("Seconds from landing to tap",x.secsToTap)+
@@ -148,13 +150,13 @@ $("go").onclick=load; $("scope").onchange=load; $("team").onchange=load;
 $("q").oninput=function(){ if(DATA) render(); }; $("sold").onchange=function(){ if(DATA) render(); };
 $("csv").onclick=function(){
   var list=shown(); if(!list.length) return;
-  var cols=[["tap_utc","at"],["tap_us_eastern","atEt"],["landed_utc","landedAt"],["secs_to_tap","secsToTap"],["click_id","clickId"],["visitor_id","sessionId"],["fbclid","fbclid"],["fbc","fbc"],["fbc_from","fbcFrom"],["fbp","fbp"],
+  var cols=[["tap_utc","at"],["tap_us_eastern","atEt"],["landed_utc","landedAt"],["secs_to_tap","secsToTap"],["click_id","clickId"],["visitor_id","sessionId"],["fbclid","fbclid"],["fbc","fbc"],["fbc_from","fbcFrom"],["landing_link","landingLink"],["fbclid_brid","_brid"],["fbclid_ad_id","_adid"],["fbclid_app_id","_appid"],["fbp","fbp"],
     ["checkout_to_meta","checkoutToMeta"],["campaign_id","campaignId"],["campaign","campaignName"],["ad_id","adId"],["ad","adName"],["age","age"],["landing_page","landingPage"],["place","place"],["country","country"],["ip","ip"],["network","ipType"],["isp","isp"],
     ["device","device"],["os","os"],["phone","brand"],["browser","browser"],["in_app","inApp"],["user_agent","ua"],["partner_link","partnerLink"]];
   var head=cols.map(function(c){return c[0];}).concat(["sale_at","sale_status","payout","partner_click_token","partner_conversion_id","meta"]);
   var q=function(v){ v=v==null?"":String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
   var lines=[head.join(",")].concat(list.map(function(x){ var s=x.sales[0]||{};
-    return cols.map(function(c){return q(x[c[1]]);}).concat([q(s.at),q(s.status),q(s.payout),q(s.partnerClickToken),q(s.partnerConversionId),q(s.meta)]).join(","); }));
+    var fp=x.fbclidParts||{}; x._brid=fp.brid||""; x._adid=fp.adId||""; x._appid=fp.appId||""; return cols.map(function(c){return q(x[c[1]]);}).concat([q(s.at),q(s.status),q(s.payout),q(s.partnerClickToken),q(s.partnerConversionId),q(s.meta)]).join(","); }));
   var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv"})); a.download="deep-ledger-"+$("from").value+"-to-"+$("to").value+".csv"; a.click();
 };
 load();

@@ -77,13 +77,17 @@ const post = (p, b) => fetch(B + p, { method: "POST", headers: { ...H, "Content-
 const db = new DatabaseSync(path.join(dataDir, "nutriherbs.db"));
 db.exec("PRAGMA busy_timeout = 5000");
 const ids = {};
+// a new-style fbclid like Facebook's (made up values): ad id, browser id and app id packed inside
+const adBuf = Buffer.alloc(8); adBuf.writeBigUInt64BE(120250000000000505n);
+const NEW_FBCLID = "Iw" + Buffer.concat([Buffer.from("extn\x03aem\x010\x00pdof\x05adid", "latin1"), adBuf, Buffer.from("Ubrid\x11TESTbrowserID12345\x06app_id\x101111222233334444\x00\x01", "latin1")])
+  .toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + "_aem_testAEMtoken";
 for (const s of sales) {
   const sale = now - s.ago, tap = s.k === "s1" ? s1Tap : sale - 40000, land = tap - 6000;
   const cid = "cc_" + s.k + crypto.randomBytes(3).toString("hex"), sid = "nh_" + s.k + "sid", xid = "cv_" + s.k;
   ids[s.k] = { cid, sid, xid, sale, land };
   db.prepare(`INSERT INTO visits (session_id, first_seen, last_seen, ip, ua, device, page, utm_source, utm_campaign, fbclid, geo_city, geo_region)
     VALUES (?, ?, ?, ?, ?, 'mobile', '/compare-auto-insurance', ?, '7001', ?, 'Columbus', 'Ohio')`)
-    .run(sid, new Date(land).toISOString(), new Date(tap).toISOString(), "203.0.113." + sales.indexOf(s), s.ua, s.src || "facebook", "IwAR_" + s.k);
+    .run(sid, new Date(land).toISOString(), new Date(tap).toISOString(), "203.0.113." + sales.indexOf(s), s.ua, s.src || "facebook", s.k === "b1" ? NEW_FBCLID : "IwAR_" + s.k);
   db.prepare(`INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id, utm_source, utm_campaign, utm_content, ip, ua, detail, capi_status)
     VALUES (?, ?, 'compare', 'auto', ?, ?, ?, '7001', ?, ?, ?, 'age 65+', ?)`)
     .run("oc_" + s.k, new Date(tap).toISOString(), cid, sid, s.src || "facebook", s.ad, "203.0.113." + sales.indexOf(s), s.ua, s.optOut ? "skipped" : "sent");
@@ -154,6 +158,8 @@ await t("deep ledger: every id, place and sale for each tap", async () => {
   assert.equal(x.sales.length, 1); assert.equal(x.sales[0].partnerClickToken, "TOK_s2"); assert.equal(x.sales[0].partnerConversionId, "s2");
   assert.equal(x.sales[0].meta, "sent"); assert.equal(x.sales[0].metaSentByUs, "resent"); assert.equal(x.sales[0].raw.cc, "US");
   assert.ok(x.partnerLink === "" || x.partnerLink.includes(ids.s2.cid));
+  assert.match(x.landingLink, /^https:\/\/smartratefind\.com\/compare-auto-insurance\?.*utm_content=501.*fbclid=IwAR_s2/);
+  assert.deepEqual(by("b1").fbclidParts, { adId: "120250000000000505", brid: "TESTbrowserID1234", appId: "1111222233334444", aem: "0", aemToken: "testAEMtoken" });
   assert.equal(by("r1").sales[0].status, "rejected");
   assert.equal(by("t1"), undefined, "test source hidden"); assert.ok(r.hiddenTeam >= 1);
   assert.equal(by("s4"), undefined, "outside the 7 days");

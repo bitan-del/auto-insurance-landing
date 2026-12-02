@@ -887,6 +887,25 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
      Not recorded (so not shown): which Meta ids the partner link itself carried on a /compare-auto-insurance tap, and
      the checkout event id of a repeat tap. Scope "meta" = taps with an fbclid, a Meta ad id or source meta. India and
      *test sources are the team and are hidden unless team=1. Days are the ad account's days (IST). */
+  /* What Facebook packs inside a newer fbclid ("IwZXh0bgNhZW0…"): after the 2-letter prefix it is base64url of
+     key/value pairs (keys in plain text, a length byte before string values; adid is 8 bytes). Seen 2026-12-02 on a
+     real ad click: ext, aem, pdof, adid, brid (Facebook's browser id), app_id (the Facebook app it was opened in).
+     The c[0] and h tokens of Facebook's l.facebook.com redirect never reach this site, only the link inside it. */
+  function decodeFbclid(fbclid) {
+    const out = {};
+    const body = String(fbclid || "").split("_aem_")[0];
+    if (body.length < 12) return out;
+    let b;
+    try { b = Buffer.from(body.slice(2).replace(/-/g, "+").replace(/_/g, "/"), "base64"); } catch { return out; }
+    const s = b.toString("latin1");
+    const str = (key) => { const i = s.indexOf(key); if (i < 0) return ""; const n = s.charCodeAt(i + key.length); const v = s.substr(i + key.length + 1, n);
+      return n > 0 && n < 64 && /^[\x20-\x7e]+$/.test(v) ? v : ""; };
+    const i = s.indexOf("adid");
+    if (i >= 0 && i + 12 <= b.length) { try { out.adId = b.readBigUInt64BE(i + 4).toString(); } catch {} }
+    for (const k of ["brid", "app_id", "aem"]) { const v = str(k); if (v) out[k === "app_id" ? "appId" : k] = v; }
+    if (/_aem_/.test(String(fbclid))) out.aemToken = String(fbclid).split("_aem_")[1] || "";
+    return out;
+  }
   const nameCache = new Map();
   async function names(ids) {
     const want = [...new Set(ids.filter((x) => isId(x) && !nameCache.has(x)))];
@@ -941,6 +960,11 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         utm: { source: r.utm_source || r.vsrc || "", medium: r.vmed || "", campaign: r.utm_campaign || r.vcamp || "", content: r.utm_content || r.vcontent || "", term: r.vterm || "" },
         campaignId: isId(r.utm_campaign) ? r.utm_campaign : "", campaignName: nm(r.utm_campaign), adId: isId(r.utm_content) ? r.utm_content : "", adName: nm(r.utm_content),
         source: r.source || "",
+        landingLink: (() => { try { const u = new URL("https://smartratefind.com" + (r.vpage || r.landing || "/"));
+          const set = (k, v) => { if (v) u.searchParams.set(k, v); };
+          set("utm_medium", r.vmed); set("utm_source", r.vsrc || r.utm_source); set("utm_content", r.vcontent || r.utm_content); set("utm_term", r.vterm);
+          set("utm_campaign", r.vcamp || r.utm_campaign); set("fbclid", r.fbclid); return u.toString(); } catch { return ""; } })(),
+        fbclidParts: decodeFbclid(r.fbclid),
         fbclid: r.fbclid || "", fbc: r.fbc || fbcBuilt, fbcFrom: r.fbc ? "browser cookie (stored)" : fbcBuilt ? "rebuilt from fbclid + landing time" : "",
         fbp: r.fbp || "", pixel: r.pixel || "", checkoutToMeta: r.capi_status || "",
         place: [r.geo_city, r.geo_region].filter(Boolean).join(", "), country: r.geo_country || "", ip: r.ip || "", ipType: r.ip_type || "", isp: r.isp || "", ipOrg: r.ip_org || "",
