@@ -55,6 +55,7 @@ const graph = http.createServer((req, res) => {
   if (p === `act_${ACC}/insights` && u.searchParams.get("breakdowns"))
     return j(200, { data: hourly.map((h) => ({ ad_id: h.ad_id, date_start: h.day, date_stop: h.day, hourly_stats_aggregated_by_advertiser_time_zone: `${h.hour}:00:00 - ${h.hour}:59:59`,
       actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: "1" }] })) });
+  if (p === "" && u.searchParams.get("ids")) return j(200, Object.fromEntries(u.searchParams.get("ids").split(",").map((id) => [id, { id, name: (id === "7001" ? "Campaign " : "Ad ") + id }])));
   if (/^50\d$/.test(p)) return j(200, { id: p, name: "Ad " + p, adset: { promoted_object: { pixel_id: PIXEL, custom_event_type: "INITIATED_CHECKOUT" }, id: "9" + p } });
   return j(400, { error: { message: "Unsupported get request: " + p } });
 });
@@ -87,7 +88,8 @@ for (const s of sales) {
     VALUES (?, ?, 'compare', 'auto', ?, ?, ?, '7001', ?, ?, ?, 'age 65+', ?)`)
     .run("oc_" + s.k, new Date(tap).toISOString(), cid, sid, s.src || "facebook", s.ad, "203.0.113." + sales.indexOf(s), s.ua, s.optOut ? "skipped" : "sent");
   db.prepare(`INSERT INTO ins_conversions (id, at, dedupe, click_id, network_click_id, status, payout, currency, offer, raw, ip)
-    VALUES (?, ?, ?, ?, '', ?, 22, 'USD', '1331', '{}', 'spunkstats-api')`).run(xid, new Date(sale).toISOString(), "spk:" + s.k, cid, s.rejected ? "rejected" : "approved");
+    VALUES (?, ?, ?, ?, ?, ?, 22, 'USD', '1331', ?, 'spunkstats-api')`).run(xid, new Date(sale).toISOString(), "spk:" + s.k, cid, "TOK_" + s.k, s.rejected ? "rejected" : "approved",
+    JSON.stringify({ id: s.k, clickid: "TOK_" + s.k, subid: cid, cc: "US" }));
 }
 
 let passed = 0, failed = 0;
@@ -136,6 +138,28 @@ await t("the send is in the change log", async () => {
 });
 await t("panel page has the button", async () => { const h = await (await fetch(B + "/admin/meta", { headers: H })).text(); assert.ok(h.includes("missedDlg()")); });
 
+await t("deep ledger: page needs login and has its link", async () => {
+  assert.equal((await fetch(B + "/admin/meta/ledger", { redirect: "manual" })).status, 302);
+  assert.equal((await fetch(B + "/api/admin/meta/ledger")).status, 401);
+  const h = await (await fetch(B + "/admin/meta/ledger", { headers: H })).text(); assert.ok(h.includes("Deep ledger") && h.includes("FERUM AI"));
+  const m = await (await fetch(B + "/admin/meta", { headers: H })).text(); assert.ok(m.includes('href="/admin/meta/ledger"'));
+});
+await t("deep ledger: every id, place and sale for each tap", async () => {
+  const r = await get("/api/admin/meta/ledger"); assert.ok(r.ok, r.error);
+  const by = (k) => r.items.find((x) => x.clickId === ids[k].cid);
+  const x = by("s2"); assert.ok(x, "s2 tap listed");
+  assert.equal(x.fbclid, "IwAR_s2"); assert.equal(x.fbc, "fb.1." + ids.s2.land + ".IwAR_s2"); assert.match(x.fbcFrom, /rebuilt/);
+  assert.equal(x.sessionId, ids.s2.sid); assert.equal(x.place, "Columbus, Ohio"); assert.equal(x.ip, "203.0.113.1");
+  assert.equal(x.adId, "501"); assert.equal(x.adName, "Ad 501"); assert.equal(x.campaignName, "Campaign 7001"); assert.equal(x.inApp, "Facebook app");
+  assert.equal(x.sales.length, 1); assert.equal(x.sales[0].partnerClickToken, "TOK_s2"); assert.equal(x.sales[0].partnerConversionId, "s2");
+  assert.equal(x.sales[0].meta, "sent"); assert.equal(x.sales[0].metaSentByUs, "resent"); assert.equal(x.sales[0].raw.cc, "US");
+  assert.ok(x.partnerLink === "" || x.partnerLink.includes(ids.s2.cid));
+  assert.equal(by("r1").sales[0].status, "rejected");
+  assert.equal(by("t1"), undefined, "test source hidden"); assert.ok(r.hiddenTeam >= 1);
+  assert.equal(by("s4"), undefined, "outside the 7 days");
+  const all = await get("/api/admin/meta/ledger?team=1"); assert.ok(all.items.some((y) => y.clickId === ids.t1.cid));
+  const wide = await get("/api/admin/meta/ledger?from=2020-01-01&to=2020-01-02"); assert.equal(wide.items.length, 0);
+});
 if (process.argv.includes("--serve")) { db.prepare("UPDATE ins_conversions SET capi_lead = NULL WHERE id = ?").run(ids.s2.xid); console.log(`serving ${B}/admin/meta (admin / ${KEY}); Ctrl-C to stop`); await new Promise(() => {}); }
 srv.kill(); graph.close();
 if (failed) console.log(log.split("\n").filter((l) => /error|fail|meta-manage/i.test(l)).slice(-20).join("\n"));

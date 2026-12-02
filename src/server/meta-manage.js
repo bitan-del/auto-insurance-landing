@@ -753,6 +753,9 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
   let PAGE = "";
   try { PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "meta-manage.html"), "utf8"), "meta"); }
   catch (e) { console.error("[meta-manage] page missing:", e.message); }
+  let LEDGER_PAGE = "";
+  try { LEDGER_PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "meta-ledger.html"), "utf8"), "meta"); }
+  catch (e) { console.error("[meta-manage] ledger page missing:", e.message); }
 
   /* ---- Sales Meta didn't count: send them to Meta from here (owner, 2026-12-02: "create a button if I click that
      all the data gets passed to meta that haven't synced") ----
@@ -875,6 +878,81 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     return { ok: true, sent: done.filter((d) => d.ok).length, failed: done.filter((d) => !d.ok).length, items: done };
   }
 
+  /* ---- Deep ledger (owner, 2026-12-02: "a panel where the entire click id, fbclid, ctoken, location, everything is
+     visible for users who have clicked on the ad and gone to the partner site") ----
+     One row per tap that went out to the partner (ins_offer_clicks), joined to the visit it came from (visits: fbclid,
+     landing time, place, network, device) and to the partner's conversion for that tap (ins_conversions from the
+     Spunkstats sync: their click token = clickid, conversion id, status, payout, raw report). fbc is the stored cookie
+     when we kept one, otherwise rebuilt from the landing fbclid the way the checkout and the missed-sales send do.
+     Not recorded (so not shown): which Meta ids the partner link itself carried on a /compare-auto-insurance tap, and
+     the checkout event id of a repeat tap. Scope "meta" = taps with an fbclid, a Meta ad id or source meta. India and
+     *test sources are the team and are hidden unless team=1. Days are the ad account's days (IST). */
+  const nameCache = new Map();
+  async function names(ids) {
+    const want = [...new Set(ids.filter((x) => isId(x) && !nameCache.has(x)))];
+    for (let i = 0; i < want.length; i += 50) {
+      try { const r = await call("GET", "", { ids: want.slice(i, i + 50).join(","), fields: "name" });
+        for (const [id, o] of Object.entries(r || {})) nameCache.set(id, (o && o.name) || ""); } catch { for (const id of want.slice(i, i + 50)) nameCache.set(id, ""); }
+    }
+    return (id) => nameCache.get(String(id || "")) || "";
+  }
+  async function ledger(q) {
+    if (!db) throw new MetaError("No database.");
+    let tz = "Asia/Kolkata"; try { tz = (await account()).timezone_name || tz; } catch {}
+    const YMD = /^\d{4}-\d{2}-\d{2}$/;
+    const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+    let to = YMD.test(q.get("to") || "") ? q.get("to") : dayOf(Date.now());
+    let from = YMD.test(q.get("from") || "") ? q.get("from") : dayOf(Date.now() - 6 * DAY);
+    if (from > to) [from, to] = [to, from];
+    if (Date.parse(to) - Date.parse(from) > 92 * DAY) throw new MetaError("Pick 3 months or less.");
+    const lo = new Date(tzHourStart(tz, from, 0)).toISOString(), hi = new Date(tzHourStart(tz, to, 0) + DAY).toISOString();
+    const scope = q.get("scope") === "all" ? "all" : "meta", team = q.get("team") === "1";
+    const clicks = db.prepare(`SELECT c.id, c.created_at, c.offer_id, c.click_id, c.session_id, c.utm_source, c.utm_campaign, c.utm_content, c.ip, c.ua,
+        c.detail, c.source, c.capi_status, c.partner_link, c.partner_url, c.landing, c.pixel, c.fbp, c.fbc,
+        v.first_seen, v.page vpage, v.referrer, v.fbclid, v.utm_source vsrc, v.utm_medium vmed, v.utm_campaign vcamp, v.utm_content vcontent, v.utm_term vterm,
+        v.geo_city, v.geo_region, v.geo_country, v.ip_type, v.isp, v.ip_org, v.os, v.brand, v.model, v.browser, v.screen, v.device, v.pageviews, v.max_scroll
+      FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id
+      WHERE c.created_at >= ? AND c.created_at < ? ORDER BY c.created_at DESC LIMIT 5000`).all(lo, hi);
+    const isTeam = (r) => /india/i.test(String(r.geo_country || "")) || String(r.geo_country || "").toUpperCase() === "IN" || /test$/i.test(String(r.utm_source || r.vsrc || ""));
+    const fromMeta = (r) => !!r.fbclid || isId(r.utm_content) || r.source === "meta" || /facebook|instagram|^fb$|^ig$|meta/i.test(String(r.vsrc || ""));
+    let rows = clicks.filter((r) => (scope === "all" || fromMeta(r)) && (team || !isTeam(r)));
+    const hiddenTeam = clicks.filter((r) => (scope === "all" || fromMeta(r)) && isTeam(r)).length;
+    // the partner's conversions for these taps
+    const conv = {};
+    const qConv = db.prepare("SELECT id, at, dedupe, network_click_id, status, payout, currency, offer, raw, capi_lead FROM ins_conversions WHERE click_id = ? ORDER BY at");
+    for (const r of rows) { if (!r.click_id || conv[r.click_id]) continue; try { const c = qConv.all(r.click_id); if (c.length) conv[r.click_id] = c; } catch {} }
+    // whether Meta counted each sale (last 7 days only; needs Meta)
+    let metaState = {};
+    if (Object.keys(conv).length) { try { const m = await missedSales(); for (const x of m.items) metaState[x.id] = x.state; } catch {} }
+    const nm = await names(rows.flatMap((r) => [r.utm_content, r.utm_campaign]));
+    const etFmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const out = rows.map((r) => {
+      const fbcBuilt = !r.fbc && r.fbclid ? "fb.1." + (Date.parse(r.first_seen) || Date.parse(r.created_at)) + "." + r.fbclid : "";
+      const sales = (conv[r.click_id] || []).map((c) => { let raw = {}; try { raw = JSON.parse(c.raw || "{}"); } catch {}
+        return { id: c.id, at: c.at, status: c.status, payout: Number(c.payout) || 0, currency: c.currency || "USD", offer: c.offer || "",
+          partnerConversionId: String(c.dedupe || "").replace(/^spk:/, ""), partnerClickToken: c.network_click_id || raw.clickid || "",
+          via: String(c.dedupe || "").startsWith("spk:") ? "Spunkstats sync" : "postback", metaSentByUs: c.capi_lead || "", meta: metaState[c.id] || "", raw }; });
+      let partnerLink = r.partner_url || "";
+      try { if (partnerLink && r.click_id) { const u = new URL(partnerLink); for (const k of ["s1", "sub1", "subid"]) u.searchParams.set(k, r.click_id); partnerLink = u.toString(); } } catch {}
+      return {
+        at: r.created_at, atEt: etFmt.format(new Date(r.created_at)), landedAt: r.first_seen || "", secsToTap: r.first_seen ? Math.round((Date.parse(r.created_at) - Date.parse(r.first_seen)) / 1000) : null,
+        clickId: r.click_id || "", sessionId: r.session_id || "", offer: r.offer_id || "", age: String(r.detail || "").replace(/^age /, ""), detail: r.detail || "",
+        landingPage: r.landing || r.vpage || "", referrer: r.referrer || "",
+        utm: { source: r.utm_source || r.vsrc || "", medium: r.vmed || "", campaign: r.utm_campaign || r.vcamp || "", content: r.utm_content || r.vcontent || "", term: r.vterm || "" },
+        campaignId: isId(r.utm_campaign) ? r.utm_campaign : "", campaignName: nm(r.utm_campaign), adId: isId(r.utm_content) ? r.utm_content : "", adName: nm(r.utm_content),
+        source: r.source || "",
+        fbclid: r.fbclid || "", fbc: r.fbc || fbcBuilt, fbcFrom: r.fbc ? "browser cookie (stored)" : fbcBuilt ? "rebuilt from fbclid + landing time" : "",
+        fbp: r.fbp || "", pixel: r.pixel || "", checkoutToMeta: r.capi_status || "",
+        place: [r.geo_city, r.geo_region].filter(Boolean).join(", "), country: r.geo_country || "", ip: r.ip || "", ipType: r.ip_type || "", isp: r.isp || "", ipOrg: r.ip_org || "",
+        device: r.device || "", os: r.os || "", brand: [r.brand, r.model].filter(Boolean).join(" "), browser: r.browser || "", screen: r.screen || "", ua: r.ua || "",
+        inApp: /FBAN|FBAV|FB_IAB|Instagram/i.test(String(r.ua || "")) ? (/Instagram/i.test(String(r.ua)) ? "Instagram app" : "Facebook app") : "",
+        pageviews: r.pageviews || 0, scroll: r.max_scroll || 0,
+        partnerLinkTag: r.partner_link || "", partnerLink, sales,
+      };
+    });
+    return { ok: true, tz, from, to, scope, team, hiddenTeam, truncated: clicks.length >= 5000, items: out };
+  }
+
   async function readJson(req) {
     return new Promise((resolve) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 2e6) req.destroy(); }); req.on("end", () => { try { resolve(d ? JSON.parse(d) : {}); } catch { resolve({}); } }); req.on("error", () => resolve({})); });
   }
@@ -888,6 +966,12 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       res.end(PAGE); return true;
     }
+    if (pathname === "/admin/meta/ledger" || pathname === "/admin/meta/ledger/") {
+      if (method !== "GET") return false;
+      if (!isAuthed(req)) { res.writeHead(302, { Location: "/admin/login" }); res.end(); return true; }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+      res.end(LEDGER_PAGE); return true;
+    }
     if (!pathname.startsWith("/api/admin/meta/")) return false;
     if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
     const q = new URLSearchParams(qs || "");
@@ -898,6 +982,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       if (method === "GET" && route === "assets") return ok({ ok: true, ...(await assets()) }), true;
       if (method === "GET" && route === "list") return ok({ ok: true, items: await list(q.get("level") || "campaigns", q.get("parent") || "", q.get("preset") || "last_7d", q.get("since") || "", q.get("until") || "") }), true;
       if (method === "GET" && route === "hourly") return ok(await hourly(q)), true;
+      if (method === "GET" && route === "ledger") return ok(await ledger(q)), true;
       if (method === "GET" && route === "missed-sales") { const m = await missedSales(); delete m.rows; return ok(m), true; }
       if (method === "GET" && route === "regions") return ok({ ok: true, items: await searchRegions(q.get("q") || "") }), true;
       if (method === "GET" && route === "changes") {

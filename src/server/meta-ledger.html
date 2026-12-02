@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Deep ledger — Ferum AI</title>
+<style>
+  :root{--ink:#0c0c0d;--muted:#6b6b75;--line:#ebebee;--bg:#f7f7f8;--card:#fff;--go:#1d7a44;--go-bg:#e8f5ee;--warn:#9a5b00;--warn-bg:#fff6e5;--bad:#b42318;--bad-bg:#fdecea;--blue:#1f5eff;--blue-bg:#f1f5ff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  main{max-width:1400px;margin:0 auto;padding:24px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:16px}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap} .sp{flex:1}
+  h1{font-size:1.35rem;margin:2px 0} .muted{color:var(--muted)} .small{font-size:.8rem}
+  .crumbs{display:flex;gap:6px;align-items:center;font-weight:600;font-size:.8rem} .crumbs a{color:var(--blue);text-decoration:none} .crumbs .sep{color:#b4b4bb}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:.72rem;font-weight:700;background:#f1f1f3;color:#52525b;white-space:nowrap}
+  .pill.ok{background:var(--go-bg);color:var(--go)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.blue{background:var(--blue-bg);color:var(--blue)}
+  button,.btn{font:inherit;font-weight:600;font-size:.85rem;border:1px solid #dfdfe4;background:#fff;color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+  button:hover{background:#f6f6f7} button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  select,input{font:inherit;border:1px solid #dfdfe4;border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink)}
+  label.chk{display:inline-flex;gap:6px;align-items:center;font-size:.85rem;font-weight:600}
+  .strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:16px}
+  .strip div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+  .strip b{display:block;font-size:1.15rem} .strip span{font-size:.72rem;color:var(--muted);font-weight:600}
+  @media (max-width:900px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.83rem}
+  th{text-align:left;font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafafb}
+  td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr.r{cursor:pointer} tr.r:hover td{background:#fafafb} tr.r.open td{background:#f4f6ff}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;word-break:break-all}
+  .clip{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+  td.det{background:#fbfbfc;padding:16px 18px}
+  .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px 22px}
+  .kv h3{grid-column:1/-1;margin:6px 0 -6px;font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .kv .k{font-size:.72rem;color:var(--muted);font-weight:600}
+  .kv .v{display:flex;gap:6px;align-items:flex-start}
+  .kv .v .mono{flex:1;min-width:0}
+  .cp{padding:1px 7px;font-size:.7rem;border-radius:6px;flex:none}
+  .empty{padding:30px;text-align:center;color:var(--muted)}
+  .banner{padding:12px 14px;border-radius:12px;margin:12px 0;font-size:.88rem} .banner.bad{background:var(--bad-bg);color:var(--bad)} .banner.warn{background:var(--warn-bg);color:#6b4100}
+</style>
+</head>
+<body>
+<!--FERUM_HEADER-->
+<main>
+  <div class="card">
+    <div class="row">
+      <div>
+        <div class="crumbs"><a href="/admin/meta">Meta Ads</a><span class="sep">›</span><span>Deep ledger</span></div>
+        <h1>Deep ledger</h1>
+        <div class="muted small">Every tap that went to the partner site: our click id, Facebook click id, partner click token, place, network, device and the sale. Click a row for everything.</div>
+      </div>
+      <div class="sp"></div>
+      <a class="btn" href="/admin/meta" style="text-decoration:none">Back to Meta Ads</a>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <label class="small muted" for="from">From</label><input type="date" id="from">
+      <label class="small muted" for="to">To</label><input type="date" id="to">
+      <select id="scope"><option value="meta">From Meta ads</option><option value="all">All partner taps</option></select>
+      <label class="chk"><input type="checkbox" id="sold"> Sales only</label>
+      <label class="chk"><input type="checkbox" id="team"> Show team (India, *test)</label>
+      <input type="search" id="q" placeholder="Search click id, fbclid, IP, place, ad…" style="flex:1;min-width:220px">
+      <button class="primary" id="go">Load</button>
+      <button id="csv">Download CSV</button>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div id="msg"></div>
+  </div>
+  <div class="card" style="padding:0">
+    <div class="tablewrap"><table>
+      <thead><tr><th>Tap (IST)</th><th>US time</th><th>Place</th><th>Device</th><th>Ad</th><th>Age</th><th>Our click id</th><th>fbclid</th><th>Partner token</th><th>Sale</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="10" class="empty">Loading…</td></tr></tbody>
+    </table></div>
+  </div>
+</main>
+<script>
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function ist(s){ if(!s) return "—"; var d=new Date(s); return isNaN(d)?"—":d.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",second:"2-digit"}); }
+var DATA=null, OPEN={};
+var META={counted:["ok","Meta counted"],sent:["ok","Sent by us"],ready:["bad","Meta missed"],waiting:["warn","Meta missed (waiting)"],unsure:["","Unclear"],opted_out:["","Opted out"],too_old:["","Over 7 days"]};
+function ymd(d){ return new Date(d.getTime()+5.5*3600000).toISOString().slice(0,10); }
+$("to").value=ymd(new Date()); $("from").value=ymd(new Date(Date.now()-6*86400000));
+function shown(){
+  if(!DATA) return [];
+  var q=$("q").value.trim().toLowerCase(), sold=$("sold").checked;
+  return DATA.items.filter(function(x){
+    if(sold && !x.sales.length) return false;
+    if(!q) return true;
+    return [x.clickId,x.sessionId,x.fbclid,x.fbc,x.fbp,x.ip,x.place,x.isp,x.adId,x.adName,x.campaignId,x.campaignName,x.ua].concat(x.sales.map(function(s){return s.partnerClickToken+" "+s.partnerConversionId;})).join(" ").toLowerCase().indexOf(q)>=0;
+  });
+}
+function saleCell(x){
+  if(!x.sales.length) return '<span class="muted">—</span>';
+  return x.sales.map(function(s){ var m=META[s.meta];
+    return '<span class="pill '+(s.status==="rejected"?"bad":"ok")+'">'+esc(s.status)+' $'+s.payout+'</span>'+(m?' <span class="pill '+m[0]+'">'+esc(m[1])+'</span>':''); }).join("<br>");
+}
+function kv(k,v,copy){ var t=v==null||v===""?"—":String(v);
+  return '<div><div class="k">'+esc(k)+'</div><div class="v"><span class="mono">'+esc(t)+'</span>'+(copy&&v?'<button class="cp" data-copy="'+esc(v)+'">Copy</button>':'')+'</div></div>'; }
+function detail(x){
+  var h='<div class="kv"><h3>Ids</h3>'+kv("Our click id (s1 / sub1 / subid)",x.clickId,1)+kv("Visitor id (sent to Meta as external_id)",x.sessionId,1)+kv("fbclid (from the ad link)",x.fbclid,1)+
+    kv("fbc ("+(x.fbcFrom||"none")+")",x.fbc,1)+kv("fbp (Meta browser id)",x.fbp||"not stored for this page",x.fbp)+kv("Checkout sent to Meta",x.checkoutToMeta)+kv("Pixel",x.pixel||"site pixel");
+  h+='<h3>Ad</h3>'+kv("Campaign",(x.campaignName?x.campaignName+" · ":"")+(x.campaignId||x.utm.campaign),1)+kv("Ad",(x.adName?x.adName+" · ":"")+(x.adId||x.utm.content),1)+
+    kv("utm_source / medium",x.utm.source+(x.utm.medium?" / "+x.utm.medium:""))+kv("utm_term",x.utm.term)+kv("Source we gave the tap",x.source)+kv("Referrer",x.referrer);
+  h+='<h3>Visit and tap</h3>'+kv("Landed (IST)",ist(x.landedAt))+kv("Tapped (IST)",ist(x.at))+kv("Tapped (US Eastern)",x.atEt)+kv("Seconds from landing to tap",x.secsToTap)+
+    kv("Landing page",x.landingPage)+kv("Age picked",x.age||x.detail)+kv("Pages viewed / scroll",x.pageviews+" / "+x.scroll+"%")+kv("Partner link (a = FB, b = WhatsApp)",x.partnerLinkTag)+kv("Partner link sent (s1/sub1/subid = our click id)",x.partnerLink,1);
+  h+='<h3>Location and network</h3>'+kv("Place",x.place)+kv("Country",x.country)+kv("IP address",x.ip,1)+kv("Network type",x.ipType)+kv("ISP / organisation",[x.isp,x.ipOrg].filter(Boolean).join(" · "));
+  h+='<h3>Device</h3>'+kv("Device",x.device)+kv("OS",x.os)+kv("Phone",x.brand)+kv("Browser",x.browser+(x.inApp?" ("+x.inApp+")":""))+kv("Screen",x.screen)+kv("User agent",x.ua,1);
+  x.sales.forEach(function(s,i){ var m=META[s.meta];
+    h+='<h3>Sale'+(x.sales.length>1?" "+(i+1):"")+'</h3>'+kv("Sale time (IST)",ist(s.at))+kv("Status / payout",s.status+" · $"+s.payout+" "+s.currency)+kv("Offer",s.offer)+
+      kv("Partner click token (Spunkstats clickid)",s.partnerClickToken,1)+kv("Partner conversion id",s.partnerConversionId,1)+kv("Came in by",s.via)+
+      kv("Meta",m?m[1]:"not checked (over 7 days or no ad)")+kv("Sent to Meta by us",s.metaSentByUs||"no")+kv("Partner's full report",JSON.stringify(s.raw),1); });
+  return h+'</div>';
+}
+function render(){
+  var list=shown();
+  var sales=list.filter(function(x){return x.sales.some(function(s){return s.status!=="rejected";});}).length, fb=list.filter(function(x){return x.fbclid;}).length,
+      ppl=new Set(list.map(function(x){return x.sessionId;})).size, missed=list.filter(function(x){return x.sales.some(function(s){return s.meta==="ready"||s.meta==="waiting";});}).length,
+      iph=list.filter(function(x){return /iPhone|iPad/.test(x.ua);}).length;
+  $("strip").innerHTML='<div><b>'+list.length+'</b><span>Taps to partner</span></div><div><b>'+ppl+'</b><span>People</span></div><div><b>'+fb+'</b><span>With fbclid</span></div><div><b>'+iph+'</b><span>iPhone taps</span></div><div><b>'+sales+'</b><span>Sales</span></div><div><b>'+missed+'</b><span>Sales Meta missed</span></div>';
+  $("msg").innerHTML=(DATA.hiddenTeam&&!DATA.team?'<div class="muted small" style="margin-top:10px">'+DATA.hiddenTeam+' team tap'+(DATA.hiddenTeam>1?'s':'')+' hidden (India or a *test source).</div>':'')+(DATA.truncated?'<div class="banner warn">Showing the newest 5,000 taps. Pick a shorter range for the rest.</div>':'');
+  if(!list.length){ $("rows").innerHTML='<tr><td colspan="10" class="empty">No taps match.</td></tr>'; return; }
+  $("rows").innerHTML=list.map(function(x,i){ var open=OPEN[x.clickId+x.at];
+    return '<tr class="r'+(open?' open':'')+'" data-k="'+esc(x.clickId+x.at)+'"><td>'+esc(ist(x.at))+'</td><td class="muted">'+esc(x.atEt)+'</td><td>'+esc(x.place||"—")+'<div class="muted small mono">'+esc(x.ip)+'</div></td>'+
+      '<td>'+esc(x.os||x.device||"—")+'<div class="muted small">'+esc(x.inApp||x.browser)+'</div></td><td><span class="clip" title="'+esc(x.adName)+'">'+esc(x.adName||x.adId||"—")+'</span><div class="muted small mono">'+esc(x.adId)+'</div></td>'+
+      '<td>'+esc(x.age||"—")+'</td><td class="mono">'+esc(x.clickId)+'</td><td><span class="mono clip" title="'+esc(x.fbclid)+'">'+esc(x.fbclid||"—")+'</span></td>'+
+      '<td class="mono">'+esc(x.sales.map(function(s){return s.partnerClickToken;}).filter(Boolean).join(", ")||"—")+'</td><td>'+saleCell(x)+'</td></tr>'+
+      (open?'<tr><td colspan="10" class="det">'+detail(x)+'</td></tr>':''); }).join("");
+}
+$("rows").addEventListener("click",function(e){
+  var c=e.target.closest("[data-copy]");
+  if(c){ e.stopPropagation(); var t=c.getAttribute("data-copy"); try{ navigator.clipboard.writeText(t).then(function(){c.textContent="Copied";setTimeout(function(){c.textContent="Copy";},1500);}); }catch(err){} return; }
+  if(e.target.closest("td.det")) return;
+  var r=e.target.closest("tr.r"); if(!r) return; var k=r.getAttribute("data-k"); OPEN[k]=!OPEN[k]; render();
+});
+async function load(){
+  $("rows").innerHTML='<tr><td colspan="10" class="empty">Loading…</td></tr>';
+  try{
+    var r=await fetch("/api/admin/meta/ledger?from="+$("from").value+"&to="+$("to").value+"&scope="+$("scope").value+"&team="+($("team").checked?1:0),{credentials:"same-origin"});
+    if(r.status===401){ location.href="/admin/login"; return; }
+    var j=await r.json(); if(!j.ok) throw new Error(j.error||"Failed");
+    DATA=j; render();
+  }catch(e){ $("rows").innerHTML='<tr><td colspan="10" class="empty">'+esc(e.message)+'</td></tr>'; }
+}
+$("go").onclick=load; $("scope").onchange=load; $("team").onchange=load;
+$("q").oninput=function(){ if(DATA) render(); }; $("sold").onchange=function(){ if(DATA) render(); };
+$("csv").onclick=function(){
+  var list=shown(); if(!list.length) return;
+  var cols=[["tap_utc","at"],["tap_us_eastern","atEt"],["landed_utc","landedAt"],["secs_to_tap","secsToTap"],["click_id","clickId"],["visitor_id","sessionId"],["fbclid","fbclid"],["fbc","fbc"],["fbc_from","fbcFrom"],["fbp","fbp"],
+    ["checkout_to_meta","checkoutToMeta"],["campaign_id","campaignId"],["campaign","campaignName"],["ad_id","adId"],["ad","adName"],["age","age"],["landing_page","landingPage"],["place","place"],["country","country"],["ip","ip"],["network","ipType"],["isp","isp"],
+    ["device","device"],["os","os"],["phone","brand"],["browser","browser"],["in_app","inApp"],["user_agent","ua"],["partner_link","partnerLink"]];
+  var head=cols.map(function(c){return c[0];}).concat(["sale_at","sale_status","payout","partner_click_token","partner_conversion_id","meta"]);
+  var q=function(v){ v=v==null?"":String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  var lines=[head.join(",")].concat(list.map(function(x){ var s=x.sales[0]||{};
+    return cols.map(function(c){return q(x[c[1]]);}).concat([q(s.at),q(s.status),q(s.payout),q(s.partnerClickToken),q(s.partnerConversionId),q(s.meta)]).join(","); }));
+  var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/csv"})); a.download="deep-ledger-"+$("from").value+"-to-"+$("to").value+".csv"; a.click();
+};
+load();
+</script>
+</body>
+</html>
