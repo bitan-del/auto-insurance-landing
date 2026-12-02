@@ -27613,6 +27613,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .hm-step.hero .b-lbl,.hm-step.hero .b-sub{color:rgba(255,255,255,.72)}
   .hm-step.hero .ah-d.up{color:#7ee2a0}.hm-step.hero .ah-d.down{color:#ff9b97}.hm-step.hero .ah-d{color:#fff}
   .hm-step.money .hm-n{color:var(--green)}
+  .hm-spend i{font-style:normal;font-size:.95rem;font-weight:700;color:#c0392b;margin-left:10px;letter-spacing:0;white-space:nowrap}
   .hm-arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 6px;min-width:64px;background:var(--bg);border-left:1px solid var(--line);border-right:1px solid var(--line)}
   .hm-arrow b{font-size:.86rem}.hm-arrow i{font-style:normal;color:var(--faint);font-size:1rem;line-height:1}.hm-arrow span{font-size:.64rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
   .hm-foot{border-top:1px solid var(--line);padding:9px 20px;font-size:.72rem;color:var(--muted)}
@@ -33518,7 +33519,7 @@ async function renderHome(force){
     var j=await r.json();
     if(!r.ok) throw new Error(j.error||("HTTP "+r.status));
     HOME.data=j; HOME.at=Date.now();
-    el.innerHTML=homeHtml(j);
+    el.innerHTML=homeHtml(j); homeSpendLoad(j);
   }catch(e){
     if(!HOME.data) el.innerHTML='<div class="b span4"><span class="b-lbl">Couldn&#39;t load the overview</span><span class="b-sub">'+esc(e.message||String(e))+'</span></div>';
   }finally{ HOME.busy=false; }
@@ -33588,11 +33589,31 @@ function homeHtml(j){
       arrow(hPct(ra.fillRate),"filled")+
       step("Sales",hNum(fills),fills,p.formFills,"finished the partner form","hero")+
       arrow(fills?hUsd(Math.round(k.fillPayout/fills*100)/100):"—","each")+
-      step("Payout",hUsd(k.fillPayout),k.fillPayout,p.fillPayout,"from Spunkstats","money")+
+      step("Payout",hUsd(k.fillPayout)+'<span class="hm-spend" id="hmSpend" title="Meta ad spend over the same hours, without GST">'+homeSpendTxt(j)+'</span>',k.fillPayout,p.fillPayout,'from Spunkstats<span id="hmSpendSub">'+homeSpendSub(j)+'</span>',"money")+
     '</div><div class="hm-foot">Our own quote form (separate from the ad pages): '+hNum(k.started)+' started · '+hNum(k.leads)+' finished · '+hNum(k.metaSent)+' sent to Meta</div></div>';
   var more=false; try{ more=localStorage.getItem("srf_home_more")==="1"; }catch(e){}
   return head+funnel+homeSalesHtml(j)+homeTrendHtml(j)+homeLandingHtml(j)+homeOffersHtml(j)+homeCampaignsHtml(j)+homeStatesHtml(j)+homeActivityHtml(j)+
     '<details class="b span4 hm-more"'+(more?' open':'')+' ontoggle="homeMore(this.open)"><summary><span class="b-lbl">Setup, compliance and shortcuts</span><span class="hm-chev">▾</span></summary><div class="bento hm-inner">'+homeSetupHtml(j)+homeShortcutsHtml(j)+'</div></details>';
+}
+/* AD SPEND BESIDE THE PAYOUT (owner, 2026-12-02: "add money spent without GST beside the earned dollar to know how
+   the ad is going"). Meta's spend over the same hours as the Home range (/api/admin/meta/spend: hourly spend, no GST),
+   in rupees, and the payout minus spend at the viewer's ₹/$ rate (the Meta Ads page's rate, srf_usd_inr). */
+function homeFx(){ return typeof affFx==="function"?affFx():84; }
+function homeSpendKey(j){ var t=function(v){ return typeof v==="number"?v:Date.parse(v); }; return t(j.since)+"|"+(j.range==="today"||/^[0-9]+$/.test(String(j.range))?"live":t(j.until)); }
+function homeSpendTxt(j){ var sp=HOME.spend&&HOME.spend[homeSpendKey(j)]; if(!sp) return ""; if(sp.err) return '<i>spend: —</i>';
+  return '<i>− ₹'+Math.round(sp.spend).toLocaleString("en-IN")+' spent</i>'; }
+function homeSpendSub(j){ var sp=HOME.spend&&HOME.spend[homeSpendKey(j)]; if(!sp||sp.err) return "";
+  var fx=homeFx(), pay=(j.kpi&&j.kpi.fillPayout||0)*fx, net=pay-sp.spend;
+  return '<br><b style="color:'+(net>=0?'var(--green)':'#c0392b')+'">'+(net>=0?'₹'+Math.round(net).toLocaleString("en-IN")+' profit':'₹'+Math.round(-net).toLocaleString("en-IN")+' loss')+'</b> at ₹'+fx+'/$ · ad spend without GST'; }
+async function homeSpendLoad(j){
+  var key=homeSpendKey(j); HOME.spend=HOME.spend||{};
+  var have=HOME.spend[key]; if(have&&!have.err&&Date.now()-have.at<120000) return;
+  var t=function(v){ return typeof v==="number"?v:Date.parse(v); };
+  try{ var r=await fetch("/api/admin/meta/spend?since="+t(j.since)+"&until="+t(j.until),{credentials:"same-origin"}); var o=await r.json();
+    HOME.spend[key]=o&&o.ok?{spend:o.spend,at:Date.now()}:{err:1,at:Date.now()}; }catch(e){ HOME.spend[key]={err:1,at:Date.now()}; }
+  if(HOME.data!==j) return;
+  var a=document.getElementById("hmSpend"), b=document.getElementById("hmSpendSub");
+  if(a) a.innerHTML=homeSpendTxt(j); if(b) b.innerHTML=homeSpendSub(j);
 }
 function homeTrendHtml(j){
   var s=j.series||[]; if(!s.length) return "";

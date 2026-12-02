@@ -779,6 +779,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     return guess - off;
   };
   const LEAD_KEY = "offsite_conversion.fb_pixel_lead";
+  const SENT_BY_US = new Set(["resent", "auto"]);
   const leadsOf = (x) => { const f = (x.actions || []).find((y) => y.action_type === LEAD_KEY); return f ? Number(f.value || 0) : 0; };
   async function missedSales() {
     if (!db) throw new MetaError("No database.");
@@ -831,13 +832,13 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         const b = bs.find((x) => x.n > 0 && x.start >= lo && x.start <= hi);
         if (b) { b.n--; r.state = "counted"; } else unpaired.push(r);
       }
-      const sent = unpaired.filter((r) => r.capi_lead === "resent");
-      const open = unpaired.filter((r) => r.capi_lead !== "resent");
+      const sent = unpaired.filter((r) => SENT_BY_US.has(r.capi_lead));
+      const open = unpaired.filter((r) => !SENT_BY_US.has(r.capi_lead));
       for (const r of sent) r.state = "sent";
       const room = Math.max(0, gap - sent.length);
       for (const r of open) r.state = room >= open.length ? "missing" : room === 0 ? "counted" : "unsure";
       for (const r of all8) {
-        const age = now - r.ms, wait = (r.iphone ? 72 : 24) * 3600000;
+        const age = now - r.ms, wait = 0;   // owner, 2026-12-02: "fire it asap as soon as meta misses, do not wait" (was 72 h iPhone / 24 h others)
         let state = r.state;
         if (state === "missing") {
           if (r.capi_status === "skipped") state = "opted_out";
@@ -855,6 +856,85 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     const counts = {}; for (const x of items) counts[x.state] = (counts[x.state] || 0) + 1;
     return { ok: true, tz, items, counts, rows };
   }
+  function sendSaleLead(r, pixel, payout) {
+    const fbc = r.fbc || (r.v.fbclid ? "fb.1." + (Date.parse(r.v.first_seen) || r.tapMs) + "." + String(r.v.fbclid).slice(0, 500) : "");
+    return sendCapiEvent({ config, pixelId: pixel || undefined, eventName: "Lead", eventId: "lead_" + r.cid, eventTime: Math.floor(r.ms / 1000),
+      eventSourceUrl: "https://smartratefind.com" + (r.landing || r.v.page || "/compare-auto-insurance"),
+      user: { country: "us", ip: r.ip || "", userAgent: r.ua || "", fbp: r.fbp || "", fbc, sessionId: r.sid || "" },
+      custom: { content_category: "auto_insurance", content_name: "partner_sale", value: Number(payout) || 0, currency: "USD" } });
+  }
+  /* SEND EVERY NEW SALE AT ONCE (owner, 2026-12-02: "whenever something comes in and Spunkstats misses it, pass it
+     immediately to Meta from the website; even if we get double attributed later that's fine" / "fire it asap, do
+     not wait"). Every minute: each Facebook-ad sale that reached us after this started (rowid above the mark saved
+     on first run, so older sales Meta already counted are not re-sent) and has not been sent by us goes to Meta as a
+     Lead straight away, the same event the "Send missed sales" button sends. Meta may then count a sale twice
+     (Spunkstats' Lead + ours, different event ids): accepted by the owner. capi_lead = 'auto' / 'auto_failed'
+     (a failed one is tried again for 6 hours, then left for the button). */
+  const pixelCache = {};
+  let autoBusy = false;
+  async function autoSendNew() {
+    if (!db || autoBusy) return;
+    autoBusy = true;
+    try {
+      let mark = Number(getSetting("meta_auto_lead_after_rowid"));
+      if (!getSetting("meta_auto_lead_after_rowid")) {
+        mark = Number((db.prepare("SELECT MAX(rowid) m FROM ins_conversions").get() || {}).m || 0);
+        setSetting("meta_auto_lead_after_rowid", String(mark));
+        return;
+      }
+      const now = Date.now();
+      let rows = db.prepare(`SELECT x.id xid, x.at, x.payout, x.capi_lead, c.click_id cid, MAX(c.created_at) tap_at, MAX(c.session_id) sid,
+          MAX(c.ip) ip, MAX(c.ua) ua, MAX(c.utm_content) ad, MAX(c.utm_source) src, MAX(c.fbp) fbp, MAX(c.fbc) fbc, MAX(c.landing) landing
+        FROM ins_conversions x JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
+        WHERE x.rowid > ? AND x.status <> 'rejected' AND (x.capi_lead IS NULL OR x.capi_lead = '' OR x.capi_lead = 'auto_failed')
+        GROUP BY x.id ORDER BY x.at`).all(mark);
+      rows = rows.filter((r) => isId(r.ad) && !/test$/i.test(String(r.src || "")));
+      if (!rows.length) return;
+      const visit = db.prepare("SELECT first_seen, page, fbclid, geo_city, geo_region FROM visits WHERE session_id = ?");
+      const upd = db.prepare("UPDATE ins_conversions SET capi_lead = ? WHERE id = ?");
+      const done = [];
+      for (const r of rows) {
+        r.ms = Date.parse(r.at); r.tapMs = Date.parse(r.tap_at) || r.ms;
+        if (!(now - r.ms < 7 * DAY - 3600000)) continue;                       // Meta refuses events older than 7 days
+        if (r.capi_lead === "auto_failed" && now - r.ms > 6 * 3600000) continue;
+        let v = null; try { v = r.sid ? visit.get(r.sid) : null; } catch {}
+        r.v = v || {};
+        if (!(r.ad in pixelCache)) { try { const o = await call("GET", r.ad, { fields: "adset{promoted_object}" });
+          pixelCache[r.ad] = String((o.adset && o.adset.promoted_object && o.adset.promoted_object.pixel_id) || ""); } catch { pixelCache[r.ad] = ""; } }
+        const res = await sendSaleLead(r, pixelCache[r.ad], r.payout);
+        const ok = !!(res && res.ok);
+        try { upd.run(ok ? "auto" : "auto_failed", r.xid); } catch {}
+        done.push({ id: r.xid, at: r.at, ad: r.ad, place: [r.v.geo_city, r.v.geo_region].filter(Boolean).join(", "), ok,
+          error: ok ? "" : String((res && (res.error || res.reason)) || "failed").slice(0, 200) });
+      }
+      if (done.length) log({ action: "auto_send_sale", level: "account", name: done.length + " sale(s)", after: done, ok: done.every((d) => d.ok), ip: "",
+        error: done.filter((d) => !d.ok).map((d) => d.error).join("; ") });
+    } catch (e) { console.error("[meta] auto send sale:", e.message); }
+    finally { autoBusy = false; }
+  }
+  if (db && !process.env.META_AUTO_LEAD_OFF) { setTimeout(autoSendNew, 20000).unref?.(); setInterval(autoSendNew, 60000).unref?.(); }
+  /* AD SPEND FOR THE HOME PAGE (owner, 2026-12-02: "add money spent without GST beside the earned dollar"). Meta's
+     spend between two instants (the Home range, US Eastern days), summed from the account's hourly spend; an hour cut
+     by the range counts in proportion. Meta's spend never includes GST (GST is on Meta's invoice), so this is
+     the figure without GST. In the ad account's currency. */
+  async function spendBetween(q) {
+    const until = Math.min(Number(q.get("until")) || Date.now(), Date.now()), since = Number(q.get("since"));
+    if (!(since > 0) || !(until > since)) throw new MetaError("Bad range.");
+    if (until - since > 95 * DAY) throw new MetaError("Pick 95 days or less.");
+    const a = await account();
+    const tz = a.timezone_name || "UTC";
+    const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+    const rows = await all(a.id + "/insights", { time_range: { since: dayOf(since), until: dayOf(until) }, time_increment: 1,
+      breakdowns: "hourly_stats_aggregated_by_advertiser_time_zone", fields: "spend", limit: 500 }, 40);
+    let spend = 0;
+    for (const x of rows) {
+      const h = Number(String(x.hourly_stats_aggregated_by_advertiser_time_zone || "").slice(0, 2)); if (!Number.isFinite(h)) continue;
+      const st = tzHourStart(tz, x.date_start, h), en = st + 3600000;
+      const part = Math.max(0, Math.min(en, until) - Math.max(st, since)) / 3600000;
+      spend += Number(x.spend || 0) * part;
+    }
+    return { ok: true, spend: Math.round(spend * 100) / 100, currency: a.currency || "", since, until };
+  }
   async function sendMissed(b, ip) {
     if (b.confirm !== true) throw new MetaError("Confirm first.");
     const m = await missedSales();
@@ -865,11 +945,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     const done = [];
     for (const id of pick) {
       const r = byId[id], x = item[id];
-      const fbc = r.fbc || (r.v.fbclid ? "fb.1." + (Date.parse(r.v.first_seen) || r.tapMs) + "." + String(r.v.fbclid).slice(0, 500) : "");
-      const res = await sendCapiEvent({ config, pixelId: x.pixel || undefined, eventName: "Lead", eventId: "lead_" + r.cid, eventTime: Math.floor(r.ms / 1000),
-        eventSourceUrl: "https://smartratefind.com" + (r.landing || r.v.page || "/compare-auto-insurance"),
-        user: { country: "us", ip: r.ip || "", userAgent: r.ua || "", fbp: r.fbp || "", fbc, sessionId: r.sid || "" },
-        custom: { content_category: "auto_insurance", content_name: "partner_sale", value: x.payout, currency: "USD" } });
+      const res = await sendSaleLead(r, x.pixel, x.payout);
       const ok = !!(res && res.ok);
       try { mark.run(ok ? "resent" : "resend_failed", id); } catch {}
       done.push({ id, at: r.at, ad: r.ad, place: x.place, device: x.device, ok, error: ok ? "" : String((res && (res.error || res.reason)) || "failed").slice(0, 200) });
@@ -1020,6 +1096,8 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       if (method === "GET" && route === "assets") return ok({ ok: true, ...(await assets()) }), true;
       if (method === "GET" && route === "list") return ok({ ok: true, items: await list(q.get("level") || "campaigns", q.get("parent") || "", q.get("preset") || "last_7d", q.get("since") || "", q.get("until") || "") }), true;
       if (method === "GET" && route === "hourly") return ok(await hourly(q)), true;
+      if (method === "GET" && route === "spend") return ok(await spendBetween(q)), true;
+      if (method === "POST" && route === "auto-send-now") { await autoSendNew(); return ok({ ok: true }), true; }
       if (method === "GET" && route === "ledger") return ok(await ledger(q)), true;
       if (method === "GET" && route === "missed-sales") { const m = await missedSales(); delete m.rows; return ok(m), true; }
       if (method === "GET" && route === "regions") return ok({ ok: true, items: await searchRegions(q.get("q") || "") }), true;

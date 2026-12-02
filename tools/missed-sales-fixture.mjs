@@ -28,7 +28,7 @@ const DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Ch
 const sales = [
   { k: "s1", ad: "501", ago: 2 * DAY, ua: ANDROID },                 // Meta has a Lead in its hour -> counted
   { k: "s2", ad: "501", ago: 2 * DAY + 5 * HOUR, ua: ANDROID },      // no Lead -> ready
-  { k: "s3", ad: "501", ago: 1 * DAY, ua: IPHONE },                  // no Lead, iPhone under 72 h -> waiting
+  { k: "s3", ad: "501", ago: 1 * DAY, ua: IPHONE },                  // no Lead, iPhone a day old -> ready too (no wait since 2026-12-02)
   { k: "s4", ad: "501", ago: 10 * DAY, ua: DESKTOP },                // old, Meta counted it (lifetime)
   { k: "b1", ad: "502", ago: 3 * DAY, ua: ANDROID },                 // ad 502: 2 sales, Meta 1, neither paired -> unsure
   { k: "b2", ad: "502", ago: 4 * DAY, ua: ANDROID },
@@ -54,7 +54,7 @@ const graph = http.createServer((req, res) => {
     return j(200, { data: Object.entries(metaLife).map(([ad, n]) => ({ ad_id: ad, ad_name: "Ad " + ad, actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: String(n) }, { action_type: "lead", value: String(n) }] })) });
   if (p === `act_${ACC}/insights` && u.searchParams.get("breakdowns"))
     return j(200, { data: hourly.map((h) => ({ ad_id: h.ad_id, date_start: h.day, date_stop: h.day, hourly_stats_aggregated_by_advertiser_time_zone: `${h.hour}:00:00 - ${h.hour}:59:59`,
-      actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: "1" }] })) });
+      spend: "100.00", actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: "1" }] })) });
   if (p === "" && u.searchParams.get("ids")) return j(200, Object.fromEntries(u.searchParams.get("ids").split(",").map((id) => [id, { id, name: (id === "7001" ? "Campaign " : "Ad ") + id }])));
   if (/^50\d$/.test(p)) return j(200, { id: p, name: "Ad " + p, adset: { promoted_object: { pixel_id: PIXEL, custom_event_type: "INITIATED_CHECKOUT" }, id: "9" + p } });
   return j(400, { error: { message: "Unsupported get request: " + p } });
@@ -66,7 +66,7 @@ const dataDir = fs.mkdtempSync(path.join(tmpdir(), "missed-"));
 const capture = path.join(dataDir, "capi.jsonl");
 const srv = spawn(process.execPath, ["--import", path.join(ROOT, "tools/capi-capture-stub.mjs"), "server.js"], { cwd: path.join(ROOT, "src/server"), stdio: ["ignore", "pipe", "pipe"],
   env: { ...process.env, DATA_DIR: dataDir, PORT: String(SPORT), ADMIN_USER: "admin", ADMIN_PASS: KEY, META_PIXEL_ID: "1111111111111111", META_CAPI_TOKEN: "fixture-token",
-    CAPI_CAPTURE: capture, LITESTREAM_BUCKET: "", SPK_SYNC_OFF: "1", META_ADS_TOKEN: "good_token", META_AD_ACCOUNT_ID: ACC, META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0` } });
+    CAPI_CAPTURE: capture, LITESTREAM_BUCKET: "", META_AUTO_LEAD_OFF: "1", SPK_SYNC_OFF: "1", META_ADS_TOKEN: "good_token", META_AD_ACCOUNT_ID: ACC, META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0` } });
 let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
 for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${SPORT}/privacy`); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
 const B = `http://127.0.0.1:${SPORT}`, H = { "X-Admin-Key": KEY };
@@ -107,17 +107,18 @@ await t("each sale gets the right state", async () => {
   list = await get("/api/admin/meta/missed-sales");
   assert.ok(list.ok, list.error);
   assert.equal(list.rows, undefined, "tap data must not be sent to the page");
-  const want = { s1: "counted", s2: "ready", s3: "waiting", b1: "unsure", b2: "unsure", c1: "opted_out", d1: "too_old" };
+  const want = { s1: "counted", s2: "ready", s3: "ready", b1: "unsure", b2: "unsure", c1: "opted_out", d1: "too_old" };
   for (const [k, st] of Object.entries(want)) assert.equal(stateOf(list, k), st, k);
   for (const k of ["s4", "t1", "r1"]) assert.equal(stateOf(list, k), undefined, k + " should be left out");
   const s3 = list.items.find((x) => x.id === ids.s3.xid);
-  assert.equal(s3.device, "iPhone"); assert.ok(Date.parse(s3.readyAt) > now + DAY, "iPhone waits 72 h");
+  assert.equal(s3.device, "iPhone"); assert.equal(s3.readyAt, null, "no waiting");
 });
 await t("sending needs confirm", async () => { const r = await post("/api/admin/meta/missed-sales", {}); assert.equal(r.ok, false); assert.equal(sent().length, 0); });
-await t("send: only the ready sale goes, as a Lead with the tap's data", async () => {
+await t("send: only the ready sales go, as a Lead with the tap's data", async () => {
   const r = await post("/api/admin/meta/missed-sales", { confirm: true });
-  assert.ok(r.ok, r.error); assert.equal(r.sent, 1); assert.equal(r.failed, 0);
-  const ev = sent(); assert.equal(ev.length, 1);
+  assert.ok(r.ok, r.error); assert.equal(r.sent, 2); assert.equal(r.failed, 0);
+  const ev = sent().sort((p, q) => p.body.data[0].event_time - q.body.data[0].event_time); assert.equal(ev.length, 2);
+  assert.deepEqual(ev.map((x) => x.body.data[0].event_id), ["lead_" + ids.s2.cid, "lead_" + ids.s3.cid]);
   assert.ok(ev[0].url.includes("/" + PIXEL + "/events"), "goes to the ad set's pixel: " + ev[0].url);
   const e = ev[0].body.data[0], s = ids.s2;
   assert.equal(e.event_name, "Lead"); assert.equal(e.event_id, "lead_" + s.cid);
@@ -130,12 +131,40 @@ await t("send: only the ready sale goes, as a Lead with the tap's data", async (
 });
 await t("a sent sale shows as sent and is never sent again", async () => {
   const l = await get("/api/admin/meta/missed-sales"); assert.equal(stateOf(l, "s2"), "sent");
-  const r = await post("/api/admin/meta/missed-sales", { confirm: true }); assert.equal(r.sent, 0); assert.equal(sent().length, 1);
-});
-await t("include waiting sends the iPhone sale too, nothing else", async () => {
-  const r = await post("/api/admin/meta/missed-sales", { confirm: true, includeWaiting: true });
-  assert.equal(r.sent, 1); const ev = sent(); assert.equal(ev.length, 2); assert.equal(ev[1].body.data[0].event_id, "lead_" + ids.s3.cid);
+  const r = await post("/api/admin/meta/missed-sales", { confirm: true }); assert.equal(r.sent, 0); assert.equal(sent().length, 2);
+  const ev = sent();
   assert.ok(!ev.some((x) => [ids.c1, ids.b1, ids.b2, ids.d1, ids.s1].some((k) => x.body.data[0].event_id === "lead_" + k.cid)));
+});
+await t("auto send: a new Facebook-ad sale goes to Meta at once, older ones and tests are left alone", async () => {
+  let r = await post("/api/admin/meta/auto-send-now", {}); assert.ok(r.ok);          // first run only marks where to start
+  assert.equal(sent().length, 2, "sales from before are not re-sent");
+  const mk = (k, src, ad) => { const cid = "cc_" + k, sid = "nh_" + k + "sid", tap = Date.now() - 60000;
+    db.prepare(`INSERT INTO visits (session_id, first_seen, last_seen, ip, ua, device, page, utm_source, utm_campaign, fbclid) VALUES (?, ?, ?, '198.51.100.7', ?, 'mobile', '/compare-auto-insurance', ?, '7001', ?)`)
+      .run(sid, new Date(tap - 5000).toISOString(), new Date(tap).toISOString(), IPHONE, src, "IwAR_" + k);
+    db.prepare(`INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id, utm_source, utm_campaign, utm_content, ip, ua, detail, capi_status)
+      VALUES (?, ?, 'compare', 'auto', ?, ?, ?, '7001', ?, '198.51.100.7', ?, 'age 65+', 'sent')`).run("oc_" + k, new Date(tap).toISOString(), cid, sid, src, ad, IPHONE);
+    db.prepare(`INSERT INTO ins_conversions (id, at, dedupe, click_id, network_click_id, status, payout, currency, offer, raw, ip) VALUES (?, ?, ?, ?, 'T', 'approved', 22, 'USD', '1331', '{}', 'spunkstats-api')`)
+      .run("cv_" + k, new Date(tap + 30000).toISOString(), "spk:" + k, cid);
+    return cid; };
+  const cid = mk("n1", "facebook", "501"); mk("n2", "rdp_test", "501"); mk("n3", "whatsapp", "");
+  r = await post("/api/admin/meta/auto-send-now", {}); assert.ok(r.ok);
+  const ev = sent(); assert.equal(ev.length, 3, "only the new Facebook-ad sale");
+  assert.equal(ev[2].body.data[0].event_id, "lead_" + cid); assert.ok(ev[2].url.includes("/" + PIXEL + "/events"));
+  assert.match(ev[2].body.data[0].user_data.fbc, /^fb\.1\.\d+\.IwAR_n1$/);
+  await post("/api/admin/meta/auto-send-now", {}); assert.equal(sent().length, 3, "never twice");
+  const l = await get("/api/admin/meta/missed-sales"); assert.equal((l.items.find((x) => x.id === "cv_n1") || {}).state, "sent");
+  const c = await get("/api/admin/meta/changes"); assert.ok(c.items.some((x) => x.action === "auto_send_sale" && x.ok));
+});
+await t("spend: Meta's hourly spend over the asked hours, cut hours in proportion", async () => {
+  const h0 = Math.floor(s1Tap / HOUR) * HOUR;   // IST hours start on the half hour UTC; take the whole IST hour around the tap
+  const st = h0 + (s1Tap - h0 >= 1800000 ? 1800000 : -1800000);
+  let r = await get(`/api/admin/meta/spend?since=${st - HOUR}&until=${st + 2 * HOUR}`); assert.ok(r.ok, r.error); assert.equal(r.spend, 100); assert.equal(r.currency, "INR");
+  r = await get(`/api/admin/meta/spend?since=${st + 1800000}&until=${st + 2 * HOUR}`); assert.equal(r.spend, 50);
+  r = await get(`/api/admin/meta/spend?since=${st + HOUR}&until=${st + 2 * HOUR}`); assert.equal(r.spend, 0);
+  assert.equal((await fetch(B + "/api/admin/meta/spend?since=1&until=2")).status, 401);
+});
+await t("home page shows the spend beside the payout", async () => {
+  const h = await (await fetch(B + "/admin", { headers: H })).text(); assert.ok(h.includes("homeSpendLoad(j)") && h.includes('id="hmSpend"'));
 });
 await t("the send is in the change log", async () => {
   const c = await get("/api/admin/meta/changes"); assert.ok(c.items.some((x) => x.action === "send_missed_sales" && x.ok));
