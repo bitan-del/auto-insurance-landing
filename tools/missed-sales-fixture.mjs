@@ -43,7 +43,8 @@ const metaLife = { "501": 2, "502": 1, "506": 1 };
 const CAMP = { "501": "7001", "502": "7002", "503": "7003", "504": "7004", "505": "7001", "506": "7001" };
 const ADSET = { "501": "9501", "505": "9501", "506": "9501", "502": "9502", "503": "9503", "504": "9504" };
 const s1Tap = now - 2 * DAY - 40000;
-const hourly = [{ ad_id: "501", ...ist(s1Tap) }, { ad_id: "506", ...ist(now - 3.5 * DAY) }];
+const hourly = [{ ad_id: "501", ...ist(s1Tap) }, { ad_id: "506", ...ist(now - 3.5 * DAY) },
+  { ad_id: "501", ...ist(now + 60000) }];   // Meta files a sale we send at the hour we send it (the tests send "now")
 
 // ---------------- fake Graph ----------------
 const calls = [];
@@ -136,7 +137,9 @@ await t("send: only the ready sales go, as a Lead with the tap's data", async ()
   assert.equal(e.custom_data.value, 22); assert.equal(e.custom_data.currency, "USD");
 });
 await t("a sent sale shows as sent and is never sent again", async () => {
-  const l = await get("/api/admin/meta/missed-sales"); assert.equal(stateOf(l, "s2"), "sent");
+  const l = await get("/api/admin/meta/missed-sales");
+  assert.equal(stateOf(l, "s2"), "counted", "Meta's Lead at the hour we sent it counts"); assert.equal(l.items.find((x) => x.id === ids.s2.xid).sentByUs, true);
+  assert.equal(stateOf(l, "s3"), "sent", "only one Lead arrived: the other stays Sent by us");
   const r = await post("/api/admin/meta/missed-sales", { confirm: true }); assert.equal(r.sent, 0); assert.equal(sent().length, 2);
   const ev = sent();
   assert.ok(!ev.some((x) => [ids.c1, ids.b1, ids.b2, ids.d1, ids.s1].some((k) => x.body.data[0].event_id === "lead_" + k.cid)));
@@ -158,7 +161,8 @@ await t("auto send: a new Facebook-ad sale goes to Meta at once, older ones and 
   assert.equal(ev[2].body.data[0].event_id, "lead_" + cid); assert.ok(ev[2].url.includes("/" + PIXEL + "/events"));
   assert.match(ev[2].body.data[0].user_data.fbc, /^fb\.1\.\d+\.IwAR_n1$/);
   await post("/api/admin/meta/auto-send-now", {}); assert.equal(sent().length, 3, "never twice");
-  const l = await get("/api/admin/meta/missed-sales"); assert.equal((l.items.find((x) => x.id === "cv_n1") || {}).state, "sent");
+  const l = await get("/api/admin/meta/missed-sales"); const n1 = l.items.find((x) => x.id === "cv_n1") || {};
+  assert.equal(n1.state, "counted", "Meta's Lead in its hour counts it"); assert.equal(n1.sentByUs, true);
   const c = await get("/api/admin/meta/changes"); assert.ok(c.items.some((x) => x.action === "auto_send_sale" && x.ok));
 });
 await t("spend: Meta's hourly spend over the asked hours, cut hours in proportion", async () => {

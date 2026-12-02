@@ -830,13 +830,20 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     }
     buckets.sort((p, q) => p.start - q.start);
     const todo = recent.slice().sort((p, q) => p.ms - q.ms);
+    // a sale we sent is filed by Meta at the hour we sent it: widen its window to the send (from the change log)
+    const sentAt = {};
+    try { for (const c of db.prepare("SELECT at, after FROM meta_changes WHERE action IN ('send_missed_sales','auto_send_sale') AND ok = 1 AND at >= ?").all(new Date(now - 9 * DAY).toISOString())) {
+      let list = []; try { list = JSON.parse(c.after || "[]"); } catch {}
+      for (const d of Array.isArray(list) ? list : []) if (d && d.ok && d.id) sentAt[d.id] = Math.max(sentAt[d.id] || 0, Date.parse(c.at) || 0); } } catch {}
     const keyOf = [(r) => ["ad", r.ad], (r) => ["adset", adMeta[r.ad] && adMeta[r.ad].adset], (r) => ["camp", campOf(r)]];
-    for (const k of keyOf) {   // pair with a Meta Lead filed from 3 h before the tap to 1 h after the sale: own ad, then ad set, then campaign
+    // pair with a Meta Lead filed from 3 h before the tap to 1 h after the sale (own ad, then ad set, then campaign);
+    // then the sales we sent, with a Lead filed within an hour of our send
+    const windows = [(r) => [r.tapMs - 3 * 3600000, r.ms + 3600000], (r) => (sentAt[r.xid] ? [sentAt[r.xid] - 3600000, sentAt[r.xid] + 3600000] : null)];
+    for (const w of windows) for (const k of keyOf) {
       for (const r of todo) {
         if (r.credit) continue;
-        const [field, val] = k(r); if (!val) continue;
-        const lo = r.tapMs - 3 * 3600000, hi = r.ms + 3600000;
-        const b = buckets.find((x) => x.n > 0 && x[field] === val && x.start >= lo && x.start <= hi);
+        const [field, val] = k(r); const win = w(r); if (!val || !win) continue;
+        const b = buckets.find((x) => x.n > 0 && x[field] === val && x.start >= win[0] && x.start <= win[1]);
         if (b) { b.n--; r.credit = b.ad; }
       }
     }
