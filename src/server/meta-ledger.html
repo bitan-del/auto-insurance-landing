@@ -97,7 +97,7 @@ function shown(){
 function saleCell(x){
   if(!x.sales.length) return '<span class="muted">—</span>';
   return x.sales.map(function(s){ var m=META[s.meta];
-    return '<span class="pill '+(s.status==="rejected"?"bad":"ok")+'">'+esc(s.status)+' $'+s.payout+'</span>'+(m?' <span class="pill '+m[0]+'"'+(s.metaCreditedAd?' title="Meta credited it to '+esc(s.metaCreditedAd)+'"':'')+'>'+esc(m[1])+(s.metaCreditedAd?' (other ad)':'')+'</span>':'')+
+    return '<span class="pill '+(s.status==="rejected"?"bad":"ok")+'">'+esc(s.status)+' $'+s.payout+'</span>'+(m?' <span class="pill '+m[0]+'"'+(s.metaCreditedAd?' title="Meta credited it to '+esc(s.metaCreditedAd)+'"':'')+'>'+esc(m[1])+'</span>':'')+
       (s.metaSentByUs&&s.meta!=="sent"&&/^(resent|auto)$/.test(s.metaSentByUs)?' <span class="pill ok">Sent by us</span>':''); }).join("<br>");
 }
 function kv(k,v,copy){ var t=v==null||v===""?"—":String(v);
