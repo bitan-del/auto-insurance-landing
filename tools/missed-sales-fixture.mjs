@@ -163,6 +163,11 @@ await t("spend: Meta's hourly spend over the asked hours, cut hours in proportio
   r = await get(`/api/admin/meta/spend?since=${st + HOUR}&until=${st + 2 * HOUR}`); assert.equal(r.spend, 0);
   assert.equal((await fetch(B + "/api/admin/meta/spend?since=1&until=2")).status, 401);
 });
+await t("live rupee rate: answers with a sane rate, signed in only", async () => {
+  const r = await get("/api/admin/meta/fx"); assert.ok(r.ok); assert.ok(r.usdInr > 50 && r.usdInr < 200, String(r.usdInr)); assert.ok(r.source);
+  assert.equal((await fetch(B + "/api/admin/meta/fx")).status, 401);
+  const h = await (await fetch(B + "/admin", { headers: H })).text(); assert.ok(h.includes("/api/admin/meta/fx") && !h.includes('localStorage.getItem("srf_usd_inr")'));
+});
 await t("home page shows the spend beside the payout", async () => {
   const h = await (await fetch(B + "/admin", { headers: H })).text(); assert.ok(h.includes("homeSpendLoad(j)") && h.includes('id="hmSpend"'));
 });

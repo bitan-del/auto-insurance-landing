@@ -33598,13 +33598,13 @@ function homeHtml(j){
 /* AD SPEND BESIDE THE PAYOUT (owner, 2026-12-02: "add money spent without GST beside the earned dollar to know how
    the ad is going"). Meta's spend over the same hours as the Home range (/api/admin/meta/spend: hourly spend, no GST),
    in rupees, and the payout minus spend at the viewer's ₹/$ rate (the Meta Ads page's rate, srf_usd_inr). */
-function homeFx(){ return typeof affFx==="function"?affFx():84; }
+function homeFx(){ return typeof affFx==="function"?affFx():93; }
 function homeSpendKey(j){ var t=function(v){ return typeof v==="number"?v:Date.parse(v); }; return t(j.since)+"|"+(j.range==="today"||/^[0-9]+$/.test(String(j.range))?"live":t(j.until)); }
 function homeSpendTxt(j){ var sp=HOME.spend&&HOME.spend[homeSpendKey(j)]; if(!sp) return ""; if(sp.err) return '<i>spend: —</i>';
   return '<i>− ₹'+Math.round(sp.spend).toLocaleString("en-IN")+' spent</i>'; }
 function homeSpendSub(j){ var sp=HOME.spend&&HOME.spend[homeSpendKey(j)]; if(!sp||sp.err) return "";
   var fx=homeFx(), pay=(j.kpi&&j.kpi.fillPayout||0)*fx, net=pay-sp.spend;
-  return '<br><b style="color:'+(net>=0?'var(--green)':'#c0392b')+'">'+(net>=0?'₹'+Math.round(net).toLocaleString("en-IN")+' profit':'₹'+Math.round(-net).toLocaleString("en-IN")+' loss')+'</b> at ₹'+fx+'/$ · ad spend without GST'; }
+  return '<br><b style="color:'+(net>=0?'var(--green)':'#c0392b')+'">'+(net>=0?'₹'+Math.round(net).toLocaleString("en-IN")+' profit':'₹'+Math.round(-net).toLocaleString("en-IN")+' loss')+'</b> at ₹'+fx+'/$'+(SRF_FX.rate?' live':'')+' · ad spend without GST'; }
 async function homeSpendLoad(j){
   var key=homeSpendKey(j); HOME.spend=HOME.spend||{};
   var have=HOME.spend[key]; if(have&&!have.err&&Date.now()-have.at<120000) return;
@@ -39818,8 +39818,15 @@ function renderCreativeBoard(m){
   body.innerHTML = html;
 }
 
-function affFx(){ var v=70; try{ v=Number(localStorage.getItem("srf_usd_inr"))||84; }catch(e){ v=84; } return v>0?v:84; }
-function affFxEdit(){ var v=prompt("Rupees per US dollar (used to turn the $ payout into ₹):",String(affFx())); if(v==null) return; var n=Number(v); if(!(n>0)) return; try{ localStorage.setItem("srf_usd_inr",String(n)); }catch(e){} if(window.MADS_DATA) renderMetaAds(window.MADS_DATA); }
+/* ₹ per $: always the live rate from /api/admin/meta/fx (owner, 2026-12-02: "rupee rate, consider it live from
+   Google"); 93 until it arrives. The old typed-in rate (srf_usd_inr) is no longer used. */
+var SRF_FX={rate:0,source:"",busy:false};
+function affFxLoad(){ if(SRF_FX.rate||SRF_FX.busy) return; SRF_FX.busy=true;
+  fetch("/api/admin/meta/fx",{credentials:"same-origin"}).then(function(r){ return r.json(); }).then(function(o){
+    if(o&&o.ok&&o.usdInr>0){ SRF_FX.rate=o.usdInr; SRF_FX.source=o.source||""; if(window.MADS_DATA&&typeof renderMetaAds==="function") renderMetaAds(window.MADS_DATA); if(typeof HOME!=="undefined"&&HOME.data){ var a=document.getElementById("hmSpendSub"); if(a) a.innerHTML=homeSpendSub(HOME.data); } } })
+    .catch(function(){}).then(function(){ SRF_FX.busy=false; }); }
+function affFx(){ affFxLoad(); return SRF_FX.rate||93; }
+function affFxEdit(){ affFxLoad(); }   // kept for old links; the rate is live now
 function renderMetaAds(m){
   var panel=document.getElementById("metaAdsPanel"), body=document.getElementById("metaAdsBody");
   if(!panel||!body) return;
@@ -39867,7 +39874,7 @@ function renderMetaAds(m){
     astat(lcl.toLocaleString("en-IN"),"Link clicks",(t.ctr?t.ctr.toFixed(2):0)+"% CTR · "+rupee(Math.round(lcl?spend/lcl:0))+" CPC")+
     astat(A?("$"+(at.payout||0).toFixed(0)):"—","Payout (Spunkstats)",A?((at.fills||0)+" form fill"+(at.fills===1?"":"s")+" · ≈ "+rupee(Math.round(payInr))+(spend?" · "+(payInr>=spend?rupee(Math.round(payInr-spend))+" profit":rupee(Math.round(spend-payInr))+" loss"):"")):"open Overview first",A&&payInr>=spend&&spend?"g":"");
   var html='<div class="acards" style="margin:0 0 14px">'+tiles+'</div>'+
-    '<div class="amuted" style="margin:-6px 0 12px;font-size:.78rem">Payout and profit use <b>₹'+fx+'</b> per $ <a href="#" onclick="affFxEdit();return false">change</a>. Payout is every Spunkstats form fill in this range (all traffic sources); leads are only the ones Meta credits to an ad.</div>'+acctLine;
+    '<div class="amuted" style="margin:-6px 0 12px;font-size:.78rem">Payout and profit use <b>₹'+fx+'</b> per $ '+(SRF_FX.rate?'(live rate)':'(live rate loading)')+'. Payout is every Spunkstats form fill in this range (all traffic sources); leads are only the ones Meta credits to an ad.</div>'+acctLine;
   // Spend/Clicks/CTR/CPC/Meta-sales/Meta-ROAS cells — shared by the campaign, ad set and ad
   // tables below so the numbers can never drift out of sync between them. Spend gets a
   // proportional mini-bar (vs the biggest spender in ITS table) and ROAS a traffic-light

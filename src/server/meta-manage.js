@@ -917,6 +917,32 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
      spend between two instants (the Home range, US Eastern days), summed from the account's hourly spend; an hour cut
      by the range counts in proportion. Meta's spend never includes GST (GST is on Meta's invoice), so this is
      the figure without GST. In the ad account's currency. */
+  /* LIVE ₹ PER $ (owner, 2026-12-02: "rupee rate: take it live from Google, as of now it's 93"). Google's own rate
+     has no open feed, so this reads open.er-api.com (free, no key, updated daily, within a few paise of Google's),
+     kept an hour; the last good rate is saved, and 93 is used only if no source has ever answered. */
+  const fxState = { rate: 0, at: 0, source: "", asOf: "" };
+  async function usdInr() {
+    if (fxState.rate && Date.now() - fxState.at < 3600000) return fxState;
+    const tries = [
+      ["open.er-api.com", "https://open.er-api.com/v6/latest/USD", (d) => [d && d.rates && d.rates.INR, d && d.time_last_update_utc]],
+      ["frankfurter.dev", "https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR", (d) => [d && d.rates && d.rates.INR, d && d.date]],
+    ];
+    for (const [source, url, pick] of tries) {
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        const [rate, asOf] = pick(await r.json());
+        if (Number(rate) > 50 && Number(rate) < 200) {
+          Object.assign(fxState, { rate: Math.round(Number(rate) * 100) / 100, at: Date.now(), source, asOf: String(asOf || "") });
+          try { setSetting("usd_inr_live", JSON.stringify(fxState)); } catch {}
+          return fxState;
+        }
+      } catch {}
+    }
+    if (!fxState.rate) { try { Object.assign(fxState, JSON.parse(getSetting("usd_inr_live") || "{}")); } catch {} }
+    if (!fxState.rate) Object.assign(fxState, { rate: 93, source: "fallback", asOf: "" });
+    fxState.at = Date.now() - 3000000;   // try the sources again in 10 minutes
+    return fxState;
+  }
   async function spendBetween(q) {
     const until = Math.min(Number(q.get("until")) || Date.now(), Date.now()), since = Number(q.get("since"));
     if (!(since > 0) || !(until > since)) throw new MetaError("Bad range.");
@@ -1097,6 +1123,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       if (method === "GET" && route === "list") return ok({ ok: true, items: await list(q.get("level") || "campaigns", q.get("parent") || "", q.get("preset") || "last_7d", q.get("since") || "", q.get("until") || "") }), true;
       if (method === "GET" && route === "hourly") return ok(await hourly(q)), true;
       if (method === "GET" && route === "spend") return ok(await spendBetween(q)), true;
+      if (method === "GET" && route === "fx") { const f = await usdInr(); return ok({ ok: true, usdInr: f.rate, source: f.source, asOf: f.asOf }), true; }
       if (method === "POST" && route === "auto-send-now") { await autoSendNew(); return ok({ ok: true }), true; }
       if (method === "GET" && route === "ledger") return ok(await ledger(q)), true;
       if (method === "GET" && route === "missed-sales") { const m = await missedSales(); delete m.rows; return ok(m), true; }
