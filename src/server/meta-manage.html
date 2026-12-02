@@ -105,6 +105,7 @@
       </select><span id="customRange" style="display:none;gap:6px;align-items:center"><input type="date" id="cSince" style="width:auto"><span class="muted small">to</span><input type="date" id="cUntil" style="width:auto"><button onclick="applyCustom()">Apply</button></span>
       <button onclick="openLog()">Change log</button>
       <button onclick="hourlyDlg()" title="Spend, clicks and sales hour by hour, in India time and US time">By hour</button>
+      <button onclick="missedDlg()" title="Find the sales Meta didn't count and send them to Meta">Send missed sales</button>
       <a class="btn" href="/admin/meta/audiences" title="Drop .zip / .csv lists to add people to your customer-list audiences" style="text-decoration:none">Audiences</a>
       <button onclick="reload()">Refresh</button>
       <button class="primary" id="newBtn" onclick="newFlow()">+ New campaign</button>
@@ -383,6 +384,32 @@ window.useCopy=function(i){
    age-button taps and Spunkstats sales, each hour shown in India time and US Eastern time. Scope follows where you are:
    all campaigns, the campaign you opened, or the ad set you opened. */
 var HR={view:"timeline"};
+/* ---------- sales Meta didn't count: send them from our server (meta-manage.js missedSales) ---------- */
+var MISSED_STATE={ready:["bad","Missing: ready to send"],waiting:["warn","Missing: waiting"],sent:["ok","Sent by us"],counted:["ok","Counted by Meta"],
+  unsure:["","Can't tell which"],opted_out:["","Opted out: not sent"],too_old:["","Over 7 days: Meta won't take it"]};
+function missedWhen(s){ var d=new Date(s); return d.toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})+" IST"; }
+window.missedDlg=async function(){
+  modal('<h2>Send missed sales to Meta</h2><div class="muted">Checking which sales Meta has counted…</div>');
+  $("mbox").classList.add("wide");
+  var r; try{ r=await api("missed-sales"); }catch(e){ $("mbox").innerHTML='<h2>Send missed sales to Meta</h2><div class="banner bad">'+esc(e.message)+'</div><div class="mfoot"><button onclick="closeModal()">Close</button></div>'; return; }
+  var c=r.counts||{}, ready=c.ready||0, waiting=c.waiting||0;
+  var rows=(r.items||[]).map(function(x){ var st=MISSED_STATE[x.state]||["",x.state];
+    return '<tr><td>'+esc(missedWhen(x.at))+'</td><td>'+esc(x.place||"—")+'</td><td>'+esc(x.device)+'</td><td>'+esc(x.adName||x.ad)+'<div class="muted small">Meta '+x.metaLeads+' · ours '+x.ourSales+'</div></td>'+
+      '<td><span class="pill '+st[0]+'">'+esc(st[1])+'</span>'+(x.state==="waiting"&&x.readyAt?'<div class="muted small">ready '+esc(missedWhen(x.readyAt))+'</div>':'')+'</td></tr>'; }).join("");
+  $("mbox").innerHTML='<h2>Send missed sales to Meta</h2>'+
+    '<div class="muted">Facebook-ad sales from the last 7 days. A sale Meta didn\'t count is sent from our server as a Lead, dated when it happened, with the buyer\'s Facebook click id, IP, browser and the visitor id of their checkout. '+
+    'iPhone sales wait 72 hours and others 24 hours first, because Meta can report them late and an early send could count a sale twice.</div>'+
+    (rows?'<div class="tablewrap" style="margin-top:14px;max-height:52vh;overflow:auto"><table><thead><tr><th>Sale</th><th>Where</th><th>Device</th><th>Ad</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="empty">No Facebook-ad sales in the last 7 days.</div>')+
+    (waiting?'<label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="mwInc"> Also send the '+waiting+' waiting sale'+(waiting>1?'s':'')+' now (may count twice if Meta reports '+(waiting>1?'them':'it')+' late)</label>':'')+
+    '<div id="mErr"></div><div class="mfoot"><button onclick="closeModal()">Close</button><button class="primary" id="mGo"'+(ready||waiting?'':' disabled')+'>'+(ready?'Send '+ready+' sale'+(ready>1?'s':'')+' to Meta':'Send to Meta')+'</button></div>';
+  function label(){ var n=ready+($("mwInc")&&$("mwInc").checked?waiting:0); $("mGo").textContent=n?"Send "+n+" sale"+(n>1?"s":"")+" to Meta":"Nothing ready to send"; $("mGo").disabled=!n; }
+  if($("mwInc")) $("mwInc").onchange=label; label();
+  $("mGo").onclick=async function(){ this.disabled=true; this.textContent="Sending…";
+    try{ var s=await post("missed-sales",{confirm:true,includeWaiting:!!($("mwInc")&&$("mwInc").checked)});
+      toast(s.sent+" sale"+(s.sent===1?"":"s")+" sent to Meta"+(s.failed?", "+s.failed+" failed (see Change log)":"")+". Meta can take a few hours to show them.",s.failed?"warn":"ok");
+      missedDlg();
+    }catch(e){ $("mErr").innerHTML='<div class="banner bad">'+esc(e.message)+'</div>'; this.disabled=false; label(); } };
+};
 window.hourlyDlg=async function(){
   var id=ST.level==="campaigns"?"":ST.parent;
   var scopeName=ST.level==="campaigns"?"All campaigns":(ST.trail[ST.trail.length-1]||{}).name;

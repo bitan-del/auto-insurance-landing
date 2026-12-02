@@ -21,6 +21,7 @@
 import crypto from "node:crypto";
 import { withHeader } from "./panel-header.js";
 import { createMetaAudiences } from "./meta-audiences.js";
+import { sendCapiEvent } from "./capi.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -753,6 +754,127 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
   try { PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "meta-manage.html"), "utf8"), "meta"); }
   catch (e) { console.error("[meta-manage] page missing:", e.message); }
 
+  /* ---- Sales Meta didn't count: send them to Meta from here (owner, 2026-12-02: "create a button if I click that
+     all the data gets passed to meta that haven't synced") ----
+     Spunkstats sends each sale to Meta itself; Meta misses some (mostly iPhone). For each Facebook-ad sale in the
+     last 7 days this finds whether Meta counted a Lead for it, and sends the ones it didn't as a Lead dated when the
+     sale happened, with the tap's own data: Facebook click id (rebuilt from the fbclid the visit landed with), IP,
+     browser, and the visitor id our checkout already sent (so the sale joins the checkout Meta credited).
+     Which sales Meta counted: per ad, Meta's lifetime Leads vs our sales (a hard cap: never send more than the gap),
+     then each sale is paired with a Meta Lead in the hours around its tap. If an ad's gap is smaller than its
+     unpaired sales we can't tell which one Meta has, so nothing is sent for that ad.
+     Waits 72 h for iPhone/iPad sales (Meta can report those up to 3 days late; sending earlier could count a sale
+     twice) and 24 h for the rest, unless includeWaiting. Meta refuses events older than 7 days.
+     Event id lead_<click id>: a second send of the same sale is dropped by Meta. ins_conversions.capi_lead = 'resent'. */
+  const DAY = 86400000;
+  const tzHourStart = (tz, d, h) => {
+    const guess = Date.parse(d + "T" + String(h).padStart(2, "0") + ":00:00Z");
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+    const off = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - guess;
+    return guess - off;
+  };
+  const LEAD_KEY = "offsite_conversion.fb_pixel_lead";
+  const leadsOf = (x) => { const f = (x.actions || []).find((y) => y.action_type === LEAD_KEY); return f ? Number(f.value || 0) : 0; };
+  async function missedSales() {
+    if (!db) throw new MetaError("No database.");
+    const a = await account();
+    const tz = a.timezone_name || "UTC";
+    const now = Date.now();
+    let rows = db.prepare(`SELECT x.id xid, x.at, x.payout, x.capi_lead, c.click_id cid, MAX(c.created_at) tap_at, MAX(c.session_id) sid,
+        MAX(c.ip) ip, MAX(c.ua) ua, MAX(c.utm_content) ad, MAX(c.utm_source) src, MAX(c.capi_status) capi_status, MAX(c.fbp) fbp, MAX(c.fbc) fbc,
+        MAX(c.detail) detail, MAX(c.landing) landing
+      FROM ins_conversions x JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
+      WHERE x.status <> 'rejected' GROUP BY x.id ORDER BY x.at`).all();
+    rows = rows.filter((r) => isId(r.ad) && !/test$/i.test(String(r.src || "")));
+    const visit = db.prepare("SELECT first_seen, page, fbclid, geo_city, geo_region FROM visits WHERE session_id = ?");
+    for (const r of rows) {
+      let v = null; try { v = r.sid ? visit.get(r.sid) : null; } catch {}
+      r.v = v || {};
+      r.ms = Date.parse(r.at); r.tapMs = Date.parse(r.tap_at) || r.ms;
+      r.iphone = /iPhone|iPad|iPod|CPU OS/.test(String(r.ua || ""));
+    }
+    const recent = rows.filter((r) => now - r.ms < 8 * DAY);
+    if (!recent.length) return { ok: true, tz, items: [], counts: {} };
+    const adIds = [...new Set(recent.map((r) => r.ad))];
+    // Meta's lifetime Leads per ad, the pixel each ad's ad set optimises on, and Leads per hour over the window
+    const life = await all(a.id + "/insights", { level: "ad", date_preset: "maximum", fields: "ad_id,ad_name,actions",
+      filtering: [{ field: "ad.id", operator: "IN", value: adIds }], limit: 500 }, 10);
+    const metaLife = {}, adName = {};
+    for (const x of life) { metaLife[x.ad_id] = (metaLife[x.ad_id] || 0) + leadsOf(x); adName[x.ad_id] = x.ad_name; }
+    const pixelOf = {};
+    for (const id of adIds) { try { const o = await call("GET", id, { fields: "id,name,adset{promoted_object}" }); adName[id] = adName[id] || o.name;
+      pixelOf[id] = String((o.adset && o.adset.promoted_object && o.adset.promoted_object.pixel_id) || ""); } catch {} }
+    const dayOf = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+    const from = dayOf(Math.min(...recent.map((r) => r.tapMs)) - DAY), to = dayOf(now);
+    const hrs = await all(a.id + "/insights", { level: "ad", fields: "ad_id,actions", time_range: { since: from, until: to }, time_increment: 1,
+      breakdowns: "hourly_stats_aggregated_by_advertiser_time_zone", filtering: [{ field: "ad.id", operator: "IN", value: adIds }], limit: 500 }, 20);
+    const buckets = {};
+    for (const x of hrs) {
+      const n = leadsOf(x); if (!n) continue;
+      const h = Number(String(x.hourly_stats_aggregated_by_advertiser_time_zone || "").slice(0, 2)); if (!Number.isFinite(h)) continue;
+      (buckets[x.ad_id] || (buckets[x.ad_id] = [])).push({ start: tzHourStart(tz, x.date_start, h), n });
+    }
+    const items = [];
+    for (const ad of adIds) {
+      const all8 = recent.filter((r) => r.ad === ad);
+      const oursLife = rows.filter((r) => r.ad === ad).length;
+      const gap = Math.max(0, oursLife - (metaLife[ad] || 0));
+      const bs = (buckets[ad] || []).sort((p, q) => p.start - q.start);
+      const unpaired = [];
+      for (const r of all8) {   // pair with a Meta Lead filed from 2 h before the tap's hour to 1 h after the sale
+        const lo = r.tapMs - 3 * 3600000, hi = r.ms + 3600000;
+        const b = bs.find((x) => x.n > 0 && x.start >= lo && x.start <= hi);
+        if (b) { b.n--; r.state = "counted"; } else unpaired.push(r);
+      }
+      const sent = unpaired.filter((r) => r.capi_lead === "resent");
+      const open = unpaired.filter((r) => r.capi_lead !== "resent");
+      for (const r of sent) r.state = "sent";
+      const room = Math.max(0, gap - sent.length);
+      for (const r of open) r.state = room >= open.length ? "missing" : room === 0 ? "counted" : "unsure";
+      for (const r of all8) {
+        const age = now - r.ms, wait = (r.iphone ? 72 : 24) * 3600000;
+        let state = r.state;
+        if (state === "missing") {
+          if (r.capi_status === "skipped") state = "opted_out";
+          else if (age > 7 * DAY - 3600000) state = "too_old";
+          else if (age < wait) state = "waiting";
+          else state = "ready";
+        }
+        items.push({ id: r.xid, at: r.at, tapAt: r.tap_at, payout: Number(r.payout) || 0, ad, adName: adName[ad] || "", state,
+          readyAt: state === "waiting" ? new Date(r.ms + wait).toISOString() : null, device: r.iphone ? "iPhone" : /Android/i.test(r.ua || "") ? "Android" : /Mobile/i.test(r.ua || "") ? "phone" : "desktop",
+          place: [r.v.geo_city, r.v.geo_region].filter(Boolean).join(", "), clickId: !!(r.fbc || r.v.fbclid), pixel: pixelOf[ad] || "",
+          metaLeads: metaLife[ad] || 0, ourSales: oursLife });
+      }
+    }
+    items.sort((p, q) => Date.parse(q.at) - Date.parse(p.at));
+    const counts = {}; for (const x of items) counts[x.state] = (counts[x.state] || 0) + 1;
+    return { ok: true, tz, items, counts, rows };
+  }
+  async function sendMissed(b, ip) {
+    if (b.confirm !== true) throw new MetaError("Confirm first.");
+    const m = await missedSales();
+    const pick = new Set(m.items.filter((x) => x.state === "ready" || (b.includeWaiting === true && x.state === "waiting")).map((x) => x.id));
+    const byId = Object.fromEntries(m.rows.map((r) => [r.xid, r]));
+    const item = Object.fromEntries(m.items.map((x) => [x.id, x]));
+    const mark = db.prepare("UPDATE ins_conversions SET capi_lead = ? WHERE id = ?");
+    const done = [];
+    for (const id of pick) {
+      const r = byId[id], x = item[id];
+      const fbc = r.fbc || (r.v.fbclid ? "fb.1." + (Date.parse(r.v.first_seen) || r.tapMs) + "." + String(r.v.fbclid).slice(0, 500) : "");
+      const res = await sendCapiEvent({ config, pixelId: x.pixel || undefined, eventName: "Lead", eventId: "lead_" + r.cid, eventTime: Math.floor(r.ms / 1000),
+        eventSourceUrl: "https://smartratefind.com" + (r.landing || r.v.page || "/compare-auto-insurance"),
+        user: { country: "us", ip: r.ip || "", userAgent: r.ua || "", fbp: r.fbp || "", fbc, sessionId: r.sid || "" },
+        custom: { content_category: "auto_insurance", content_name: "partner_sale", value: x.payout, currency: "USD" } });
+      const ok = !!(res && res.ok);
+      try { mark.run(ok ? "resent" : "resend_failed", id); } catch {}
+      done.push({ id, at: r.at, ad: r.ad, place: x.place, device: x.device, ok, error: ok ? "" : String((res && (res.error || res.reason)) || "failed").slice(0, 200) });
+    }
+    log({ action: "send_missed_sales", level: "account", name: done.length + " sale(s)", after: done, ok: done.every((d) => d.ok), ip,
+      error: done.filter((d) => !d.ok).map((d) => d.error).join("; ") });
+    return { ok: true, sent: done.filter((d) => d.ok).length, failed: done.filter((d) => !d.ok).length, items: done };
+  }
+
   async function readJson(req) {
     return new Promise((resolve) => { let d = ""; req.on("data", (c) => { d += c; if (d.length > 2e6) req.destroy(); }); req.on("end", () => { try { resolve(d ? JSON.parse(d) : {}); } catch { resolve({}); } }); req.on("error", () => resolve({})); });
   }
@@ -776,6 +898,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       if (method === "GET" && route === "assets") return ok({ ok: true, ...(await assets()) }), true;
       if (method === "GET" && route === "list") return ok({ ok: true, items: await list(q.get("level") || "campaigns", q.get("parent") || "", q.get("preset") || "last_7d", q.get("since") || "", q.get("until") || "") }), true;
       if (method === "GET" && route === "hourly") return ok(await hourly(q)), true;
+      if (method === "GET" && route === "missed-sales") { const m = await missedSales(); delete m.rows; return ok(m), true; }
       if (method === "GET" && route === "regions") return ok({ ok: true, items: await searchRegions(q.get("q") || "") }), true;
       if (method === "GET" && route === "changes") {
         const rows = db.prepare("SELECT at, action, object_id, object_name, level, before, after, ok, error FROM meta_changes ORDER BY at DESC LIMIT 200").all()
@@ -791,6 +914,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         if (route === "ad") return ok(await createAd(b, ip)), true;
         if (route === "edit-ad") return ok(await editAd(b, ip)), true;
         if (route === "suggest") return ok(await suggest(b)), true;
+        if (route === "missed-sales") return ok(await sendMissed(b, ip)), true;
       }
       send(res, 404, { ok: false, error: "not found" }); return true;
     } catch (e) {

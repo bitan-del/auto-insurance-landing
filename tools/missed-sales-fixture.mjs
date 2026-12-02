@@ -1,0 +1,143 @@
+/* "Send missed sales to Meta" (/admin/meta, meta-manage.js missedSales/sendMissed) against a fake Graph API.
+ * Nothing leaves the machine: Graph reads go to a local fake (META_GRAPH_BASE), the Conversions API send is
+ * caught by tools/capi-capture-stub.mjs and written to a file.
+ *   node tools/missed-sales-fixture.mjs           runs the checks and exits
+ *   node tools/missed-sales-fixture.mjs --serve   stays up after the checks, for a look at /admin/meta
+ */
+import http from "node:http";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const GPORT = 4690, SPORT = 4691, KEY = crypto.randomBytes(12).toString("hex"), ACC = "1234567", PIXEL = "1637515158103742";
+const TZ = "Asia/Kolkata", HOUR = 3600000, DAY = 86400000, now = Date.now();
+const sha = (v) => crypto.createHash("sha256").update(v).digest("hex");
+const ist = (ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit" })
+  .formatToParts(new Date(ms)).map((x) => [x.type, x.value])); return { day: `${p.year}-${p.month}-${p.day}`, hour: p.hour }; };
+
+// sales: [key, ad, saleAgo, device, extra]
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3_1 like Mac OS X) AppleWebKit/605.1.15 [FBAN/FBIOS]";
+const ANDROID = "Mozilla/5.0 (Linux; Android 14; SM-S918U) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36 [FB_IAB/FB4A]";
+const DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36";
+const sales = [
+  { k: "s1", ad: "501", ago: 2 * DAY, ua: ANDROID },                 // Meta has a Lead in its hour -> counted
+  { k: "s2", ad: "501", ago: 2 * DAY + 5 * HOUR, ua: ANDROID },      // no Lead -> ready
+  { k: "s3", ad: "501", ago: 1 * DAY, ua: IPHONE },                  // no Lead, iPhone under 72 h -> waiting
+  { k: "s4", ad: "501", ago: 10 * DAY, ua: DESKTOP },                // old, Meta counted it (lifetime)
+  { k: "b1", ad: "502", ago: 3 * DAY, ua: ANDROID },                 // ad 502: 2 sales, Meta 1, neither paired -> unsure
+  { k: "b2", ad: "502", ago: 4 * DAY, ua: ANDROID },
+  { k: "c1", ad: "503", ago: 2 * DAY, ua: ANDROID, optOut: true },   // visitor opted out -> never sent
+  { k: "d1", ad: "504", ago: 7.5 * DAY, ua: ANDROID },               // past Meta's 7 days -> too old
+  { k: "t1", ad: "501", ago: 2 * DAY, ua: ANDROID, src: "rdp_test" },// our own test -> left out
+  { k: "r1", ad: "501", ago: 2 * DAY, ua: ANDROID, rejected: true }, // rejected by the partner -> left out
+];
+const metaLife = { "501": 2, "502": 1 };
+const s1Tap = now - 2 * DAY - 40000;
+const hourly = [{ ad_id: "501", ...ist(s1Tap) }];
+
+// ---------------- fake Graph ----------------
+const calls = [];
+const graph = http.createServer((req, res) => {
+  const u = new URL(req.url, "http://x"); const p = u.pathname.replace(/^\/v\d+\.\d+\//, "");
+  const j = (code, o) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+  if (u.searchParams.get("access_token") !== "good_token") return j(400, { error: { message: "Invalid OAuth access token" } });
+  calls.push(p + "?" + u.searchParams.toString());
+  if (p === "act_" + ACC) return j(200, { id: "act_" + ACC, account_id: ACC, name: "SRF", currency: "INR", timezone_name: TZ, account_status: 1 });
+  if (p === "me/permissions") return j(200, { data: [{ permission: "ads_read", status: "granted" }] });
+  if (p === `act_${ACC}/insights` && u.searchParams.get("date_preset") === "maximum")
+    return j(200, { data: Object.entries(metaLife).map(([ad, n]) => ({ ad_id: ad, ad_name: "Ad " + ad, actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: String(n) }, { action_type: "lead", value: String(n) }] })) });
+  if (p === `act_${ACC}/insights` && u.searchParams.get("breakdowns"))
+    return j(200, { data: hourly.map((h) => ({ ad_id: h.ad_id, date_start: h.day, date_stop: h.day, hourly_stats_aggregated_by_advertiser_time_zone: `${h.hour}:00:00 - ${h.hour}:59:59`,
+      actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: "1" }] })) });
+  if (/^50\d$/.test(p)) return j(200, { id: p, name: "Ad " + p, adset: { promoted_object: { pixel_id: PIXEL, custom_event_type: "INITIATED_CHECKOUT" }, id: "9" + p } });
+  return j(400, { error: { message: "Unsupported get request: " + p } });
+});
+await new Promise((r) => graph.listen(GPORT, r));
+
+// ---------------- app server ----------------
+const dataDir = fs.mkdtempSync(path.join(tmpdir(), "missed-"));
+const capture = path.join(dataDir, "capi.jsonl");
+const srv = spawn(process.execPath, ["--import", path.join(ROOT, "tools/capi-capture-stub.mjs"), "server.js"], { cwd: path.join(ROOT, "src/server"), stdio: ["ignore", "pipe", "pipe"],
+  env: { ...process.env, DATA_DIR: dataDir, PORT: String(SPORT), ADMIN_USER: "admin", ADMIN_PASS: KEY, META_PIXEL_ID: "1111111111111111", META_CAPI_TOKEN: "fixture-token",
+    CAPI_CAPTURE: capture, LITESTREAM_BUCKET: "", SPK_SYNC_OFF: "1", META_ADS_TOKEN: "good_token", META_AD_ACCOUNT_ID: ACC, META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0` } });
+let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
+for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${SPORT}/privacy`); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
+const B = `http://127.0.0.1:${SPORT}`, H = { "X-Admin-Key": KEY };
+const get = (p) => fetch(B + p, { headers: H }).then((r) => r.json());
+const post = (p, b) => fetch(B + p, { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
+
+// seed the database the way live taps and the Spunkstats sync leave it
+const db = new DatabaseSync(path.join(dataDir, "nutriherbs.db"));
+db.exec("PRAGMA busy_timeout = 5000");
+const ids = {};
+for (const s of sales) {
+  const sale = now - s.ago, tap = s.k === "s1" ? s1Tap : sale - 40000, land = tap - 6000;
+  const cid = "cc_" + s.k + crypto.randomBytes(3).toString("hex"), sid = "nh_" + s.k + "sid", xid = "cv_" + s.k;
+  ids[s.k] = { cid, sid, xid, sale, land };
+  db.prepare(`INSERT INTO visits (session_id, first_seen, last_seen, ip, ua, device, page, utm_source, utm_campaign, fbclid, geo_city, geo_region)
+    VALUES (?, ?, ?, ?, ?, 'mobile', '/compare-auto-insurance', ?, '7001', ?, 'Columbus', 'Ohio')`)
+    .run(sid, new Date(land).toISOString(), new Date(tap).toISOString(), "203.0.113." + sales.indexOf(s), s.ua, s.src || "facebook", "IwAR_" + s.k);
+  db.prepare(`INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id, utm_source, utm_campaign, utm_content, ip, ua, detail, capi_status)
+    VALUES (?, ?, 'compare', 'auto', ?, ?, ?, '7001', ?, ?, ?, 'age 65+', ?)`)
+    .run("oc_" + s.k, new Date(tap).toISOString(), cid, sid, s.src || "facebook", s.ad, "203.0.113." + sales.indexOf(s), s.ua, s.optOut ? "skipped" : "sent");
+  db.prepare(`INSERT INTO ins_conversions (id, at, dedupe, click_id, network_click_id, status, payout, currency, offer, raw, ip)
+    VALUES (?, ?, ?, ?, '', ?, 22, 'USD', '1331', '{}', 'spunkstats-api')`).run(xid, new Date(sale).toISOString(), "spk:" + s.k, cid, s.rejected ? "rejected" : "approved");
+}
+
+let passed = 0, failed = 0;
+async function t(name, fn) { try { await fn(); passed++; console.log("ok -", name); } catch (e) { failed++; console.log("FAIL -", name, "\n   ", e.message); } }
+const stateOf = (list, k) => (list.items.find((x) => x.id === ids[k].xid) || {}).state;
+const sent = () => (fs.existsSync(capture) ? fs.readFileSync(capture, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+
+await t("signed out is refused", async () => { assert.equal((await fetch(B + "/api/admin/meta/missed-sales")).status, 401); });
+let list;
+await t("each sale gets the right state", async () => {
+  list = await get("/api/admin/meta/missed-sales");
+  assert.ok(list.ok, list.error);
+  assert.equal(list.rows, undefined, "tap data must not be sent to the page");
+  const want = { s1: "counted", s2: "ready", s3: "waiting", b1: "unsure", b2: "unsure", c1: "opted_out", d1: "too_old" };
+  for (const [k, st] of Object.entries(want)) assert.equal(stateOf(list, k), st, k);
+  for (const k of ["s4", "t1", "r1"]) assert.equal(stateOf(list, k), undefined, k + " should be left out");
+  const s3 = list.items.find((x) => x.id === ids.s3.xid);
+  assert.equal(s3.device, "iPhone"); assert.ok(Date.parse(s3.readyAt) > now + DAY, "iPhone waits 72 h");
+});
+await t("sending needs confirm", async () => { const r = await post("/api/admin/meta/missed-sales", {}); assert.equal(r.ok, false); assert.equal(sent().length, 0); });
+await t("send: only the ready sale goes, as a Lead with the tap's data", async () => {
+  const r = await post("/api/admin/meta/missed-sales", { confirm: true });
+  assert.ok(r.ok, r.error); assert.equal(r.sent, 1); assert.equal(r.failed, 0);
+  const ev = sent(); assert.equal(ev.length, 1);
+  assert.ok(ev[0].url.includes("/" + PIXEL + "/events"), "goes to the ad set's pixel: " + ev[0].url);
+  const e = ev[0].body.data[0], s = ids.s2;
+  assert.equal(e.event_name, "Lead"); assert.equal(e.event_id, "lead_" + s.cid);
+  assert.equal(e.event_time, Math.floor(s.sale / 1000), "dated when the sale happened");
+  assert.equal(e.action_source, "website"); assert.equal(e.event_source_url, "https://smartratefind.com/compare-auto-insurance");
+  assert.equal(e.user_data.fbc, "fb.1." + s.land + ".IwAR_s2", "click id rebuilt from the landing fbclid and time");
+  assert.deepEqual(e.user_data.external_id, [sha(s.sid)], "same visitor id as the checkout");
+  assert.equal(e.user_data.client_ip_address, "203.0.113.1"); assert.equal(e.user_data.client_user_agent, ANDROID);
+  assert.equal(e.custom_data.value, 22); assert.equal(e.custom_data.currency, "USD");
+});
+await t("a sent sale shows as sent and is never sent again", async () => {
+  const l = await get("/api/admin/meta/missed-sales"); assert.equal(stateOf(l, "s2"), "sent");
+  const r = await post("/api/admin/meta/missed-sales", { confirm: true }); assert.equal(r.sent, 0); assert.equal(sent().length, 1);
+});
+await t("include waiting sends the iPhone sale too, nothing else", async () => {
+  const r = await post("/api/admin/meta/missed-sales", { confirm: true, includeWaiting: true });
+  assert.equal(r.sent, 1); const ev = sent(); assert.equal(ev.length, 2); assert.equal(ev[1].body.data[0].event_id, "lead_" + ids.s3.cid);
+  assert.ok(!ev.some((x) => [ids.c1, ids.b1, ids.b2, ids.d1, ids.s1].some((k) => x.body.data[0].event_id === "lead_" + k.cid)));
+});
+await t("the send is in the change log", async () => {
+  const c = await get("/api/admin/meta/changes"); assert.ok(c.items.some((x) => x.action === "send_missed_sales" && x.ok));
+});
+await t("panel page has the button", async () => { const h = await (await fetch(B + "/admin/meta", { headers: H })).text(); assert.ok(h.includes("missedDlg()")); });
+
+if (process.argv.includes("--serve")) { db.prepare("UPDATE ins_conversions SET capi_lead = NULL WHERE id = ?").run(ids.s2.xid); console.log(`serving ${B}/admin/meta (admin / ${KEY}); Ctrl-C to stop`); await new Promise(() => {}); }
+srv.kill(); graph.close();
+if (failed) console.log(log.split("\n").filter((l) => /error|fail|meta-manage/i.test(l)).slice(-20).join("\n"));
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
