@@ -321,7 +321,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
        finished, in the ad account's timezone, over the same dates as the row. */
     function oursFor(lvl, x) {
       const hit = lvl === "campaigns" ? OURS.byCampaign[x.id] : lvl === "ads" ? OURS.byAd[x.id] : OURS.byAdset[x.id];
-      return hit ? { sales: hit.n, payout: Math.round(hit.payout * 100) / 100 } : { sales: 0, payout: 0 };
+      return hit ? { sales: hit.n, payout: Math.round(hit.payout * 100) / 100, sentByUs: hit.sent } : { sales: 0, payout: 0, sentByUs: 0 };
     }
   }
   /* HOUR BY HOUR (owner, 2026-11-22: "track spend hourly; we run from India, sales come in our evening while it is
@@ -405,17 +405,18 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     else if (p !== "maximum") from = day(now - (({ last_7d: 7, last_14d: 14, last_30d: 30 })[p] - 1) * 86400000);
     let rows = [];
     try {
-      rows = db.prepare(`SELECT x.at, x.payout, c.utm_campaign camp, c.utm_content ad FROM ins_conversions x
+      rows = db.prepare(`SELECT x.at, x.payout, x.capi_lead, c.utm_campaign camp, c.utm_content ad FROM ins_conversions x
           JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> ''
           WHERE x.status <> 'rejected' AND COALESCE(c.utm_campaign,'') <> ''`).all();
     } catch { return out; }
     rows = rows.filter((r) => { const d = day(Date.parse(r.at)); return (!from || d >= from) && d <= to; });
-    const add = (m, k, r) => { if (!k) return; const e = m[k] || (m[k] = { n: 0, payout: 0 }); e.n++; e.payout += Number(r.payout || 0); };
+    // sent: sales our server already sent to Meta ("Send missed sales"); the page stops calling those missed (owner, 2026-12-02)
+    const add = (m, k, r) => { if (!k) return; const e = m[k] || (m[k] = { n: 0, payout: 0, sent: 0 }); e.n++; e.payout += Number(r.payout || 0); if (r.capi_lead) e.sent++; };
     for (const r of rows) { add(out.byCampaign, String(r.camp), r); add(out.byAd, String(r.ad || ""), r); }
     // an ad set's sales are its ads' sales: ask Meta once which ads belong to which ad set under this campaign
     if (level === "adsets" && rows.length) {
       try { const ads = await all(parent + "/ads", { fields: "id,adset_id", limit: 200 });
-        for (const ad of ads) { const e = out.byAd[ad.id]; if (!e || !ad.adset_id) continue; const t = out.byAdset[ad.adset_id] || (out.byAdset[ad.adset_id] = { n: 0, payout: 0 }); t.n += e.n; t.payout += e.payout; } } catch {}
+        for (const ad of ads) { const e = out.byAd[ad.id]; if (!e || !ad.adset_id) continue; const t = out.byAdset[ad.adset_id] || (out.byAdset[ad.adset_id] = { n: 0, payout: 0, sent: 0 }); t.n += e.n; t.payout += e.payout; t.sent += e.sent; } } catch {}
     }
     return out;
   }
