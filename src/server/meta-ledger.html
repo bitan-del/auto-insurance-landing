@@ -70,7 +70,7 @@
   </div>
   <div class="card" style="padding:0">
     <div class="tablewrap"><table>
-      <thead><tr><th>Tap (IST)</th><th>US time</th><th>Place</th><th>Device</th><th>Ad</th><th>Age</th><th>Our click id</th><th>fbclid</th><th>Partner token</th><th>Sale</th></tr></thead>
+      <thead><tr><th>Tap (IST)</th><th>US time</th><th>Place</th><th>Device</th><th>Ad</th><th>Age</th><th>Our click id</th><th title="The start of every fbclid is the same; the end is different for each click">fbclid (end)</th><th>Partner token</th><th>Sale</th></tr></thead>
       <tbody id="rows"><tr><td colspan="10" class="empty">Loading…</td></tr></tbody>
     </table></div>
   </div>
@@ -129,7 +129,7 @@ function render(){
   $("rows").innerHTML=list.map(function(x,i){ var open=OPEN[x.clickId+x.at];
     return '<tr class="r'+(open?' open':'')+'" data-k="'+esc(x.clickId+x.at)+'"><td>'+esc(ist(x.at))+'</td><td class="muted">'+esc(x.atEt)+'</td><td>'+esc(x.place||"—")+'<div class="muted small mono">'+esc(x.ip)+'</div></td>'+
       '<td>'+esc(x.os||x.device||"—")+'<div class="muted small">'+esc(x.inApp||x.browser)+'</div></td><td><span class="clip" title="'+esc(x.adName)+'">'+esc(x.adName||x.adId||"—")+'</span><div class="muted small mono">'+esc(x.adId)+'</div></td>'+
-      '<td>'+esc(x.age||"—")+'</td><td class="mono">'+esc(x.clickId)+'</td><td><span class="mono clip" title="'+esc(x.fbclid)+'">'+esc(x.fbclid||"—")+'</span></td>'+
+      '<td>'+esc(x.age||"—")+'</td><td class="mono">'+esc(x.clickId)+'</td><td><span class="mono" title="'+esc(x.fbclid)+'">'+esc(x.fbclid?"…"+x.fbclid.slice(-14):"—")+'</span></td>'+
       '<td class="mono">'+esc(x.sales.map(function(s){return s.partnerClickToken;}).filter(Boolean).join(", ")||"—")+'</td><td>'+saleCell(x)+'</td></tr>'+
       (open?'<tr><td colspan="10" class="det">'+detail(x)+'</td></tr>':''); }).join("");
 }
