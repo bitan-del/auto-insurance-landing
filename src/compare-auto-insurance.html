@@ -206,7 +206,7 @@
       <style>
         .xo{display:none;margin:0 0 16px;padding:12px 14px 9px;border-radius:18px;background:#E5F6EC;border:1px solid #CBEBD7;text-align:center}
         html.xo-on .xo{display:block}
-        html.xo-on .ask .step,html.xo-on .date{display:none}
+        html.xo-on .ask .step,html.xo-on .date,html.xo-on .deal{display:none!important}
         html.xo-on .deal{margin-top:14px;gap:10px;padding:8px 8px 8px 14px}
         html.xo-on .deal .cut{white-space:nowrap}
         @media (max-width:360px){html.xo-on .deal{gap:5px;padding:6px 6px 6px 9px}
@@ -241,8 +241,39 @@
            offer version the card is: the start line, the age buttons, then the steps and the price example, all kept. */
         html.xo-on .ask{display:flex;flex-direction:column}
         html.xo-on .ask>*{order:10}
-        html.xo-on .ask>#xoStart{order:1}html.xo-on .ask>.ages{order:2}html.xo-on .ask>h2{order:3;margin-top:18px}
-        html.xo-on .ask>.xo-must{order:4}html.xo-on .ask>.xo{order:5}
+        html.xo-on .ask>#xoStart{order:1}html.xo-on .ask>.ages{order:2}html.xo-on .ask>#xoNeed{order:3}html.xo-on .ask>.xo-logos{order:4}
+        html.xo-on .ask>h2{order:5;margin-top:18px}html.xo-on .ask>.xo-must{order:6}html.xo-on .ask>.xo{order:7}
+        /* ---- premium layer (2026-12-03 redesign) ---- */
+        .xo-cert{display:flex!important;flex-direction:column;align-items:center;gap:6px;margin:14px auto 0!important;max-width:380px;padding:14px 18px 12px!important;border-radius:18px;
+          background:#FFFCF5!important;color:#0E2041;box-shadow:0 18px 40px rgba(3,10,30,.45),inset 0 0 0 4px #FFFCF5,inset 0 0 0 5px #DCC58E!important}
+        .xo-cert .c-top{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#1E6B45;line-height:1.45}
+        .xo-cert .c-price{display:flex;align-items:center;justify-content:center;gap:9px;margin:2px 0}
+        .xo-cert .c-price s{font-size:21px;font-weight:600;color:#8A93A6;text-decoration-color:#C8574F;text-decoration-thickness:2px}
+        .xo-cert .c-price svg{width:20px;height:20px;color:#C9A55A}
+        .xo-cert .c-price b{font-size:40px;line-height:1;font-weight:800;color:#0E3B2A;letter-spacing:-.02em}
+        .xo-cert .c-price small{font-size:14px;color:#5A6785;font-weight:600;margin-left:-6px;align-self:flex-end;margin-bottom:5px}
+        .xo-cert .c-price em{font-style:normal;font-size:12.5px;font-weight:800;color:#178A44;background:#E8F5EC;border-radius:99px;padding:4px 9px;white-space:nowrap}
+        .xo-cert .c-full{font-size:13.5px;font-weight:700;color:#8A6A12}
+        .xo-cert .c-full::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#C9A55A;margin-right:7px;vertical-align:2px}
+        .xo-cert .c-foot{font-size:12px;color:#6B7487;border-top:1px solid #EFE6D0;padding-top:6px;width:100%}
+        .xo-cert .c-foot b{color:#0E2041;letter-spacing:.06em}
+        @media (max-width:360px){.xo-cert{padding:12px 12px 10px!important}.xo-cert .c-price{gap:6px}.xo-cert .c-price s{font-size:17px}
+          .xo-cert .c-price b{font-size:32px}.xo-cert .c-price svg{width:16px;height:16px}.xo-cert .c-price em{font-size:11px;padding:3px 7px}}
+        html.xo-on .xo-start{font-weight:700}
+        html.xo-on .xo-must{background:#FBF7EC!important;border:1px solid #E9DDBF!important;color:#3B3426}
+        html.xo-on .xo-must i{background:#C9A55A!important;color:#fff!important}
+        html.xo-on .ages button{position:relative;background:linear-gradient(180deg,#26B55F 0%,#178A44 100%);box-shadow:0 10px 22px rgba(23,138,68,.26),inset 0 1px 0 rgba(255,255,255,.28)}
+        html.xo-on .ages button[data-age="65+"]::after{content:"Most chosen";position:absolute;top:-9px;right:18px;background:#C9A55A;color:#0E2041;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:3px 9px;border-radius:99px}
+        .xo-need{margin:12px 2px 0;font-size:14.5px;line-height:1.45;color:#3B4A6B;text-align:center}.xo-need b{color:#0E2041}
+        .xo-logos{margin:14px 0 2px;text-align:center}.xo-logos span{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#7A859E;margin-bottom:8px}
+        .xo-logos div{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap}.xo-logos img{height:18px;width:auto;opacity:.85;filter:grayscale(1)}
+        .xo-sticky{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(13,30,65,.96);transform:translateY(110%);transition:transform .25s}
+        .xo-sticky.on{transform:none}
+        .xo-sticky button{appearance:none;border:0;width:100%;max-width:640px;margin:0 auto;display:block;min-height:54px;border-radius:14px;font:inherit;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(180deg,#26B55F,#178A44)}
+        .xo-open{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:#0D1E41;text-align:center;padding:24px}
+        .xo-open.on{display:flex}.xo-open img{height:22px;width:auto}
+        .xo-open .o1{margin:22px 0 6px;color:#fff;font-size:24px;font-weight:800}.xo-open .o2{margin:0 auto;max-width:300px;color:#C9D3E8;font-size:15px;line-height:1.5}
+        .xo-open .o3{display:block;width:34px;height:34px;margin:22px auto 0;border:3px solid rgba(255,255,255,.18);border-top-color:#C9A55A;border-radius:50%;animation:xoSpin .9s linear infinite}
         .xo-start small{display:block;margin-top:2px;font-size:14px;font-weight:700;color:#178A44}
         /* offer version: oldest first, 65+ full width on phones (most buyers are 65+), so it is on the first screen even with
            the extra breathing space (owner asked for a more premium, spacious look) */
@@ -297,7 +328,7 @@
         if(!/^[\w-]{20,500}$/.test(f)){var s=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};if(s.f&&Date.now()-s.t<7*864e5)f=s.f;}
         var mu=/^(fb|ig|facebook|instagram|meta|an|msg)$/i.test(q.get("utm_source")||""),mb=/facebookexternalhit|facebot|meta-external(agent|fetcher)|facebookcatalog/i.test(navigator.userAgent);
         if((/^[\w-]{20,500}$/.test(f)||q.get("preview_offer")==="1"||mu||mb)&&!window.SRF_WA)document.documentElement.classList.add("xo-wait");
-        setTimeout(function(){document.documentElement.classList.remove("xo-wait");},3000);   // never leave the page blank
+        setTimeout(function(){document.documentElement.classList.remove("xo-wait");},1500);   // never leave the page blank
       }catch(e){}})();</script>
       <span class="date" id="date">Compare car rates</span>
       <h1>I was paying <span class="old">$189/mo</span>. I compared rates and now pay <span class="new">$59/mo</span>.</h1>
@@ -485,8 +516,14 @@
          the phone's time zone confirms it, else the US) */
       /* owner: "issued uniquely to Ohio customers (or whatever state)", and "only available to those who fill the full form",
          as a banner so people know it at a glance */
-      meta.innerHTML="<span><i aria-hidden=\"true\">&#10003;</i>"+(place?"Issued uniquely to "+place+" customers from our Meta ads":"Issued uniquely to our customers from Meta ads in the US")+"</span>"+
-        "<span class=\"xo-full\"><i aria-hidden=\"true\">!</i>Only if you fill in the full form</span><span>"+day+" &middot; Offer no. <b id=\"xoNo\"></b></span>";
+      /* PREMIUM CARD (2026-12-03 redesign): one certificate-style card under the headline instead of a ticket + a price pill:
+         issued line, $189 -> $59, the full-form condition, date and offer number */
+      meta.className="xo-meta xo-issued xo-cert";
+      meta.innerHTML='<span class="c-top">Issued uniquely to '+(place?place+' customers':'our customers in the US')+' from our Meta ads</span>'+
+        '<span class="c-price"><s>$189</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b>$59</b><small>/mo</small><em>&minus;$130/mo</em></span>'+
+        '<span class="c-full">Only if you fill in the full form</span>'+
+        '<span class="c-foot">'+day+' &middot; Offer no. <b id="xoNo"></b></span>';
+      if(h1&&meta.previousSibling!==h1)h1.parentNode.insertBefore(meta,h1.nextSibling);
       var n=document.getElementById("xoNo"),i=0;(function type(){if(!n)return;n.textContent=num.slice(0,++i);if(i<num.length)setTimeout(type,quiet?0:70);})();
       if(h2)h2.textContent="How to get your extra 30\u201340%";
       /* owner: "Start by tapping your age", right at the age buttons */
@@ -494,6 +531,24 @@
       if(ages&&!document.getElementById("xoStart")){var st=document.createElement("p");st.id="xoStart";st.className="xo-start";
         st.innerHTML='<span>Start by tapping your age <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><small>Then fill in the whole form to get your extra <span style="white-space:nowrap">30&ndash;40%</span></small></span>';
         ages.parentNode.insertBefore(st,ages);}
+      if(ages&&!document.getElementById("xoNeed")){
+        var need=document.createElement("p");need.id="xoNeed";need.className="xo-need";
+        need.innerHTML='<b>Next:</b> a short form on Compare.com, about 3 minutes. Have your ZIP and your car\'s year and model ready.';
+        ages.parentNode.insertBefore(need,ages.nextSibling);
+        var imgs=[].slice.call(document.querySelectorAll(".cband .cset img")).slice(0,4);
+        if(imgs.length){var lg=document.createElement("div");lg.className="xo-logos";lg.innerHTML='<span>Compare rates from companies like</span>';
+          var row=document.createElement("div");imgs.forEach(function(im){row.appendChild(im.cloneNode(true));});lg.appendChild(row);ages.parentNode.insertBefore(lg,need.nextSibling);}
+        /* a button that stays in view: once the age buttons have scrolled away, a bar brings them back */
+        var bar=document.createElement("div");bar.className="xo-sticky";bar.innerHTML='<button type="button">Tap your age to see your offer &uarr;</button>';document.body.appendChild(bar);
+        bar.querySelector("button").onclick=function(){ages.scrollIntoView({behavior:"smooth",block:"center"});};
+        var onScroll=function(){var r=ages.getBoundingClientRect();bar.classList.toggle("on",r.bottom<0||r.top>innerHeight);};
+        window.addEventListener("scroll",onScroll,{passive:true});onScroll();
+        /* "Opening your offer": the partner link goes through several redirects; a branded screen instead of a blank one */
+        var ov=document.createElement("div");ov.className="xo-open";ov.innerHTML='<div><img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22"><p class="o1">Opening your offer&hellip;</p><p class="o2">Offer no. '+num+' is attached. Compare.com is loading; this can take a few seconds.</p><i class="o3" aria-hidden="true"></i></div>';
+        document.body.appendChild(ov);
+        ages.addEventListener("click",function(e){if(e.target.closest("[data-age]"))ov.classList.add("on");},true);
+        window.addEventListener("pageshow",function(e){if(e.persisted)ov.classList.remove("on");});
+      }
       /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
       /* owner, 2026-12-03: steps in the order they happen, so nobody thinks the offer is valid without the form, and the
          "no pressure" part comes AFTER the form ("if they don't like the offer after filling the form") */
@@ -507,6 +562,10 @@
       if(h2)h2.textContent=orig.h2; if(hint){hint.className=orig.hintCls;hint.innerHTML=orig.hint;}
     }
     var t0=Date.now(),answered=false;
+    function placeOf(state){ var ipState=typeof state==="string"&&AB[state]?state:"";
+      var p=ipState&&zone&&(" "+TZ[zone.split(" ")[0]]+" ").indexOf(" "+AB[ipState]+" ")>=0?ipState:""; if(preview&&ipState)p=ipState; return p; }
+    function latePlace(state){ var p=placeOf(state); if(!p) return; fillStrip(p);
+      var top=document.querySelector(".xo-cert .c-top"); if(top) top.textContent="Issued uniquely to "+p+" customers from our Meta ads"; }
     function result(state){
       if(answered)return;answered=true;
       var ipState=typeof state==="string"&&AB[state]?state:"";
@@ -515,14 +574,15 @@
       if(quiet){reveal(place);return;}
       var steps=["&#10003; From our Meta ad","&#10003; "+(place?place+", "+zone:zone?"US, "+zone:"In the US"),"&#10003; Open today"];
       setTimeout(function(){ meta.innerHTML=steps.slice(0,2).join(" &nbsp;&middot;&nbsp; ");
-        setTimeout(function(){ meta.innerHTML=steps.join(" &nbsp;&middot;&nbsp; "); setTimeout(function(){reveal(place);},450); },550);
-      },Math.max(0,600-(Date.now()-t0)));
+        setTimeout(function(){ meta.innerHTML=steps.join(" &nbsp;&middot;&nbsp; "); setTimeout(function(){reveal(place);},250); },300);
+      },Math.max(0,300-(Date.now()-t0)));
     }
     if(!quiet)checking();
     if(preview)result(q.get("st")||true);
     else{
-      setTimeout(function(){result(false);},2500);   // no answer in time: the offer without a state name
-      try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(j){result(j&&j.state?String(j.state):false);}).catch(function(){result(false);});}catch(e){result(false);}
+      setTimeout(function(){result(false);},1100);   // never keep people waiting: the offer by ~1 s, the state name added if it comes later
+      try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(j){var st=j&&j.state?String(j.state):false;
+        if(answered)latePlace(st);else result(st);}).catch(function(){result(false);});}catch(e){result(false);}
     }
   })();</script>
 </body>
