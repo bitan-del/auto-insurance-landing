@@ -56,7 +56,7 @@ Answer with JSON only:
    "new_daily_budget":<INR, only for budget>,"reason":"one sentence with the numbers","confidence":"low|medium|high"}],
  "owner_tasks":[{"title":"...","why":"one sentence"}]}`;
 
-export function createMetaAgent({ db, getSetting, setSetting, list, act, account, log }) {
+export function createMetaAgent({ db, getSetting, setSetting, list, act, account, log, gemini }) {
   db.exec(`CREATE TABLE IF NOT EXISTS agent_runs (id TEXT PRIMARY KEY, at TEXT NOT NULL, mode TEXT, trigger TEXT, ok INTEGER,
     error TEXT, summary TEXT, actions TEXT, tasks TEXT, snapshot TEXT, model TEXT)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_agent_runs_at ON agent_runs(at)");
@@ -67,7 +67,12 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
     return {
       mode, goal: num("agent_goal", 100), goalPeriod: getSetting("agent_goal_period") === "total" ? "total" : "day", goalStart: getSetting("agent_goal_start") || "", cap: num("agent_budget_cap", 0),
       stepPct: Math.min(50, num("agent_step_pct", 25)), intervalH: Math.max(1, Math.min(24, num("agent_interval_h", 3))),
-      model: getSetting("agent_model") || "claude-opus-5-5", keySet: !!(getSetting("anthropic_api_key") || process.env.ANTHROPIC_API_KEY),
+      // which AI runs it (owner, 2026-12-03: "make it run with Gemini"): gemini (default, the panel's own Gemini key) or claude
+      provider: getSetting("agent_provider") === "claude" ? "claude" : "gemini",
+      model: getSetting("agent_provider") === "claude" ? (getSetting("agent_model") || "claude-opus-5-5") : (getSetting("agent_gemini_model") || "gemini-4-neon"),
+      claudeKeySet: !!(getSetting("anthropic_api_key") || process.env.ANTHROPIC_API_KEY),
+      geminiKeySet: !!(getSetting("gemini_api_key") || process.env.GEMINI_API_KEY),
+      get keySet() { return this.provider === "claude" ? this.claudeKeySet : this.geminiKeySet; },
     };
   }
   function saveSettings(b) {
@@ -78,13 +83,18 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
     if (b.goalStart !== undefined) { if (b.goalStart && isNaN(Date.parse(b.goalStart))) throw new Error("Bad goal start date."); setSetting("agent_goal_start", b.goalStart ? new Date(b.goalStart).toISOString() : ""); }
     if (b.stepPct !== undefined) { const p = Number(b.stepPct); if (!(p >= 5 && p <= 50)) throw new Error("Step must be 5–50 %."); setSetting("agent_step_pct", String(p)); }
     if (b.intervalH !== undefined) { const h = Number(b.intervalH); if (!(h >= 1 && h <= 24)) throw new Error("Interval must be 1–24 hours."); setSetting("agent_interval_h", String(h)); }
-    if (b.model !== undefined) { const m = clip(b.model, 60); if (!/^claude-[a-z0-9.-]+$/.test(m)) throw new Error("Model must be a Claude model id."); setSetting("agent_model", m); }
+    if (b.provider !== undefined) { if (!["gemini", "claude"].includes(b.provider)) throw new Error("Pick Gemini or Claude."); setSetting("agent_provider", b.provider); }
+    if (b.model !== undefined && b.model !== "") {
+      const m = clip(b.model, 60), prov = b.provider || settings().provider;
+      if (prov === "claude") { if (!/^claude-[a-z0-9.-]+$/.test(m)) throw new Error("Model must be a Claude model id (claude-…)."); setSetting("agent_model", m); }
+      else { if (!/^gemini-[a-z0-9.-]+$/.test(m)) throw new Error("Model must be a Gemini model id (gemini-…)."); setSetting("agent_gemini_model", m); }
+    }
     if (b.apiKey !== undefined) { const k = clip(b.apiKey, 300); if (k && !/^sk-ant-[\w-]{10,}$/.test(k)) throw new Error("That doesn't look like an Anthropic API key (sk-ant-…)."); setSetting("anthropic_api_key", k); }
     if (b.mode !== undefined) {
       if (!MODES.has(b.mode)) throw new Error("Unknown mode.");
       const cap = b.cap !== undefined ? Number(b.cap) : s.cap;
       if (b.mode === "auto" && !(cap > 0)) throw new Error("Set a total daily budget cap before switching on autonomous mode.");
-      if (b.mode !== "off" && !settings().keySet) throw new Error("Add the Anthropic API key first.");
+      if (b.mode !== "off" && !settings().keySet) throw new Error(settings().provider === "claude" ? "Add the Anthropic API key first." : "Add the Gemini API key in Settings first.");
       setSetting("agent_mode", b.mode);
       if (b.mode !== "off" && !getSetting("agent_goal_start")) setSetting("agent_goal_start", new Date().toISOString());
       log({ action: "agent_mode", level: "account", name: "autopilot", before: { mode: s.mode }, after: { mode: b.mode }, ok: true, ip: "owner" });
@@ -196,6 +206,12 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
     return r;
   }
 
+  async function ask(s, user) {
+    if (s.provider === "claude") return claude(s, user);
+    const key = getSetting("gemini_api_key") || process.env.GEMINI_API_KEY || "";
+    if (!key || !gemini) throw new Error("No Gemini API key.");
+    return gemini({ key, model: s.model, system: SYSTEM, user });
+  }
   async function claude(s, user) {
     const key = getSetting("anthropic_api_key") || process.env.ANTHROPIC_API_KEY || "";
     if (!key) throw new Error("No Anthropic API key.");
@@ -231,7 +247,7 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
         money: { payoutPerFormFillUSD: 22, inrPerUsd: fx, breakEvenCostPerFormFillINR: Math.round(22 * fx) },
         limits: { totalDailyBudgetCapINR: s.cap || "not set (suggest only)", runningDailyBudgetINR: runningBudget(snap), maxBudgetStepPct: s.stepPct, maxActionsPerRun: 5 },
         lastRuns: recent, account: snap });
-      out = await claude(s, user);
+      out = await ask(s, user);
       for (const x0 of (Array.isArray(out.actions) ? out.actions : []).slice(0, 5)) {
         const x = { type: clip(x0.type, 10), id: clip(x0.id, 30), level: clip(x0.level, 10), name: clip(x0.name, 200), reason: clip(x0.reason, 400),
           confidence: ["low", "medium", "high"].includes(x0.confidence) ? x0.confidence : "medium", ...(x0.type === "budget" ? { new_daily_budget: Math.round(Number(x0.new_daily_budget)) } : {}) };
@@ -261,7 +277,7 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
     const s = settings();
     const runs = db.prepare("SELECT id, at, mode, trigger, ok, error, summary, actions, tasks, model FROM agent_runs ORDER BY at DESC LIMIT 20").all().map(runRow);
     const last = runs[0] || null;
-    return { ok: true, settings: s, progress: progress(s), runs, nextRunAt: s.mode === "off" ? null : new Date((last ? Date.parse(last.at) : Date.now()) + s.intervalH * 3600000).toISOString(), busy };
+    return { ok: true, settings: { ...s, keySet: s.keySet }, progress: progress(s), runs, nextRunAt: s.mode === "off" ? null : new Date((last ? Date.parse(last.at) : Date.now()) + s.intervalH * 3600000).toISOString(), busy };
   }
 
   // the owner applies or dismisses a suggestion, or undoes a change; each is checked again first

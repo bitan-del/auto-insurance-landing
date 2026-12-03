@@ -41,7 +41,7 @@
       <div>
         <div class="crumbs"><a href="/admin/meta">Meta Ads</a><span class="sep">›</span><span>Autopilot</span></div>
         <h1>Autopilot</h1>
-        <div class="muted small">Claude reviews the campaigns every few hours and works toward the form-fill goal. Suggest: it proposes, you apply. Autonomous: it makes the changes itself, inside the limits below.</div>
+        <div class="muted small">The AI (Gemini or Claude) reviews the campaigns every few hours and works toward the form-fill goal. Suggest: it proposes, you apply. Autonomous: it makes the changes itself, inside the limits below.</div>
       </div>
       <div class="sp"></div>
       <a class="btn" href="/admin/meta">Back to Meta Ads</a>
@@ -73,8 +73,9 @@
       <label>Goal is<select id="goalPeriod"><option value="day">per day (US Eastern)</option><option value="total">in total, from a date</option></select></label>
       <label id="gsWrap">Count from (goal start)<input id="goalStart" type="date"></label>
       <label>Run every (hours)<input id="intervalH" type="number" min="1" max="24"></label>
-      <label>Claude model<input id="model" placeholder="claude-opus-5-5"></label>
-      <label>Anthropic API key <span id="keyState"></span><input id="apiKey" type="password" placeholder="sk-ant-… (leave blank to keep)" autocomplete="off"></label>
+      <label>AI that runs it<select id="provider"><option value="gemini">Gemini (the panel's Gemini key)</option><option value="claude">Claude (Anthropic API key)</option></select></label>
+      <label>Model <span id="keyState"></span><input id="model"></label>
+      <label id="keyWrap">Anthropic API key<input id="apiKey" type="password" placeholder="sk-ant-… (leave blank to keep)" autocomplete="off"></label>
     </div>
     <div class="row" style="margin-top:12px"><button class="primary" id="save">Save</button><span class="small muted">The autopilot can only pause or start campaigns, ad sets and ads, and change daily budgets. It never creates, deletes or changes targeting, restarts only what it paused itself, and makes at most 5 changes a run.</span></div>
   </div>
@@ -114,8 +115,8 @@ function render(){
   $("barFill").style.width=Math.min(100,p.fills/p.goal*100)+"%"; $("since").textContent=day?"US day "+p.today+" (from "+ist(p.since)+")":"Since "+ist(p.since);
   $("goalNote").textContent="Last 7 US days: "+(p.last7Days||[]).map(function(d){return d.day.slice(5)+" "+d.fills;}).join(" · ")+". Partner sales from Meta ads (rejected and test sales left out).";
   $("goalPeriod").value=p.period; $("gsWrap").style.display=day?"none":"";
-  $("cap").value=s.cap||""; $("stepPct").value=s.stepPct; $("goal").value=s.goal; $("intervalH").value=s.intervalH; $("model").value=s.model;
-  $("goalStart").value=s.goalStart?s.goalStart.slice(0,10):""; $("keyState").innerHTML=s.keySet?'<span class="pill ok">set</span>':'<span class="pill bad">missing</span>';
+  $("cap").value=s.cap||""; $("stepPct").value=s.stepPct; $("goal").value=s.goal; $("intervalH").value=s.intervalH; $("model").value=s.model; $("provider").value=s.provider; $("keyWrap").style.display=s.provider==="claude"?"":"none";
+  $("goalStart").value=s.goalStart?s.goalStart.slice(0,10):""; $("keyState").innerHTML=s.keySet?'<span class="pill ok">key set</span>':'<span class="pill bad">'+(s.provider==="claude"?"Anthropic key missing":"Gemini key missing (Settings)")+'</span>';
   var last=S.runs[0];
   $("latest").innerHTML='<h2>Latest run</h2>'+(last?runHtml(last,true):'<div class="small muted">No runs yet. Add the API key, pick Suggest, then Run now.</div>');
   $("runs").innerHTML=S.runs.length>1?S.runs.slice(1).map(function(r){return '<details class="run"><summary>'+ist(r.at)+' · '+(r.ok?esc((r.summary||"").slice(0,110))+"…":"failed")+'</summary>'+runHtml(r)+'</details>';}).join(""):"No earlier runs.";
@@ -130,7 +131,8 @@ async function decide(run,i,w){
   try{ S=await api("agent/decide",{run:run,i:i,what:w,confirm:true}); render(); say(w==="apply"?"Applied.":w==="undo"?"Undone.":"Dismissed."); }catch(e){ say(esc(e.message),"bad"); } }
 $("runNow").onclick=async function(){ var b=this; b.disabled=true; b.textContent="Running… (up to a minute)";
   try{ S=await api("agent/run",{}); render(); say("Run finished."); }catch(e){ say(esc(e.message),"bad"); load(); } b.disabled=false; b.textContent="Run now"; };
-$("save").onclick=async function(){ var b={cap:$("cap").value||0,stepPct:$("stepPct").value,goal:$("goal").value,goalPeriod:$("goalPeriod").value,intervalH:$("intervalH").value,model:$("model").value||"claude-opus-5-5",goalStart:$("goalStart").value};
+$("provider").onchange=function(){ $("keyWrap").style.display=this.value==="claude"?"":"none"; $("model").value=this.value==="claude"?"claude-opus-5-5":"gemini-4-neon"; };
+$("save").onclick=async function(){ var b={cap:$("cap").value||0,stepPct:$("stepPct").value,goal:$("goal").value,goalPeriod:$("goalPeriod").value,intervalH:$("intervalH").value,provider:$("provider").value,model:$("model").value,goalStart:$("goalStart").value};
   if($("apiKey").value) b.apiKey=$("apiKey").value;
   try{ S=await api("agent/settings",b); $("apiKey").value=""; render(); say("Saved."); }catch(e){ say(esc(e.message),"bad"); } };
 load(); setInterval(function(){ if(S&&S.busy) load(); },15000);

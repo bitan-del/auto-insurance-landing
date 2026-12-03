@@ -61,11 +61,16 @@ await new Promise((r) => graph.listen(GPORT, r));
 
 // ---------------- fake Claude ----------------
 const asks = [], answers = [];
+const geminiAsks = [];
 const claude = http.createServer(async (req, res) => {
   const body = JSON.parse(await readAll(req) || "{}");
-  asks.push({ headers: req.headers, body });
   const a = answers.shift() || { summary: "Nothing to change.", actions: [], owner_tasks: [] };
   res.writeHead(200, { "Content-Type": "application/json" });
+  if (req.url.startsWith("/v1beta/models/")) {   // fake Gemini
+    geminiAsks.push({ url: req.url, body });
+    return res.end(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(a) }] } }] }));
+  }
+  asks.push({ headers: req.headers, body });
   res.end(JSON.stringify({ id: "msg_1", type: "message", role: "assistant", content: [{ type: "text", text: "Here is my plan:\n" + JSON.stringify(a) }] }));
 });
 await new Promise((r) => claude.listen(APORT, r));
@@ -74,7 +79,7 @@ await new Promise((r) => claude.listen(APORT, r));
 const dataDir = fs.mkdtempSync(path.join(tmpdir(), "agent-"));
 const srv = spawn(process.execPath, ["server.js"], { cwd: path.join(ROOT, "src/server"), stdio: ["ignore", "pipe", "pipe"],
   env: { ...process.env, DATA_DIR: dataDir, PORT: String(SPORT), ADMIN_USER: "admin", ADMIN_PASS: KEY, META_CAPI_TOKEN: "", LITESTREAM_BUCKET: "", SPK_SYNC_OFF: "1",
-    META_AUTO_LEAD_OFF: "1", META_AGENT_TIMER_OFF: "1", ANTHROPIC_API_KEY: "", META_ADS_TOKEN: "good_token", META_AD_ACCOUNT_ID: ACC,
+    META_AUTO_LEAD_OFF: "1", META_AGENT_TIMER_OFF: "1", ANTHROPIC_API_KEY: "", GEMINI_API_KEY: "test_gemini", GEMINI_BASE: `http://127.0.0.1:${APORT}`, META_ADS_TOKEN: "good_token", META_AD_ACCOUNT_ID: ACC,
     META_GRAPH_BASE: `http://127.0.0.1:${GPORT}/v21.0`, ANTHROPIC_BASE: `http://127.0.0.1:${APORT}` } });
 let log = ""; srv.stdout.on("data", (d) => (log += d)); srv.stderr.on("data", (d) => (log += d));
 for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${SPORT}/privacy`); break; } catch { await new Promise((r) => setTimeout(r, 250)); } }
@@ -93,13 +98,14 @@ await t("page and API need the admin login", async () => {
   const h = await (await fetch(B + "/admin/meta/agent", { headers: H })).text(); assert.ok(h.includes("Autopilot") && h.includes("FERUM AI"));
   const m = await (await fetch(B + "/admin/meta", { headers: H })).text(); assert.ok(m.includes('href="/admin/meta/agent"'));
 });
-await t("starts off; no key, no cap", async () => {
+await t("starts off, on Gemini with the panel's Gemini key, no cap", async () => {
   const s = await get("/api/admin/meta/agent"); assert.ok(s.ok, s.error);
-  assert.equal(s.settings.mode, "off"); assert.equal(s.settings.keySet, false); assert.equal(s.settings.cap, 0); assert.equal(s.settings.goal, 100); assert.equal(s.settings.goalPeriod, "day"); assert.equal(s.settings.model, "claude-opus-5-5");
+  assert.equal(s.settings.mode, "off"); assert.equal(s.settings.provider, "gemini"); assert.equal(s.settings.keySet, true); assert.equal(s.settings.claudeKeySet, false); assert.equal(s.settings.cap, 0); assert.equal(s.settings.goal, 100); assert.equal(s.settings.goalPeriod, "day"); assert.equal(s.settings.model, "gemini-4-neon");
   assert.equal(s.progress.period, "day"); assert.equal(s.progress.last7Days.length, 7);
 });
-await t("suggest needs the key; autonomous needs a budget cap; a bad key is refused", async () => {
-  let r = await post("/api/admin/meta/agent/settings", { mode: "suggest" }); assert.equal(r.ok, false); assert.match(r.error, /API key/);
+await t("Claude: suggest needs its key; autonomous needs a budget cap; a bad key is refused", async () => {
+  let r = await post("/api/admin/meta/agent/settings", { provider: "claude", model: "claude-opus-5-5" }); assert.ok(r.ok, r.error); assert.equal(r.settings.keySet, false);
+  r = await post("/api/admin/meta/agent/settings", { mode: "suggest" }); assert.equal(r.ok, false); assert.match(r.error, /API key/);
   r = await post("/api/admin/meta/agent/settings", { apiKey: "hello" }); assert.equal(r.ok, false);
   r = await post("/api/admin/meta/agent/settings", { apiKey: "sk-ant-test-0123456789abcdef" }); assert.ok(r.ok, r.error); assert.equal(r.settings.keySet, true);
   assert.ok(!JSON.stringify(r).includes("sk-ant-test"), "the key never goes back to the page");
@@ -175,7 +181,17 @@ await t("progress counts Meta-ad partner sales since the goal started", async ()
   assert.equal(r.progress.period, "total"); assert.equal(r.progress.fills, 1);
   await post("/api/admin/meta/agent/settings", { goalPeriod: "day" });
 });
-await t("off: no runs from the timer; Claude errors are shown, not thrown away", async () => {
+await t("Gemini runs it the same way, with the same limits", async () => {
+  let r = await post("/api/admin/meta/agent/settings", { provider: "gemini", model: "gemini-4-neon", mode: "suggest" }); assert.ok(r.ok, r.error); assert.equal(r.settings.model, "gemini-4-neon");
+  const bad = await post("/api/admin/meta/agent/settings", { model: "gpt-9" }); assert.equal(bad.ok, false);
+  answers.push({ summary: "Gemini says hold.", owner_tasks: [], actions: [{ type: "budget", id: "210", new_daily_budget: 2000, reason: "too big" }, { type: "pause", id: "211", reason: "x" }] });
+  r = await post("/api/admin/meta/agent/run", {}); assert.ok(r.ok, r.error); const run = last(r);
+  assert.equal(run.summary, "Gemini says hold."); assert.equal(run.model, "gemini-4-neon");
+  assert.match(byName(run, "budget", "210").blocked, /25 %/); assert.equal(byName(run, "pause", "211").status, "suggested");
+  const g = geminiAsks.pop(); assert.match(g.url, /gemini-4-neon:generateContent\?key=test_gemini/);
+  assert.match(g.body.systemInstruction.parts[0].text, /autopilot/); assert.match(g.body.contents[0].parts[0].text, /formFillsPerDay/);
+});
+await t("off: no runs from the timer; AI errors are shown, not thrown away", async () => {
   let r = await post("/api/admin/meta/agent/settings", { mode: "off" }); assert.equal(r.settings.mode, "off"); assert.equal(r.nextRunAt, null);
   r = await post("/api/admin/meta/agent/settings", { mode: "suggest" });
   claude.close(); await new Promise((res) => setTimeout(res, 50));
