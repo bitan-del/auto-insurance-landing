@@ -223,11 +223,12 @@
            to the wrong town). Part of the age question, in the page's own colours, so the age buttons stay the one thing to tap
            (owner: a separate offer card pulled people away from the ages and looked sketchy). ?preview_offer=1 shows it anywhere. -->
       <style>
-        .xo{display:none;margin:0 0 12px;padding:12px 14px 10px;border-radius:18px;background:#E5F6EC;border:1px solid #CBEBD7;text-align:center}
+        .xo{display:none;margin:0 0 10px;padding:10px 12px 8px;border-radius:18px;background:#E5F6EC;border:1px solid #CBEBD7;text-align:center}
         html.xo-on .xo{display:block}
         html.xo-on .deal,html.xo-on .ask .step,html.xo-on .date{display:none}
+        html.xo-wait h1,html.xo-wait .deal,html.xo-wait .date,html.xo-wait .xo-tag{visibility:hidden}
         html.xo-on h1{margin-top:14px}
-        .xo-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;font-size:15px;line-height:1.3;color:#5A6785;text-align:left}
+        .xo-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 12px;border-radius:12px;font-size:15px;line-height:1.3;color:#5A6785;text-align:left}
         .xo-row b{font-weight:700;text-align:right}
         .xo-row.you{margin-top:6px;background:#fff;border:2px solid #20AB56;color:#0E2041;font-weight:700}
         .xo-row.you b{font-weight:800}.xo-row.you em{font-style:normal;color:#178A44;white-space:nowrap}
@@ -238,10 +239,17 @@
         .xo-meta{display:none;margin:8px auto 0;max-width:620px;font-size:14.5px;line-height:1.45;color:#C9D3E8}
         .xo-meta b{color:#fff;letter-spacing:.04em}
         html.xo-on .xo-meta{display:block}
-        .xo-must{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:6px 0 14px;padding:10px 12px;border-radius:12px;background:#FFF4D6;border:2px solid #F2B705;color:#3D2E00;font-size:15.5px;line-height:1.4}
+        .xo-must{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:4px 0 12px;padding:8px 11px;border-radius:12px;background:#FFF4D6;border:2px solid #F2B705;color:#3D2E00;font-size:15px;line-height:1.38}
         .xo-must b{color:#1F1600}
         .xo-must i{flex:none;width:24px;height:24px;border-radius:50%;background:#F2B705;color:#1F1600;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:15px;margin-top:1px}
         html.xo-on h1{font-size:clamp(28px,4.6vw,46px)}
+        .xo-dots i{font-style:normal;animation:xoDot 1.2s infinite}.xo-dots i:nth-child(2){animation-delay:.2s}.xo-dots i:nth-child(3){animation-delay:.4s}
+        @keyframes xoDot{0%,60%,100%{opacity:.2}30%{opacity:1}}
+        .xo-spin{display:inline-block;width:14px;height:14px;border:2.5px solid #CBEBD7;border-top-color:#20AB56;border-radius:50%;animation:xoSpin .8s linear infinite;vertical-align:-2px}
+        @keyframes xoSpin{to{transform:rotate(360deg)}}
+        .xo-pop{animation:xoPop .7s ease-out}
+        @keyframes xoPop{0%{transform:scale(.97);box-shadow:0 0 0 0 rgba(32,171,86,.5)}60%{transform:scale(1.02);box-shadow:0 0 0 10px rgba(32,171,86,0)}100%{transform:none}}
+        html.xo-on .xo-meta{min-height:22px}
         .xo-hi{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
         .xo-live{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:700;color:#178A44}
         .xo-live i{width:10px;height:10px;border-radius:50%;background:#20AB56;box-shadow:0 0 0 4px rgba(32,171,86,.18)}
@@ -256,6 +264,12 @@
 
 
       <span class="wa-chip"><i><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.7 14.9L2 22l5.2-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg></i>Continuing from your WhatsApp chat</span>
+      <!-- a Meta visitor (fbclid now, or from this browser in the last 7 days) never sees the regular hero first: it waits for the check -->
+      <script>(function(){try{var q=new URLSearchParams(location.search),f=q.get("fbclid")||"";
+        if(!/^[\w-]{20,500}$/.test(f)){var s=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};if(s.f&&Date.now()-s.t<7*864e5)f=s.f;}
+        if((/^[\w-]{20,500}$/.test(f)||q.get("preview_offer")==="1")&&!window.SRF_WA)document.documentElement.classList.add("xo-wait");
+        setTimeout(function(){document.documentElement.classList.remove("xo-wait");},3000);   // never leave the page blank
+      }catch(e){}})();</script>
       <span class="xo-tag"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7.3L12 17.8 5.7 21.5l1.7-7.3L2 9.5l7.1-.6z"/></svg>Exclusive offer for you</span>
       <span class="date" id="date">Compare car rates</span>
       <h1>I was paying <span class="old">$189/mo</span>. I compared rates and now pay <span class="new">$59/mo</span>.</h1>
@@ -268,7 +282,7 @@
       </div>
 
       <div class="ask" id="ask">
-        <div class="xo" id="xo"><div class="xo-row"><span>Going to our partner directly</span><b>Regular rates</b></div><div class="xo-row you"><span>You, from our <span id="xoFrom">Facebook ad</span></span><b>Regular rates <em>+ extra 30&ndash;40%</em></b></div></div>
+        <div class="xo" id="xo"><div class="xo-row"><span>Going to our partner directly</span><b>Regular rates</b></div><div class="xo-row you"><span>You, from our <span id="xoFrom">Meta ad</span></span><b>Regular rates <em>+ extra 30&ndash;40%</em></b></div></div>
         <span class="step">Only 1 question here</span>
         <h2>Tap your age to see your rates</h2>
         <p class="hint">See if you can pay less in your area.</p>
@@ -373,38 +387,82 @@
   })();</script>
 
 
-  <!-- exclusive offer: shown only for a real Facebook click in the US; the age buttons are how it is claimed -->
+  <!-- exclusive offer: only for a real Meta ad click in the US; the age buttons are how it is claimed -->
   <script>(function(){
-    var q=new URLSearchParams(location.search),preview=q.get("preview_offer")==="1";
+    var q=new URLSearchParams(location.search),preview=q.get("preview_offer")==="1",root=document.documentElement;
     var f=q.get("fbclid")||"";
     if(!/^[\w-]{20,500}$/.test(f)){try{var s=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};if(s.f&&Date.now()-s.t<7*864e5)f=s.f;}catch(e){}}
-    if(window.SRF_WA||(!preview&&!/^[\w-]{20,500}$/.test(f)))return;
-    var done=false;
-    function go(us){if(done)return;done=true;if(!us)return;
-      document.documentElement.classList.add("xo-on");
-      /* personal, and always true (owner: "doesn't look personalised"; no place names, an IP can be wrong): the visitor's own
-         clock for the greeting, "Welcome back" when they've been here before, the app they came from, and today's date */
-      var now=new Date(),hr=now.getHours(),seen=0;
-      try{seen=Number(localStorage.getItem("srf_xo_seen"))||0;if(!seen)localStorage.setItem("srf_xo_seen",String(Date.now()));}catch(e){}
-      var hi=seen&&Date.now()-seen>1800000?"Welcome back!":hr<12?"Good morning!":hr<17?"Good afternoon!":"Good evening!";
-      var h1=document.querySelector("h1");
-      if(h1)h1.innerHTML=hi+' You\'ve unlocked <span class="new">extra savings of 30&ndash;40%</span> on your car rate.';
-      var el=document.getElementById("xoFrom");if(el)el.textContent=/Instagram/i.test(navigator.userAgent)||/^ig$|instagram/i.test(q.get("utm_source")||"")?"Instagram ad":"Facebook ad";
-      /* the offer number is this visit's own click id: the first age tap uses it, so it really is what goes to the partner */
-      var cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);window.SRF_XO_CID=cid;
-      var code=cid.slice(-6).toUpperCase(),meta=document.createElement("p");meta.className="xo-meta";
-      meta.innerHTML="Issued to you "+now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})+" &middot; Offer no. <b>"+code.slice(0,3)+"-"+code.slice(3)+"</b>";
-      if(h1)h1.parentNode.insertBefore(meta,h1.nextSibling);
-      var ask=document.getElementById("ask");if(!ask)return;
-      var h=ask.querySelector("h2"),hint=ask.querySelector(".hint");
-      if(h)h.textContent="Tap your age to claim it";
-      /* owner, 2026-12-03: "make it important to answer every question, this is not getting highlighted" */
-      if(hint){hint.className="xo-must";hint.innerHTML='<i aria-hidden="true">!</i><span><b>Important: answer every question</b> on the next form. Your extra 30&ndash;40% is only given when the form is complete.</span>';}
+    if(window.SRF_WA||(!preview&&!/^[\w-]{20,500}$/.test(f))){root.classList.remove("xo-wait");return;}
+    /* the US time zones each state lies in: the state is named only when the visitor's own phone time zone is one of them */
+    var TZ={Eastern:"CT DE DC GA ME MD MA NH NJ NY NC OH PA RI SC VT VA WV FL IN KY MI TN",Central:"AL AR IL IA LA MN MS MO OK WI TX KS NE ND SD FL IN KY MI TN",
+      Mountain:"AZ CO MT NM UT WY ID OR NV TX KS NE ND SD",Pacific:"CA WA NV OR ID",Alaska:"AK",Hawaii:"HI"};
+    var AB={"Alabama":"AL","Alaska":"AK","Arizona":"AZ","Arkansas":"AR","California":"CA","Colorado":"CO","Connecticut":"CT","Delaware":"DE","District of Columbia":"DC","Florida":"FL","Georgia":"GA","Hawaii":"HI","Idaho":"ID","Illinois":"IL","Indiana":"IN","Iowa":"IA","Kansas":"KS","Kentucky":"KY","Louisiana":"LA","Maine":"ME","Maryland":"MD","Massachusetts":"MA","Michigan":"MI","Minnesota":"MN","Mississippi":"MS","Missouri":"MO","Montana":"MT","Nebraska":"NE","Nevada":"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND","Ohio":"OH","Oklahoma":"OK","Oregon":"OR","Pennsylvania":"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD","Tennessee":"TN","Texas":"TX","Utah":"UT","Vermont":"VT","Virginia":"VA","Washington":"WA","West Virginia":"WV","Wisconsin":"WI","Wyoming":"WY"};
+    /* personal, and always true: the visitor's own clock for the greeting ("Welcome back" when they've been here before),
+       "Meta ad" (owner: not Facebook/Instagram), their phone's own time zone (set by the phone, can't name the wrong town),
+       and the state only when that time zone agrees with the IP's state (owner: "special offer for people of Gautam Buddh Nagar") */
+    var now=new Date(),hr=now.getHours(),seen=0;
+    try{seen=Number(localStorage.getItem("srf_xo_seen"))||0;if(!seen)localStorage.setItem("srf_xo_seen",String(Date.now()));}catch(e){}
+    var hi=seen&&Date.now()-seen>1800000?"Welcome back!":hr<12?"Good morning!":hr<17?"Good afternoon!":"Good evening!";
+    var zone="";try{var zn=new Intl.DateTimeFormat("en-US",{timeZoneName:"long"}).formatToParts(now).filter(function(p){return p.type==="timeZoneName";})[0];
+      var m=zn&&/^(Eastern|Central|Mountain|Pacific|Alaska|Hawaii)/.exec(zn.value);if(m)zone=m[1]+" time";}catch(e){}
+    var h1=document.querySelector("h1"),tag=document.querySelector(".xo-tag"),you=document.querySelector(".xo-row.you b"),ask=document.getElementById("ask");
+    var h2=ask&&ask.querySelector("h2"),hint=ask&&ask.querySelector(".hint");
+    var orig={h1:h1?h1.innerHTML:"",h2:h2?h2.textContent:"",hint:hint?hint.innerHTML:"",hintCls:hint?hint.className:"",you:you?you.innerHTML:""};
+    var meta=document.createElement("p");meta.className="xo-meta";if(h1)h1.parentNode.insertBefore(meta,h1.nextSibling);
+    var el=document.getElementById("xoFrom");if(el)el.textContent="Meta ad";
+    /* the offer number is this visit's own click id: the first age tap uses it, so it really is what goes to the partner */
+    var cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+    var code=cid.slice(-6).toUpperCase(),num=code.slice(0,3)+"-"+code.slice(3);
+    var day=now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+    var BIG='extra savings of <span style="white-space:nowrap">30&ndash;40%</span>';
+    var played=false;try{played=sessionStorage.getItem("srf_xo_played")==="1";}catch(e){}
+    var quiet=played||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+    /* 1. LOAD FIRST, THEN SHOW (owner, 2026-12-03: "load all data and then show the offer"). A Meta visitor never sees the
+       regular page first: the hero waits (html.xo-wait, set while the page loads) and goes straight into the live check:
+       "Checking for your exclusive offer..." with the checks the page really makes appearing one by one. */
+    function checking(){
+      root.classList.add("xo-on");root.classList.remove("xo-wait");
+      if(h1)h1.innerHTML=hi+' Checking for your exclusive offer<span class="xo-dots"><i>.</i><i>.</i><i>.</i></span>';
+      if(you)you.innerHTML='<span class="xo-spin" aria-hidden="true"></span> Checking&hellip;';
+      meta.innerHTML="&#10003; From our Meta ad";
     }
-    if(preview)go(true);
+    /* 2. the result: the offer (US), or quietly the regular page (not US / no answer) */
+    function reveal(place){
+      window.SRF_XO_CID=cid;
+      try{sessionStorage.setItem("srf_xo_played","1");}catch(e){}
+      root.classList.add("xo-on");root.classList.remove("xo-wait");
+      if(tag&&place)tag.lastChild.textContent="Special offer for drivers in "+place;
+      if(h1)h1.innerHTML=(quiet?hi:"Good news!")+(quiet?' You\'ve unlocked ':' You qualify for ')+'<span class="new">'+BIG+'</span> on your car rate.';
+      if(you){you.innerHTML=orig.you;you.parentNode.classList.add("xo-pop");}
+      meta.innerHTML="Issued to you "+day+" &middot; Offer no. <b id=\"xoNo\"></b>";
+      var n=document.getElementById("xoNo"),i=0;(function type(){if(!n)return;n.textContent=num.slice(0,++i);if(i<num.length)setTimeout(type,quiet?0:70);})();
+      if(h2)h2.textContent="Tap your age to claim it";
+      /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
+      if(hint){hint.className="xo-must";hint.innerHTML='<i aria-hidden="true">!</i><span><b>Important: answer every question</b> on the next form to see your extra 30&ndash;40%. You don\'t have to buy anything; only take it if you like it.</span>';}
+    }
+    function regular(){
+      root.classList.remove("xo-on","xo-wait");
+      if(h1)h1.innerHTML=orig.h1; if(you)you.innerHTML=orig.you; meta.remove();
+      if(h2)h2.textContent=orig.h2; if(hint){hint.className=orig.hintCls;hint.innerHTML=orig.hint;}
+    }
+    var t0=Date.now(),answered=false;
+    function result(state){
+      if(answered)return;answered=true;
+      if(!state){regular();return;}
+      var ipState=typeof state==="string"&&AB[state]?state:"";
+      var place=ipState&&zone&&(" "+TZ[zone.split(" ")[0]]+" ").indexOf(" "+AB[ipState]+" ")>=0?ipState:"";
+      if(quiet){reveal(place);return;}
+      var steps=["&#10003; From our Meta ad","&#10003; "+(place?place+", "+zone:zone?"US, "+zone:"In the US"),"&#10003; Open today"];
+      setTimeout(function(){ meta.innerHTML=steps.slice(0,2).join(" &nbsp;&middot;&nbsp; ");
+        setTimeout(function(){ meta.innerHTML=steps.join(" &nbsp;&middot;&nbsp; "); setTimeout(function(){reveal(place);},450); },550);
+      },Math.max(0,600-(Date.now()-t0)));
+    }
+    if(!quiet)checking();
+    if(preview)result(q.get("st")||true);
     else{
-      setTimeout(function(){go(false);},2500);   // no answer in time: no offer (only US visitors get it)
-      try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(j){go(!!(j&&j.state));}).catch(function(){go(false);});}catch(e){go(false);}
+      setTimeout(function(){result(false);},2500);   // no answer in time: the regular page (only US visitors get the offer)
+      try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(j){result(j&&j.state?String(j.state):false);}).catch(function(){result(false);});}catch(e){result(false);}
     }
   })();</script>
 </body>
