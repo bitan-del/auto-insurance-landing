@@ -236,6 +236,21 @@ await t("exclusive-offer tap is recorded as 'offer' and counted like an age tap;
     assert.ok(!h.includes("xoBtn"), page + ": no second button competing with the ages");
   }
 });
+await t("offer terms: public page with the default wording and contact; owner edits it; the editor and API need the login", async () => {
+  let r = await fetch(B + "/offer-terms"); assert.equal(r.status, 200); let h = await r.text();
+  assert.ok(h.includes("Exclusive offer terms") && h.includes("given by our comparison partner, Compare.com") && h.includes("depends on your answers") && h.includes("+1 (774) 278-6408"), "default terms");
+  assert.equal((await fetch(B + "/admin/meta/offer-terms", { redirect: "manual" })).status, 302);
+  assert.equal((await fetch(B + "/api/admin/meta/offer-terms")).status, 401);
+  const ed = await (await fetch(B + "/admin/meta/offer-terms", { headers: H })).text(); assert.ok(ed.includes("Offer terms") && ed.includes("FERUM AI"));
+  const s = await post("/api/admin/meta/offer-terms", { title: "Holiday offer terms", body: "## Who\nOnly <b>you</b>.\n\n- one\n- two", phone: "+1 555", address: "Somewhere", email: "help@example.com" });
+  assert.ok(s.ok, s.error);
+  h = await (await fetch(B + "/offer-terms")).text();
+  assert.ok(h.includes("<h1>Holiday offer terms</h1>") && h.includes("<h2>Who</h2>") && h.includes("<li>one</li>") && h.includes("mailto:help@example.com"));
+  assert.ok(h.includes("Only &lt;b&gt;you&lt;/b&gt;."), "typed HTML is shown as text, never run");
+  const bad = await post("/api/admin/meta/offer-terms", { title: "x", body: "y", email: "nope" }); assert.equal(bad.ok, false);
+  const m = await (await fetch(B + "/admin/meta", { headers: H })).text(); assert.ok(m.includes('href="/admin/meta/offer-terms"'), "in the Manage menu");
+  for (const page of ["/compare-auto-insurance", "/compare-car-rates"]) assert.ok((await (await fetch(B + page)).text()).includes('href="/offer-terms"'), page + " links the terms");
+});
 await t("tap without the page's link (server redirect): fbc built from the fbclid when there is no cookie, and saved", async () => {
   const r = await fetch(B + "/go/compare?age=65%2B&cid=cc_tapC&sid=nh_tapC&utm_source=fb&fbclid=IwAR_tapC123", { redirect: "manual" });
   assert.equal(r.status, 302); const loc = new URL(r.headers.get("location"));

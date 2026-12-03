@@ -22,7 +22,7 @@ const TOP = [
 ];
 const MENUS = [
   ["Insights", [["analytics", "Analytics"], ["adalerts", "Ad alerts"]]],
-  ["Manage", [["team", "Team"], ["pages", "Landing pages"], ["sites", "Connected sites"], ["settings", "Settings"]]],
+  ["Manage", [["team", "Team"], ["pages", "Landing pages"], ["sites", "Connected sites"], ["settings", "Settings"], ["/admin/meta/offer-terms", "Offer terms"]]],
   ["Old store tools", [
     ["#Orders"], ["orders", "Orders"], ["cpr", "CPR"], ["dakiya", "Dakiya"], ["delivery", "Delivery / NDR"], ["tgaddr", "Address lookup"],
     ["#Messaging"], ["wa", "WhatsApp Messages"], ["dkc", "Dakiya campaigns"], ["bolna", "Nutri Voice AI"],
@@ -86,7 +86,7 @@ const HEADER_JS = `(function(){
 export function headerHtml(active) {
   const top = TOP.map(([k, href, label]) => '<a href="' + href + '"' + (k === active ? ' class="on" aria-current="page"' : "") + ">" + label + "</a>").join("");
   const menus = MENUS.map(([label, items, old]) => '<div class="fxgroup' + (old ? " fxold" : "") + '"><button class="fxtop" type="button" aria-haspopup="true">' + label + CHEV + '</button><div class="fxmenu">' +
-    items.map((it) => (it[0][0] === "#" ? '<div class="fxsub">' + it[0].slice(1) + "</div>" : '<a href="/admin#tab=' + it[0] + '">' + it[1] + "</a>")).join("") + "</div></div>").join("");
+    items.map((it) => (it[0][0] === "#" ? '<div class="fxsub">' + it[0].slice(1) + "</div>" : '<a href="' + (it[0][0] === "/" ? it[0] : "/admin#tab=" + it[0]) + '">' + it[1] + "</a>")).join("") + "</div></div>").join("");
   return '<style>' + HEADER_CSS + '</style><header class="fxh"><a class="fxbrand" href="/admin">FERUM AI</a><nav class="fxtabs" aria-label="Panel">' + top + menus +
     '</nav><span class="fxmeta"><span class="fxlive" title="Time this page was loaded"><i></i><span class="fxt"></span></span><a class="fxout" href="/admin/logout">Sign out</a></span></header>' +
     "<script>" + HEADER_JS + "</script>";

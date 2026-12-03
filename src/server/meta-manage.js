@@ -23,6 +23,7 @@ import { withHeader } from "./panel-header.js";
 import { createMetaAudiences } from "./meta-audiences.js";
 import { sendCapiEvent } from "./capi.js";
 import { createMetaAgent } from "./meta-agent.js";
+import { createOfferTerms } from "./offer-terms.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -445,6 +446,8 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
   /* the autopilot (meta-agent.js): Claude reviews the campaigns and suggests or makes changes inside hard limits */
   const agent = db ? createMetaAgent({ db, getSetting, setSetting, list: (...x) => list(...x), act: (...x) => act(...x), account: (...x) => account(...x), log,
     gemini: ({ key, model, system, user }) => geminiJson({ key, model, system, parts: [{ text: user }], maxTokens: 4000 }) }) : null;
+  /* the exclusive offer's terms page (/offer-terms) and its editor (Manage › Offer terms) */
+  const offerTerms = createOfferTerms({ getSetting, setSetting, isAuthed, send, withHeader, readJson: (r) => readJson(r), log });
   /* customer-list audiences: drop-in panel, push queue, ledger and the key-protected API (meta-audiences.js) */
   const audienceMgr = createMetaAudiences({ db, call, all, account, log, getSetting, setSetting, isAuthed, send });
   async function assets() {
@@ -1189,6 +1192,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
 
   async function handle(req, res, method, url, ip) {
     if (await audienceMgr.handle(req, res, method, url, ip)) return true;
+    if (await offerTerms.handle(req, res, method, url)) return true;
     const [pathname, qs] = url.split("?");
     if (pathname === "/admin/meta" || pathname === "/admin/meta/") {
       if (method !== "GET") return false;
