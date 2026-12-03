@@ -200,12 +200,16 @@
            to the wrong town). Part of the age question, in the page's own colours, so the age buttons stay the one thing to tap
            (owner: a separate offer card pulled people away from the ages and looked sketchy). ?preview_offer=1 shows it anywhere. -->
       <style>
-        .xo{display:none;margin:0 0 16px;padding:14px 14px 12px;border-radius:18px;background:#E5F6EC;border:1px solid #CBEBD7;text-align:center}
+        .xo{display:none;margin:0 0 12px;padding:12px 14px 10px;border-radius:18px;background:#E5F6EC;border:1px solid #CBEBD7;text-align:center}
         html.xo-on .xo{display:block}
-        html.xo-on .deal,html.xo-on .ask .step{display:none}
+        html.xo-on .deal,html.xo-on .ask .step,html.xo-on .date{display:none}
+        html.xo-on h1{margin-top:14px}
+        .xo-hi{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
+        .xo-live{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:700;color:#178A44}
+        .xo-live i{width:10px;height:10px;border-radius:50%;background:#20AB56;box-shadow:0 0 0 4px rgba(32,171,86,.18)}
         .xo-pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
         .xo-pill svg{width:14px;height:14px}
-        .xo-h{display:block;margin:8px 0 2px;font-size:clamp(24px,4.6vw,30px);line-height:1.15;font-weight:800;letter-spacing:-.015em;color:#0E2041}
+        .xo-h{display:block;margin:4px 0 4px;font-size:clamp(23px,4.4vw,29px);line-height:1.15;font-weight:800;letter-spacing:-.015em;color:#0E2041}
         .xo-h b{color:#178A44;white-space:nowrap}
         .xo-s{display:block;font-size:16px;line-height:1.45;color:#2C3B5C}
         .xo-fine{display:none;margin:10px 0 0;font-size:12.5px;line-height:1.45;color:#7A859E}
@@ -225,7 +229,7 @@
       </div>
 
       <div class="ask" id="ask">
-        <div class="xo" id="xo"><span class="xo-pill"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7.3L12 17.8 5.7 21.5l1.7-7.3L2 9.5l7.1-.6z"/></svg>Exclusive for you</span><span class="xo-h">Save <b>30&ndash;40%</b> on your car rate</span><span class="xo-s">Only for drivers who come through SmartRateFind, not on our partner's own website.</span></div>
+        <div class="xo" id="xo"><span class="xo-hi" id="xoHi">Hello!</span><span class="xo-h">You've unlocked <b>30&ndash;40%</b> savings on your car rate</span><span class="xo-s">Only because you came from our <span id="xoFrom">Facebook ad</span>. Not on our partner's own website.</span><span class="xo-live"><i></i><span id="xoDay">Active for your visit today</span></span></div>
         <span class="step">Only 1 question here</span>
         <h2>Tap your age to see your rates</h2>
         <p class="hint">See if you can pay less in your area.</p>
@@ -339,10 +343,18 @@
     var done=false;
     function go(us){if(done)return;done=true;if(!us)return;
       document.documentElement.classList.add("xo-on");
+      /* personal, and always true (owner: "doesn't look personalised"; no place names, an IP can be wrong): the visitor's own
+         clock for the greeting, "Welcome back" when they've been here before, the app they came from, and today's date */
+      var now=new Date(),hr=now.getHours(),seen=0;
+      try{seen=Number(localStorage.getItem("srf_xo_seen"))||0;if(!seen)localStorage.setItem("srf_xo_seen",String(Date.now()));}catch(e){}
+      var hi=(seen&&Date.now()-seen>1800000?"Welcome back":hr<12?"Good morning":hr<17?"Good afternoon":"Good evening")+" · just for you";
+      var el=document.getElementById("xoHi");if(el)el.textContent=hi;
+      el=document.getElementById("xoFrom");if(el)el.textContent=/Instagram/i.test(navigator.userAgent)||/^ig$|instagram/i.test(q.get("utm_source")||"")?"Instagram ad":"Facebook ad";
+      el=document.getElementById("xoDay");if(el)el.textContent="Active today, "+now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
       var ask=document.getElementById("ask");if(!ask)return;
       var h=ask.querySelector("h2"),hint=ask.querySelector(".hint");
       if(h)h.textContent="Tap your age to claim your savings";
-      if(hint)hint.textContent="Answer every question on the next form as best you can. Your savings are worked out from your answers.";
+      if(hint)hint.textContent="Then answer every question on the next form.";
     }
     if(preview)go(true);
     else{
