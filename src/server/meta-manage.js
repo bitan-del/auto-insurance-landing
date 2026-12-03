@@ -22,6 +22,7 @@ import crypto from "node:crypto";
 import { withHeader } from "./panel-header.js";
 import { createMetaAudiences } from "./meta-audiences.js";
 import { sendCapiEvent } from "./capi.js";
+import { createMetaAgent } from "./meta-agent.js";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -441,6 +442,8 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     }
     return out;
   }
+  /* the autopilot (meta-agent.js): Claude reviews the campaigns and suggests or makes changes inside hard limits */
+  const agent = db ? createMetaAgent({ db, getSetting, setSetting, list: (...x) => list(...x), act: (...x) => act(...x), account: (...x) => account(...x), log }) : null;
   /* customer-list audiences: drop-in panel, push queue, ledger and the key-protected API (meta-audiences.js) */
   const audienceMgr = createMetaAudiences({ db, call, all, account, log, getSetting, setSetting, isAuthed, send });
   async function assets() {
@@ -775,6 +778,8 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
   let PAGE = "";
   try { PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "meta-manage.html"), "utf8"), "meta"); }
   catch (e) { console.error("[meta-manage] page missing:", e.message); }
+  let AGENT_PAGE = "";
+  try { AGENT_PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "meta-agent.html"), "utf8"), "meta"); } catch {}
   let LEDGER_PAGE = "";
   try { LEDGER_PAGE = withHeader(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "meta-ledger.html"), "utf8"), "meta"); }
   catch (e) { console.error("[meta-manage] ledger page missing:", e.message); }
@@ -1196,6 +1201,12 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       res.end(LEDGER_PAGE); return true;
     }
+    if (pathname === "/admin/meta/agent" || pathname === "/admin/meta/agent/") {
+      if (method !== "GET") return false;
+      if (!isAuthed(req)) { res.writeHead(302, { Location: "/admin/login" }); res.end(); return true; }
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+      res.end(AGENT_PAGE); return true;
+    }
     if (!pathname.startsWith("/api/admin/meta/")) return false;
     if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
     const q = new URLSearchParams(qs || "");
@@ -1210,6 +1221,18 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       if (method === "GET" && route === "fx") { const f = await usdInr(); return ok({ ok: true, usdInr: f.rate, source: f.source, asOf: f.asOf }), true; }
       if (method === "POST" && route === "auto-send-now") { await autoSendNew(); return ok({ ok: true }), true; }
       if (method === "GET" && route === "ledger") return ok(await ledger(q)), true;
+      if (route.startsWith("agent")) {
+        if (!agent) throw new MetaError("No database.");
+        if (method === "GET" && route === "agent") return ok(agent.state()), true;
+        if (method === "POST") {
+          const b = await readJson(req);
+          try {
+            if (route === "agent/settings") { agent.saveSettings(b); return ok(agent.state()), true; }
+            if (route === "agent/run") return ok(await agent.run("owner")), true;
+            if (route === "agent/decide") return ok(await agent.decide(b)), true;
+          } catch (e) { if (e instanceof MetaError) throw e; throw new MetaError(e.message); }
+        }
+      }
       if (method === "GET" && route === "missed-sales") { const m = await missedSales(); delete m.rows; return ok(m), true; }
       if (method === "GET" && route === "regions") return ok({ ok: true, items: await searchRegions(q.get("q") || "") }), true;
       if (method === "GET" && route === "changes") {
