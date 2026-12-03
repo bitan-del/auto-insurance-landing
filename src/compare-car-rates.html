@@ -235,9 +235,13 @@
         .xo-tag{display:none;margin:14px auto 0;align-items:center;gap:7px;font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#0D1E41;background:#52D58A;border-radius:99px;padding:6px 14px}
         .xo-tag svg{width:14px;height:14px}
         html.xo-on .xo-tag{display:inline-flex}
-        .xo-meta{display:none;margin:10px auto 0;max-width:620px;font-size:15px;line-height:1.45;color:#C9D3E8}
+        .xo-meta{display:none;margin:8px auto 0;max-width:620px;font-size:14.5px;line-height:1.45;color:#C9D3E8}
         .xo-meta b{color:#fff;letter-spacing:.04em}
         html.xo-on .xo-meta{display:block}
+        .xo-must{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:6px 0 14px;padding:10px 12px;border-radius:12px;background:#FFF4D6;border:2px solid #F2B705;color:#3D2E00;font-size:15.5px;line-height:1.4}
+        .xo-must b{color:#1F1600}
+        .xo-must i{flex:none;width:24px;height:24px;border-radius:50%;background:#F2B705;color:#1F1600;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:15px;margin-top:1px}
+        html.xo-on h1{font-size:clamp(28px,4.6vw,46px)}
         .xo-hi{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
         .xo-live{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:700;color:#178A44}
         .xo-live i{width:10px;height:10px;border-radius:50%;background:#20AB56;box-shadow:0 0 0 4px rgba(32,171,86,.18)}
@@ -389,12 +393,13 @@
       /* the offer number is this visit's own click id: the first age tap uses it, so it really is what goes to the partner */
       var cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);window.SRF_XO_CID=cid;
       var code=cid.slice(-6).toUpperCase(),meta=document.createElement("p");meta.className="xo-meta";
-      meta.innerHTML="Issued to you "+now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+" &middot; Offer no. <b>"+code.slice(0,3)+"-"+code.slice(3)+"</b>";
+      meta.innerHTML="Issued to you "+now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})+" &middot; Offer no. <b>"+code.slice(0,3)+"-"+code.slice(3)+"</b>";
       if(h1)h1.parentNode.insertBefore(meta,h1.nextSibling);
       var ask=document.getElementById("ask");if(!ask)return;
       var h=ask.querySelector("h2"),hint=ask.querySelector(".hint");
       if(h)h.textContent="Tap your age to claim it";
-      if(hint)hint.textContent="Your offer number goes along automatically. Then answer every question on the next form.";
+      /* owner, 2026-12-03: "make it important to answer every question, this is not getting highlighted" */
+      if(hint){hint.className="xo-must";hint.innerHTML='<i aria-hidden="true">!</i><span><b>Important: answer every question</b> on the next form. Your extra 30&ndash;40% is only given when the form is complete.</span>';}
     }
     if(preview)go(true);
     else{
