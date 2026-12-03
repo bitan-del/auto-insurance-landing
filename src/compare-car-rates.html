@@ -227,7 +227,7 @@
         html.xo-on .xo{display:block}
         html.xo-on .deal,html.xo-on .ask .step,html.xo-on .date{display:none}
         html.xo-wait h1,html.xo-wait .deal,html.xo-wait .date,html.xo-wait .xo-tag{visibility:hidden}
-        html.xo-on h1{margin-top:14px}
+        html.xo-on h1{margin-top:10px}html.xo-on .xo-tag{margin-top:6px}
         .xo-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 12px;border-radius:12px;font-size:15px;line-height:1.3;color:#5A6785;text-align:left}
         .xo-row b{font-weight:700;text-align:right}
         .xo-row.you{margin-top:6px;background:#fff;border:2px solid #20AB56;color:#0E2041;font-weight:700}
@@ -247,7 +247,9 @@
         .xo-must li{display:flex;gap:9px;align-items:flex-start}
         .xo-must i{flex:none;width:22px;height:22px;border-radius:50%;background:#F2B705;color:#1F1600;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:13px;margin-top:1px}
         html.xo-on .ask h2{font-size:21px;margin:2px 0 4px}
-        html.xo-on h1{font-size:clamp(28px,4.6vw,46px)}
+        html.xo-on h1{font-size:clamp(26px,4.4vw,44px)}
+        html.xo-on .ask{padding-top:16px}
+        html.xo-on .ages{gap:8px}html.xo-on .ages button{padding-top:13px;padding-bottom:11px}
         .xo-dots i{font-style:normal;animation:xoDot 1.2s infinite}.xo-dots i:nth-child(2){animation-delay:.2s}.xo-dots i:nth-child(3){animation-delay:.4s}
         @keyframes xoDot{0%,60%,100%{opacity:.2}30%{opacity:1}}
         .xo-spin{display:inline-block;width:14px;height:14px;border:2.5px solid #CBEBD7;border-top-color:#20AB56;border-radius:50%;animation:xoSpin .8s linear infinite;vertical-align:-2px}
@@ -255,6 +257,9 @@
         .xo-pop{animation:xoPop .7s ease-out}
         @keyframes xoPop{0%{transform:scale(.97);box-shadow:0 0 0 0 rgba(32,171,86,.5)}60%{transform:scale(1.02);box-shadow:0 0 0 10px rgba(32,171,86,0)}100%{transform:none}}
         html.xo-on .xo-meta{min-height:22px}
+        .xo-issued{display:inline-flex!important;flex-wrap:wrap;justify-content:center;gap:1px 8px;margin:8px auto 0;padding:5px 12px;border-radius:12px;
+          background:rgba(82,213,138,.14);border:1.5px solid #52D58A;color:#E4F5EB;font-size:14px;line-height:1.35}
+        .xo-issued span:first-child{font-weight:800;color:#7CF0AE}
         .xo-hi{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
         .xo-live{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:700;color:#178A44}
         .xo-live i{width:10px;height:10px;border-radius:50%;background:#20AB56;box-shadow:0 0 0 4px rgba(32,171,86,.18)}
@@ -440,7 +445,9 @@
       if(tag&&place)tag.lastChild.textContent="Special offer for drivers in "+place;
       if(h1)h1.innerHTML=(quiet?hi:"Good news!")+(quiet?' You\'ve unlocked ':' You qualify for ')+'<span class="new">'+BIG+'</span> on your car rate.';
       if(you){you.innerHTML=orig.you;you.parentNode.classList.add("xo-pop");}
-      meta.innerHTML="Issued to you "+day+" &middot; Offer no. <b id=\"xoNo\"></b>";
+      /* owner, 2026-12-03: "mention in a highlight: issued to customers from Meta ads, so it looks unique" */
+      meta.className="xo-meta xo-issued";
+      meta.innerHTML="<span>&#10003; Issued only to customers from Meta ads</span><span>"+day+" &middot; Offer no. <b id=\"xoNo\"></b></span>";
       var n=document.getElementById("xoNo"),i=0;(function type(){if(!n)return;n.textContent=num.slice(0,++i);if(i<num.length)setTimeout(type,quiet?0:70);})();
       if(h2)h2.textContent="How to get your extra 30\u201340%";
       /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
