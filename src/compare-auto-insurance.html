@@ -416,7 +416,7 @@
       var n=document.getElementById("xoNo"),i=0;(function type(){if(!n)return;n.textContent=num.slice(0,++i);if(i<num.length)setTimeout(type,quiet?0:70);})();
       if(h2)h2.textContent="Tap your age to claim it";
       /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
-      if(hint){hint.className="xo-must";hint.innerHTML='<i aria-hidden="true">!</i><span><b>Important: answer every question</b> on the next form to see your extra 30&ndash;40%. You don\'t have to buy anything; only take it if you like it.</span>';}
+      if(hint){hint.className="xo-must";hint.innerHTML='<i aria-hidden="true">!</i><span><b>Important: answer every question</b> on the next form to see your extra 30&ndash;40%. And no pressure: even with your savings, if the offer isn\'t right for you, you\'re free to say no.</span>';}
     }
     function regular(){
       root.classList.remove("xo-on","xo-wait");
