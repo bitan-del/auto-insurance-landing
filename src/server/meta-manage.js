@@ -313,12 +313,28 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
       })() : null,
       preview: r.preview_shareable_link || "", campaignId: r.campaign_id || "", adsetId: r.adset_id || "",
       updated: r.updated_time || "", resultLabel: (rtOf(r) && RESULT_LABEL[rtOf(r).label]) || "", stats: shapeInsights(r.insights, rtOf(r)),
-    })).map((x) => ({ ...x, ours: oursFor(level, x) }));
+    })).map((x) => ({ ...x, ours: oursFor(level, x) })).map((x) => dedupeResults(level, x, a, p, since, until));
     /* OUR SALES (owner, 2026-11-22: "I got one more sale, but the Meta Ads dashboard isn't showing it"). Meta only
        knows the sales Spunkstats manages to send it and match; one of three real sales never reached Meta. Every
        click on our page carries the ad's campaign id (utm_campaign) and ad id (utm_content), so each Spunkstats form
        fill is credited here to the exact campaign / ad set / ad, whatever Meta received. Counted by when the form was
        finished, in the ad account's timezone, over the same dates as the row. */
+    /* ONE RESULT PER SALE (owner, 2026-12-03: "if we have 2 leads why is payout 1 ... show such cases as 1"). A sale
+       Meta counted twice (Spunkstats' Lead and ours, different event ids) is shown once: results = Meta's minus the
+       extra copies found by missedSales (meta_doubles), in the row's dates; cost per result follows. metaResults keeps
+       Meta's own number for the tooltip. */
+    function dedupeResults(lvl, x, acc, pr, sn, un) {
+      try {
+        refreshDoubles();
+        const st = x.stats; if (!st || !st.results) return x;
+        const { from, to, day } = rangeDays(acc, pr, sn, un);
+        const col = lvl === "campaigns" ? "camp" : lvl === "ads" ? "ad" : "adset";
+        const n = db.prepare(`SELECT at FROM meta_doubles WHERE ${col} = ?`).all(x.id).filter((d) => { const k = day(Date.parse(d.at)); return (!from || k >= from) && k <= to; }).length;
+        if (!n) return x;
+        const results = Math.max(0, st.results - n);
+        return { ...x, stats: { ...st, metaResults: st.results, doubles: Math.min(n, st.results), results, costPerResult: results ? st.spend / results : null } };
+      } catch { return x; }
+    }
     function oursFor(lvl, x) {
       const hit = lvl === "campaigns" ? OURS.byCampaign[x.id] : lvl === "ads" ? OURS.byAd[x.id] : OURS.byAdset[x.id];
       return hit ? { sales: hit.n, payout: Math.round(hit.payout * 100) / 100, sentByUs: hit.sent } : { sales: 0, payout: 0, sentByUs: 0 };
@@ -392,9 +408,8 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     return { ok: true, tz, currency: a.currency, from, to, scope, hours: out, lateHours: 3 };
   }
 
-  async function oursInRange(a, p, since, until, level, parent) {
-    const out = { byCampaign: {}, byAd: {}, byAdset: {} };
-    if (!db) return out;
+  // the ad account's days a list range covers: from ("" = since the start) to, inclusive
+  function rangeDays(a, p, since, until) {
     const tz = a.timezone_name || "UTC";
     const day = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
     const now = Date.now(), today = day(now);
@@ -402,7 +417,13 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     if (p === "custom") { from = since; to = until; }
     else if (p === "today") from = today;
     else if (p === "yesterday") { from = day(now - 86400000); to = from; }
-    else if (p !== "maximum") from = day(now - (({ last_7d: 7, last_14d: 14, last_30d: 30 })[p] - 1) * 86400000);
+    else if (p !== "maximum") from = day(now - ((({ last_7d: 7, last_14d: 14, last_30d: 30 })[p] || 7) - 1) * 86400000);
+    return { from, to, day };
+  }
+  async function oursInRange(a, p, since, until, level, parent) {
+    const out = { byCampaign: {}, byAd: {}, byAdset: {} };
+    if (!db) return out;
+    const { from, to, day } = rangeDays(a, p, since, until);
     let rows = [];
     try {
       rows = db.prepare(`SELECT x.at, x.payout, x.capi_lead, c.utm_campaign camp, c.utm_content ad FROM ins_conversions x
@@ -779,6 +800,14 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     return guess - off;
   };
   const LEAD_KEY = "offsite_conversion.fb_pixel_lead";
+  if (db) { try { db.exec(`CREATE TABLE IF NOT EXISTS meta_doubles (sale_id TEXT PRIMARY KEY, ad TEXT, adset TEXT, camp TEXT, at TEXT)`); } catch {} }
+  let doublesAt = 0, doublesBusy = false;
+  function refreshDoubles(force) {   // keeps meta_doubles current: on page loads (at most every 10 min) and every 30 min
+    if (!db || doublesBusy || (!force && Date.now() - doublesAt < 600000)) return;
+    doublesBusy = true; doublesAt = Date.now();
+    missedSales().catch(() => {}).finally(() => { doublesBusy = false; });
+  }
+  if (db && !process.env.META_AUTO_LEAD_OFF) setInterval(() => refreshDoubles(true), 1800000).unref?.();
   const SENT_BY_US = new Set(["resent", "auto"]);
   const leadsOf = (x) => { const f = (x.actions || []).find((y) => y.action_type === LEAD_KEY); return f ? Number(f.value || 0) : 0; };
   async function missedSales() {
@@ -847,6 +876,20 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         if (b) { b.n--; r.credit = b.ad; }
       }
     }
+    // a sale Meta counted twice: one we sent that has a second Lead next to the first (Spunkstats' copy + ours)
+    for (const w of windows) for (const k of keyOf) {
+      for (const r of todo) {
+        if (!r.credit || r.double || !SENT_BY_US.has(r.capi_lead)) continue;
+        const [field, val] = k(r); const win = w(r); if (!val || !win) continue;
+        const b = buckets.find((x) => x.n > 0 && x[field] === val && x.start >= win[0] && x.start <= win[1]);
+        if (b) { b.n--; r.double = b; }
+      }
+    }
+    try {
+      const put = db.prepare("INSERT OR REPLACE INTO meta_doubles (sale_id, ad, adset, camp, at) VALUES (?, ?, ?, ?, ?)");
+      const drop = db.prepare("DELETE FROM meta_doubles WHERE sale_id = ?");
+      for (const r of todo) { if (r.double) put.run(r.xid, r.double.ad, r.double.adset, r.double.camp, new Date(r.double.start).toISOString()); else drop.run(r.xid); }
+    } catch {}
     const oursCamp = {}; for (const r of rows) { const c = campOf(r); if (c) oursCamp[c] = (oursCamp[c] || 0) + 1; }
     const room = {}; for (const c of Object.keys(oursCamp)) room[c] = Math.max(0, oursCamp[c] - (metaCamp[c] || 0));
     for (const r of todo) if (!r.credit && SENT_BY_US.has(r.capi_lead)) { const c = campOf(r); room[c] = Math.max(0, (room[c] || 0) - 1); }
@@ -862,7 +905,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         else if (age < wait) state = "waiting";
         else state = "ready";
       }
-      items.push({ id: r.xid, at: r.at, tapAt: r.tap_at, payout: Number(r.payout) || 0, ad: r.ad, adName: adName[r.ad] || "", state, sentByUs,
+      items.push({ id: r.xid, at: r.at, tapAt: r.tap_at, payout: Number(r.payout) || 0, ad: r.ad, adName: adName[r.ad] || "", state, sentByUs, metaTwice: !!r.double,
         creditedAd: r.credit && r.credit !== r.ad ? r.credit : "", creditedAdName: r.credit && r.credit !== r.ad ? adName[r.credit] || r.credit : "",
         readyAt: state === "waiting" ? new Date(r.ms + wait).toISOString() : null, device: r.iphone ? "iPhone" : /Android/i.test(r.ua || "") ? "Android" : /Mobile/i.test(r.ua || "") ? "phone" : "desktop",
         place: [r.v.geo_city, r.v.geo_region].filter(Boolean).join(", "), clickId: !!(r.fbc || r.v.fbclid), pixel: pixelOf[r.ad] || "",

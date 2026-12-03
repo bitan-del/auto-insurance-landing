@@ -54,6 +54,9 @@ const graph = http.createServer((req, res) => {
   if (u.searchParams.get("access_token") !== "good_token") return j(400, { error: { message: "Invalid OAuth access token" } });
   calls.push(p + "?" + u.searchParams.toString());
   if (p === "act_" + ACC) return j(200, { id: "act_" + ACC, account_id: ACC, name: "SRF", currency: "INR", timezone_name: TZ, account_status: 1 });
+  if (p === `act_${ACC}/campaigns`) return j(200, { data: [{ id: "7003", name: "Campaign 7003", status: "ACTIVE", effective_status: "ACTIVE", objective: "OUTCOME_SALES",
+    promoted_object: { pixel_id: PIXEL, custom_event_type: "INITIATED_CHECKOUT" }, optimization_goal: "OFFSITE_CONVERSIONS",
+    insights: { data: [{ spend: "1282.12", impressions: "125", actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: "2" }, { action_type: "lead", value: "2" }, { action_type: "link_click", value: "4" }] }] } }] });
   if (p === "me/permissions") return j(200, { data: [{ permission: "ads_read", status: "granted" }] });
   if (p === `act_${ACC}/insights` && u.searchParams.get("date_preset") === "maximum")
     return j(200, { data: Object.entries(metaLife).map(([ad, n]) => ({ ad_id: ad, ad_name: "Ad " + ad, campaign_id: CAMP[ad], adset_id: ADSET[ad], actions: [{ action_type: "offsite_conversion.fb_pixel_lead", value: String(n) }, { action_type: "lead", value: String(n) }] })) });
@@ -164,6 +167,33 @@ await t("auto send: a new Facebook-ad sale goes to Meta at once, older ones and 
   const l = await get("/api/admin/meta/missed-sales"); const n1 = l.items.find((x) => x.id === "cv_n1") || {};
   assert.equal(n1.state, "counted", "Meta's Lead in its hour counts it"); assert.equal(n1.sentByUs, true);
   const c = await get("/api/admin/meta/changes"); assert.ok(c.items.some((x) => x.action === "auto_send_sale" && x.ok));
+});
+await t("a sale Meta counted twice (Spunkstats' copy + ours) is found and stored once", async () => {
+  // a new sale on ad 503 (its own campaign), sent by us; Meta then shows two Leads in its hour
+  const tap = Date.now() - 60000, cid = "cc_n4", sid = "nh_n4sid";
+  db.prepare(`INSERT INTO visits (session_id, first_seen, last_seen, ip, ua, device, page, utm_source, utm_campaign, fbclid) VALUES (?, ?, ?, '198.51.100.8', ?, 'mobile', '/compare-auto-insurance', 'facebook', '7003', 'IwAR_n4')`)
+    .run(sid, new Date(tap - 5000).toISOString(), new Date(tap).toISOString(), ANDROID);
+  db.prepare(`INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id, utm_source, utm_campaign, utm_content, ip, ua, detail, capi_status)
+    VALUES ('oc_n4', ?, 'compare', 'auto', ?, ?, 'facebook', '7003', '503', '198.51.100.8', ?, 'age 65+', 'sent')`).run(new Date(tap).toISOString(), cid, sid, ANDROID);
+  db.prepare(`INSERT INTO ins_conversions (id, at, dedupe, click_id, network_click_id, status, payout, currency, offer, raw, ip) VALUES ('cv_n4', ?, 'spk:n4', ?, 'T', 'approved', 22, 'USD', '1331', '{}', 'spunkstats-api')`)
+    .run(new Date(tap + 30000).toISOString(), cid);
+  await post("/api/admin/meta/auto-send-now", {});
+  hourly.push({ ad_id: "503", ...ist(Date.now()) }, { ad_id: "503", ...ist(Date.now()) });
+  const l = await get("/api/admin/meta/missed-sales"); const n4 = l.items.find((x) => x.id === "cv_n4");
+  assert.equal(n4.state, "counted"); assert.equal(n4.sentByUs, true); assert.equal(n4.metaTwice, true);
+  const rows = db.prepare("SELECT sale_id, ad, camp FROM meta_doubles").all();
+  assert.deepEqual(rows.map((r) => [r.sale_id, r.ad, r.camp]), [["cv_n4", "503", "7003"]]);
+  hourly.pop();
+  const l2 = await get("/api/admin/meta/missed-sales"); assert.equal(l2.items.find((x) => x.id === "cv_n4").metaTwice, false, "gone when Meta no longer shows it");
+  hourly.pop();
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM meta_doubles").get().n, 0);
+  // the panel shows that campaign's 2 Meta Leads as 1 while the double is on record
+  db.prepare("INSERT INTO meta_doubles (sale_id, ad, adset, camp, at) VALUES ('cv_n4', '503', '9503', '7003', ?)").run(new Date().toISOString());
+  const c = await get("/api/admin/meta/list?level=campaigns&preset=today"); assert.ok(c.ok, c.error);
+  const row = c.items.find((x) => x.id === "7003");
+  assert.equal(row.stats.results, 1); assert.equal(row.stats.metaResults, 2); assert.equal(row.stats.doubles, 1); assert.equal(row.stats.costPerResult, 1282.12);
+  db.prepare("DELETE FROM meta_doubles").run();
+  const c2 = await get("/api/admin/meta/list?level=campaigns&preset=today"); assert.equal(c2.items.find((x) => x.id === "7003").stats.results, 2);
 });
 await t("spend: Meta's hourly spend over the asked hours, cut hours in proportion", async () => {
   const h0 = Math.floor(s1Tap / HOUR) * HOUR;   // IST hours start on the half hour UTC; take the whole IST hour around the tap
