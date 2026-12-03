@@ -250,6 +250,14 @@
         html.xo-on h1{font-size:clamp(26px,4.4vw,44px)}
         html.xo-on .ask{padding-top:20px;margin-top:22px}
         html.xo-on .ages{gap:10px}
+        /* BUTTONS FIRST (2026-12-03): inside the Facebook app an iPhone shows only 640-740px; with the offer above them the age
+           buttons started at 729px, below the first screen on every iPhone we saw (0 of 3 iPhone visitors tapped). So in the
+           offer version the card is: the start line, the age buttons, then the steps and the price example, all kept. */
+        html.xo-on .ask{display:flex;flex-direction:column}
+        html.xo-on .ask>*{order:10}
+        html.xo-on .ask>#xoStart{order:1}html.xo-on .ask>.ages{order:2}html.xo-on .ask>h2{order:3;margin-top:18px}
+        html.xo-on .ask>.xo-must{order:4}html.xo-on .ask>.xo{order:5}
+        .xo-start small{display:block;margin-top:2px;font-size:14px;font-weight:700;color:#178A44}
         /* offer version: oldest first, 65+ full width on phones (most buyers are 65+), so it is on the first screen even with
            the extra breathing space (owner asked for a more premium, spacious look) */
         html.xo-on .ages button[data-age="65+"]{order:-5}html.xo-on .ages button[data-age="55-64"]{order:-4}html.xo-on .ages button[data-age="45-54"]{order:-3}
@@ -270,8 +278,8 @@
         .xo-issued b{color:#0E2041;letter-spacing:.05em}
         /* the offer's terms: a footer link, only for visitors who get the offer (owner: in the footer, not in the ticket) */
         html:not(.xo-on) .xo-foot{display:none}
-        .xo-start{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 10px;font-size:17px;font-weight:800;color:#0E2041}
-        .xo-start svg{width:18px;height:18px;color:#20AB56}
+        .xo-start{display:block;text-align:center;margin:0 0 12px;font-size:18px;font-weight:800;color:#0E2041}
+        .xo-start svg{width:18px;height:18px;color:#20AB56;vertical-align:-3px}
         .xo-hi{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
         .xo-live{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:700;color:#178A44}
         .xo-live i{width:10px;height:10px;border-radius:50%;background:#20AB56;box-shadow:0 0 0 4px rgba(32,171,86,.18)}
@@ -444,7 +452,7 @@
     var code=cid.slice(-6).toUpperCase(),num=code.slice(0,3)+"-"+code.slice(3);
     var day=now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
     var BIG='extra savings of <span style="white-space:nowrap">30&ndash;40%</span>';
-    var played=false;try{played=sessionStorage.getItem("srf_xo_played")==="1";}catch(e){}
+    var played=false;try{played=!preview&&sessionStorage.getItem("srf_xo_played")==="1";}catch(e){}   // the owner's preview link always replays
     var quiet=played||metaBot||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
 
     /* 1. LOAD FIRST, THEN SHOW (owner, 2026-12-03: "load all data and then show the offer"). A Meta visitor never sees the
@@ -474,12 +482,12 @@
       /* owner: "Start by tapping your age", right at the age buttons */
       var ages=ask&&ask.querySelector(".ages");
       if(ages&&!document.getElementById("xoStart")){var st=document.createElement("p");st.id="xoStart";st.className="xo-start";
-        st.innerHTML='Start by tapping your age <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+        st.innerHTML='<span>Start by tapping your age <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><small>Then fill in the whole form to get your extra <span style="white-space:nowrap">30&ndash;40%</span></small></span>';
         ages.parentNode.insertBefore(st,ages);}
       /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
       /* owner, 2026-12-03: steps in the order they happen, so nobody thinks the offer is valid without the form, and the
          "no pressure" part comes AFTER the form ("if they don't like the offer after filling the form") */
-      if(hint){hint.className="xo-must";hint.innerHTML='<ol><li><i>1</i><span>Tap your age below.</span></li>'+
+      if(hint){hint.className="xo-must";hint.innerHTML='<ol><li><i>1</i><span>Tap your age above.</span></li>'+
         '<li><i>2</i><span><b>Fill in the whole form:</b> the extra <span style="white-space:nowrap">30&ndash;40%</span> needs every answer.</span></li>'+
         '<li><i>3</i><span>See your offer. If you don\'t like it, you don\'t have to take it.</span></li></ol>';}
     }
@@ -493,6 +501,7 @@
       if(answered)return;answered=true;
       var ipState=typeof state==="string"&&AB[state]?state:"";
       var place=ipState&&zone&&(" "+TZ[zone.split(" ")[0]]+" ").indexOf(" "+AB[ipState]+" ")>=0?ipState:"";
+      if(preview&&ipState)place=ipState;   // preview link with &st=Ohio: show the state version from anywhere (owner's iPhone check)
       if(quiet){reveal(place);return;}
       var steps=["&#10003; From our Meta ad","&#10003; "+(place?place+", "+zone:zone?"US, "+zone:"In the US"),"&#10003; Open today"];
       setTimeout(function(){ meta.innerHTML=steps.slice(0,2).join(" &nbsp;&middot;&nbsp; ");
