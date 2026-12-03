@@ -515,7 +515,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           offer_id: o.id, vertical: o.vertical, click_id: safeId(q.get("cid")), session_id: safeId(q.get("sid")),
           utm_source: clip(q.get("utm_source")), utm_campaign: clip(q.get("utm_campaign"), 200), utm_content: clip(q.get("utm_content"), 200),
           ip: clip(ip, 64), ua: clip(req.headers["user-agent"], 300) });
-        const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : "";   // /your-quotes sends from=whatsapp
+        const detail = age ? "age " + age : q.get("from") === "whatsapp" ? "whatsapp" : q.get("from") === "offer" ? "offer" : "";   // /your-quotes sends from=whatsapp; the exclusive-offer banner from=offer
         if (detail) db.prepare("UPDATE ins_offer_clicks SET detail = ? WHERE click_id = ? AND offer_id = ?").run(detail, safeId(q.get("cid")), o.id);
         db.prepare("UPDATE ins_offer_clicks SET partner_link = ?, partner_url = ? WHERE click_id = ? AND offer_id = ?").run(PAGE_TAG[q.get("lp")] || linkFor(o, isWaQ(q)).link, linkFor(o, isWaQ(q)).url, safeId(q.get("cid")), o.id);
         if (LANDING_PATHS.has(q.get("lp"))) db.prepare("UPDATE ins_offer_clicks SET landing = ? WHERE click_id = ? AND offer_id = ?").run(q.get("lp"), safeId(q.get("cid")), o.id);

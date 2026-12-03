@@ -224,6 +224,17 @@ await t("tap: the exact partner link is saved with its fbp / fbc; links to other
   await fetch(B + "/go/compare?beacon=1&cid=cc_tapB&sid=nh_tapB&pl=" + encodeURIComponent("https://evil.example.com/x?fbc=fb.1.1.abc"), { method: "POST" });
   assert.equal(db.prepare("SELECT partner_link_sent FROM ins_offer_clicks WHERE click_id = 'cc_tapB'").get().partner_link_sent, null);
 });
+await t("exclusive-offer tap is recorded as 'offer' and counted like an age tap; the state lookup answers", async () => {
+  const r = await fetch(B + "/go/compare?beacon=1&from=offer&cid=cc_off1&eid=cc_off1&sid=nh_off1&utm_source=fb&utm_content=501&utm_campaign=7001&fbclid=IwAR_offer1234567890", { method: "POST" });
+  assert.equal(r.status, 204);
+  const row = db.prepare("SELECT detail, partner_link FROM ins_offer_clicks WHERE click_id = 'cc_off1'").get();
+  assert.equal(row.detail, "offer"); assert.equal(row.partner_link, "a", "Facebook link, not WhatsApp");
+  const g = await (await fetch(B + "/api/geo-state")).json(); assert.equal(g.state, "", "local address: no US state, so no offer");
+  for (const page of ["/compare-auto-insurance", "/compare-car-rates"]) {
+    const h = await (await fetch(B + page)).text();
+    assert.ok(h.includes('id="xo"') && h.includes("30&ndash;40%") && h.includes('from:"offer"'), page + " has the offer");
+  }
+});
 await t("tap without the page's link (server redirect): fbc built from the fbclid when there is no cookie, and saved", async () => {
   const r = await fetch(B + "/go/compare?age=65%2B&cid=cc_tapC&sid=nh_tapC&utm_source=fb&fbclid=IwAR_tapC123", { redirect: "manual" });
   assert.equal(r.status, 302); const loc = new URL(r.headers.get("location"));

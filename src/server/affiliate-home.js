@@ -316,7 +316,7 @@ export function createAffiliateHome({ db, getSetting, config, isAuthed, send }) 
         since, until, ...paths.map((p) => p + "%"));
       const call = has("ins_offer_clicks") ? all(`SELECT c.created_at, c.click_id, c.detail, c.utm_source, c.utm_campaign, c.source, c.capi_status, c.ua, c.partner_link, c.landing, v.geo_country, v.geo_region, v.device
         FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id AND c.session_id <> ''
-        WHERE c.created_at >= ? AND c.created_at < ? AND (c.detail LIKE 'age %' OR c.detail = 'whatsapp')`, since, until) : [];
+        WHERE c.created_at >= ? AND c.created_at < ? AND (c.detail LIKE 'age %' OR c.detail = 'whatsapp' OR c.detail = 'offer')`, since, until) : [];
       // conversions the network reported back (postback), keyed by our click id; approved/pending count, rejected don't
       const conv = {};
       if (has("ins_conversions")) for (const c of all("SELECT click_id, status, payout FROM ins_conversions WHERE click_id <> '' AND status <> 'rejected'"))

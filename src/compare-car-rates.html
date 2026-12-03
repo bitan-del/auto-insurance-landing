@@ -216,6 +216,57 @@
         <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>100% free to compare</span>
       </header>
 
+      <!-- EXCLUSIVE OFFER (owner, 2026-12-03): Compare.com and Spunkstats agreed that visitors who come through our link from a
+           real Facebook ad click, in the US, get 30-40% savings based on their answers when they complete the full partner
+           form; not available on the partner's own site. Shown only with a Facebook click id (fbclid in the link, or kept from
+           the visit in the last 7 days) and a US location from the IP (/api/geo-state). No place name is shown (owner: an IP can
+           point to the wrong town, and a 65+ visitor who sees the wrong place leaves). Written for 65+: big type, one button,
+           steps, no timers or pop-ups. ?preview_offer=1 shows it anywhere (owner checks from India). -->
+      <style>
+        .xo{display:none;margin:6px auto 22px;max-width:760px;text-align:left;background:#FFFDF5;color:var(--ink);border-radius:24px;border:3px solid #F2C14E;
+          box-shadow:0 24px 60px rgba(3,10,30,.45);padding:22px 22px 18px;position:relative;overflow:hidden}
+        html.xo-on .xo{display:block;animation:xoIn .6s ease-out both}
+        html.xo-on .deal,html.xo-on .date{display:none}
+        @keyframes xoIn{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+        .xo-tag{display:inline-flex;align-items:center;gap:8px;background:#0D1E41;color:#FFD875;border-radius:99px;padding:7px 14px;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase}
+        .xo-tag svg{width:18px;height:18px}
+        .xo-when{display:block;margin-top:10px;font-size:15px;font-weight:700;color:#8A6A12}
+        .xo h2{margin:6px 0 6px;font-size:clamp(30px,6vw,42px);line-height:1.1;letter-spacing:-.02em;font-weight:800;color:#0D1E41}
+        .xo h2 b{color:#178A44;white-space:nowrap}
+        .xo-sub{margin:0 0 14px;font-size:19px;line-height:1.45;color:#22304F}
+        .xo-sub strong{color:#0D1E41}
+        .xo ol{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}
+        .xo li{display:flex;gap:12px;align-items:flex-start;font-size:18px;line-height:1.4;color:#22304F}
+        .xo li i{flex:none;width:30px;height:30px;border-radius:50%;background:#178A44;color:#fff;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:16px}
+        .xo-btn{appearance:none;border:0;cursor:pointer;font:inherit;width:100%;min-height:68px;border-radius:18px;background:#20AB56;color:#fff;font-size:22px;font-weight:800;
+          display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:0 10px 0 #178A44,0 18px 30px rgba(23,138,68,.35);margin-bottom:12px}
+        .xo-btn:active{transform:translateY(4px);box-shadow:0 6px 0 #178A44}
+        .xo-btn svg{width:26px;height:26px}
+        .xo-btn:disabled{opacity:.75;cursor:default}
+        .xo-ok{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center;font-size:16px;font-weight:700;color:#22304F;margin:4px 0 10px}
+        .xo-ok span::before{content:"\2713  ";color:#178A44;font-weight:800}
+        .xo-fine{margin:0;font-size:13.5px;line-height:1.45;color:#5A6785}
+        .xo-bar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:50;background:#0D1E41;padding:10px 14px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(3,10,30,.3)}
+        html.xo-on .xo-bar.show{display:block}
+        .xo-bar button{appearance:none;border:0;cursor:pointer;font:inherit;width:100%;max-width:760px;margin:0 auto;display:block;min-height:58px;border-radius:14px;background:#20AB56;color:#fff;font-size:19px;font-weight:800}
+        @media (max-width:560px){.xo{padding:18px 16px 14px;border-radius:20px}.xo-sub{font-size:18px}.xo li{font-size:17px}}
+      </style>
+      <div class="xo" id="xo" role="region" aria-label="Exclusive offer for you">
+        <span class="xo-tag"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7.3L12 17.8 5.7 21.5l1.7-7.3L2 9.5l7.1-.6z"/></svg>Exclusive offer for you</span>
+        <span class="xo-when" id="xoWhen">Offer update</span>
+        <h2>Save <b>30&ndash;40%</b> on your car rate</h2>
+        <p class="xo-sub">This offer is only for drivers who come through <strong>SmartRateFind</strong>. You won't get it by going to our partner's website directly. <strong>It's available in your area.</strong></p>
+        <ol>
+          <li><i>1</i><span>Tap the green button below.</span></li>
+          <li><i>2</i><span>Answer <strong>every question</strong> on our partner's short form, as best you can.</span></li>
+          <li><i>3</i><span>See your savings, worked out from your answers.</span></li>
+        </ol>
+        <button type="button" class="xo-btn" id="xoBtn"><span id="xoBtnTxt">Claim my savings</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <div class="xo-ok"><span>Free</span><span>No obligation</span><span>About 3 minutes</span></div>
+        <p class="xo-fine">Offered by our comparison partner to visitors who reach them through this page and complete the full form. Your savings (30&ndash;40%) are worked out from the answers you give.</p>
+      </div>
+      <div class="xo-bar" id="xoBar"><button type="button" id="xoBar2">Claim my exclusive savings &rarr;</button></div>
+
       <span class="wa-chip"><i><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.7 14.9L2 22l5.2-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg></i>Continuing from your WhatsApp chat</span>
       <span class="date" id="date">Compare car rates</span>
       <h1>I was paying <span class="old">$189/mo</span>. I compared rates and now pay <span class="new">$59/mo</span>.</h1>
@@ -327,6 +378,43 @@
       });
     });
     // coming back with the browser's back button: buttons work again
+    window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
+  })();</script>
+
+  <!-- exclusive offer: show only for a real Facebook click in the US, and claim through the same tracked tap as the age buttons -->
+  <script>(function(){
+    var q=new URLSearchParams(location.search),preview=q.get("preview_offer")==="1";
+    var f=q.get("fbclid")||"";
+    if(!/^[\w-]{20,500}$/.test(f)){try{var s=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};if(s.f&&Date.now()-s.t<7*864e5)f=s.f;}catch(e){}}
+    if(window.SRF_WA||(!preview&&!/^[\w-]{20,500}$/.test(f)))return;
+    function show(st){
+      var w=document.getElementById("xoWhen");if(w)w.textContent="Offer update · "+new Date().toLocaleString("en-US",{month:"long",day:"numeric",year:"numeric"});
+      document.documentElement.classList.add("xo-on");
+      // a second button at the bottom of the screen once the offer has scrolled out of sight
+      var bar=document.getElementById("xoBar"),card=document.getElementById("xo");
+      if(bar&&card&&"IntersectionObserver" in window)new IntersectionObserver(function(e){bar.classList.toggle("show",!e[0].isIntersecting);}).observe(card);
+    }
+    var done=false;
+    function go(st){if(done)return;done=true;if(st)show(st);}
+    if(preview){go("preview");}
+    else{
+      setTimeout(function(){go("");},2500);   // no answer in time: no offer (only US visitors get it)
+      try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(j){go(j&&j.state?String(j.state).slice(0,40):"");}).catch(function(){go("");});}catch(e){go("");}
+    }
+    var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"];
+    function claim(){
+      var b=document.getElementById("xoBtn"),b2=document.getElementById("xoBar2");
+      if(b.disabled)return; b.disabled=true;if(b2)b2.disabled=true;
+      document.getElementById("xoBtnTxt").textContent="Opening your offer…";if(b2)b2.textContent="Opening your offer…";
+      var cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),eid=cid,first=true;
+      try{var p=sessionStorage.getItem("srf_ic_eid")||"";if(/^[\w-]{1,80}$/.test(p)){eid=p;first=false;}else sessionStorage.setItem("srf_ic_eid",cid);}catch(e){}
+      var u=new URLSearchParams({from:"offer",cid:cid,eid:eid,sid:window.NH_SID||""});
+      KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
+      try{if(first&&window.fbq&&!(navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie))&&!(window.SRF_LINK&&window.SRF_LINK.internal))fbq("track","InitiateCheckout",{content_name:"exclusive_offer_clickout"},{eventID:eid});}catch(e){}
+      window.SRF_GO(u);
+    }
+    document.getElementById("xoBtn").addEventListener("click",claim);
+    document.getElementById("xoBar2").addEventListener("click",claim);
     window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
   })();</script>
 </body>

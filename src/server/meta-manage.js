@@ -381,7 +381,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     const lo = Date.parse(from + "T00:00:00Z") - 86400000, hi = Date.parse(to + "T00:00:00Z") + 2 * 86400000;
     if (db) {
       try {
-        for (const r of db.prepare("SELECT created_at at, utm_campaign camp, utm_content ad FROM ins_offer_clicks WHERE created_at >= ? AND created_at < ? AND (COALESCE(detail,'') LIKE 'age %' OR detail = 'whatsapp')")
+        for (const r of db.prepare("SELECT created_at at, utm_campaign camp, utm_content ad FROM ins_offer_clicks WHERE created_at >= ? AND created_at < ? AND (COALESCE(detail,'') LIKE 'age %' OR detail = 'whatsapp' OR detail = 'offer')")
           .all(new Date(lo).toISOString(), new Date(hi).toISOString())) {
           if (!inScope(String(r.camp || ""), String(r.ad || ""))) continue;
           const t = Date.parse(r.at), d = dayOf(t); if (d < from || d > to) continue; cell(d, hourOf(t)).taps++;
