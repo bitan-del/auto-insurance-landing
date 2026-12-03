@@ -187,6 +187,10 @@
 </head>
 <body>
   <section class="hero">
+    <!-- the holiday announcement strip (owner, 2026-12-03: "a continuous banner like some sites have, Christmas colours that
+         match the brand, maybe Santa moving on a sledge, remove the cheap star"). Meta offer visitors only; filled in by the
+         offer script; still for reduced motion. -->
+    <div class="xo-strip" id="xoStrip" aria-label="Offer announcements"><div class="xo-track" id="xoTrack"></div></div>
     <div class="wrap">
       <header class="top">
         <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="254" height="28">
@@ -203,7 +207,7 @@
         .xo{display:none;margin:0 0 16px;padding:12px 14px 9px;border-radius:18px;background:#E5F6EC;border:1px solid #CBEBD7;text-align:center}
         html.xo-on .xo{display:block}
         html.xo-on .deal,html.xo-on .ask .step,html.xo-on .date{display:none}
-        html.xo-wait h1,html.xo-wait .deal,html.xo-wait .date,html.xo-wait .xo-tag,html.xo-wait .xo-band{visibility:hidden}
+        html.xo-wait h1,html.xo-wait .deal,html.xo-wait .date,html.xo-wait .xo-tag,html.xo-wait .xo-strip{visibility:hidden}
         html.xo-on h1{margin-top:12px}html.xo-on .xo-tag{margin-top:10px}html.xo-on .xo-issued{margin-top:10px}
         .xo-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 12px;border-radius:12px;font-size:15px;line-height:1.3;color:#5A6785;text-align:left}
         .xo-row b{font-weight:700;text-align:right}
@@ -255,11 +259,16 @@
         .xo-issued b{color:#0E2041;letter-spacing:.05em}
         .xo-issued .xo-full{display:inline-flex;align-items:center;gap:6px;margin:2px 0 1px;color:#9A5B00;font-size:14px;font-weight:800}
         .xo-issued .xo-full i{flex:none;width:17px;height:17px;border-radius:50%;background:#F2B705;color:#1F1600;font-style:normal;font-size:11px;font-weight:900;display:grid;place-items:center}
-        /* the rotating banner: a slim white band, green text, one message at a time */
-        .xo-band{display:none;margin:10px auto 0;max-width:620px;height:38px;border-radius:10px;background:#fff;box-shadow:0 6px 18px rgba(3,10,30,.3);overflow:hidden;align-items:center;justify-content:center}
-        html.xo-on .xo-band{display:flex}
-        .xo-band-msg{font-size:13.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#178A44;transition:opacity .35s,transform .35s}
-        .xo-band-msg.out{opacity:0;transform:translateY(-8px)}
+        /* the holiday strip: brand green with Christmas red and white, text and Santa's sleigh running right to left */
+        .xo-strip{display:none;position:relative;overflow:hidden;height:34px;background:#146C3A;border-bottom:2px solid #D7263D;box-shadow:inset 0 -1px 0 rgba(255,255,255,.08)}
+        html.xo-on .xo-strip{display:block}
+        .xo-track{display:flex;width:max-content;height:100%;animation:xoRun 26s linear infinite}
+        .xo-run{display:flex;align-items:center;flex:none;gap:22px;padding-right:22px;height:100%;white-space:nowrap}
+        .xo-run span{font-size:12.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#fff}
+        .xo-run i{font-style:normal;color:#FFD4D9;font-size:12px}
+        .xo-run .xo-sleigh{font-size:17px;letter-spacing:0;text-transform:none}
+        @keyframes xoRun{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+        @media (prefers-reduced-motion:reduce){.xo-track{animation:none}}
         html.xo-on .xo-tag{display:none!important}
         /* the offer's terms: a footer link, only for visitors who get the offer (owner: in the footer, not in the ticket) */
         html:not(.xo-on) .xo-foot{display:none}
@@ -286,8 +295,6 @@
         if((/^[\w-]{20,500}$/.test(f)||q.get("preview_offer")==="1"||mu||mb)&&!window.SRF_WA)document.documentElement.classList.add("xo-wait");
         setTimeout(function(){document.documentElement.classList.remove("xo-wait");},3000);   // never leave the page blank
       }catch(e){}})();</script>
-      <!-- the rotating offer banner (owner: "a carousel kind of banner instead of a pill; too many pills look cheap") -->
-      <div class="xo-band" id="xoBand" aria-live="polite"><span class="xo-band-msg" id="xoBandMsg">&#9733; Exclusive offer for you</span></div>
       <span class="date" id="date">Compare car rates</span>
       <h1>I was paying <span class="old">$189/mo</span>. I compared rates and now pay <span class="new">$59/mo</span>.</h1>
 
@@ -444,7 +451,15 @@
     /* 1. LOAD FIRST, THEN SHOW (owner, 2026-12-03: "load all data and then show the offer"). A Meta visitor never sees the
        regular page first: the hero waits (html.xo-wait, set while the page loads) and goes straight into the live check:
        "Checking for your exclusive offer..." with the checks the page really makes appearing one by one. */
+    /* the holiday strip's messages; filled at once (no empty strip during the check), the state added when it is known */
+    function fillStrip(place){ var track=document.getElementById("xoTrack"); if(!track) return;
+      var sleigh='<span class="xo-sleigh" aria-hidden="true">&#129420;&#129420;&#128759;&#127877;</span>';
+      var one='<span>Special offer in '+(place||"the US")+'</span>'+sleigh+'<span>December holiday savings</span><i aria-hidden="true">&#10052;</i>'+
+        '<span>Issued uniquely to '+(place?place+' customers':'our customers')+'</span><i aria-hidden="true">&#10052;</i><span>Only if you fill in the full form</span>'+sleigh;
+      var html='<div class="xo-run">'+one+'</div><div class="xo-run" aria-hidden="true">'+one+'</div>';
+      if(track.innerHTML!==html) track.innerHTML=html; }
     function checking(){
+      fillStrip("");
       root.classList.add("xo-on");root.classList.remove("xo-wait");
       if(h1)h1.innerHTML=hi+' Checking for your exclusive offer<span class="xo-dots"><i>.</i><i>.</i><i>.</i></span>';
       if(you)you.innerHTML='<span class="xo-spin" aria-hidden="true"></span> Checking&hellip;';
@@ -457,10 +472,7 @@
       root.classList.add("xo-on");root.classList.remove("xo-wait");
       /* the banner turns between its messages: "Special offer in <state>" and "December holiday savings" (owner asked for
          "Black Friday week sale"; that week ended Nov 30, so a seasonal line that is true today is used instead) */
-      var band=document.getElementById("xoBandMsg"),msgs=["&#9733; Special offer in "+(place||"the US"),"December holiday savings"],mi=0;
-      if(band){band.innerHTML=msgs[0];
-        if(!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)&&!metaBot)setInterval(function(){
-          band.classList.add("out");setTimeout(function(){mi=(mi+1)%msgs.length;band.innerHTML=msgs[mi];band.classList.remove("out");},350);},3200);}
+      fillStrip(place);
       if(h1)h1.innerHTML=(quiet?hi:"Good news!")+(quiet?' You\'ve unlocked ':' You qualify for ')+'<span class="new">'+BIG+'</span> on your car rate.';
       if(you){you.innerHTML=orig.you;you.parentNode.classList.add("xo-pop");}
       /* owner, 2026-12-03: "mention in a highlight: issued to customers from Meta ads, so it looks unique" */
