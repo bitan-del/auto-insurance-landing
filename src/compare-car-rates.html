@@ -268,6 +268,8 @@
         .xo-issued span:first-child{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#178A44}
         .xo-issued span:first-child i{flex:none;width:18px;height:18px;border-radius:50%;background:#20AB56;color:#fff;font-style:normal;font-size:11px;display:grid;place-items:center}
         .xo-issued b{color:#0E2041;letter-spacing:.05em}
+        .xo-start{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 10px;font-size:17px;font-weight:800;color:#0E2041}
+        .xo-start svg{width:18px;height:18px;color:#20AB56}
         .xo-hi{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
         .xo-live{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:700;color:#178A44}
         .xo-live i{width:10px;height:10px;border-radius:50%;background:#20AB56;box-shadow:0 0 0 4px rgba(32,171,86,.18)}
@@ -460,6 +462,11 @@
       meta.innerHTML="<span><i aria-hidden=\"true\">&#10003;</i>Issued only to our customers from Meta ads in "+(place||"the US")+"</span><span>"+day+" &middot; Offer no. <b id=\"xoNo\"></b></span>";
       var n=document.getElementById("xoNo"),i=0;(function type(){if(!n)return;n.textContent=num.slice(0,++i);if(i<num.length)setTimeout(type,quiet?0:70);})();
       if(h2)h2.textContent="How to get your extra 30\u201340%";
+      /* owner: "Start by tapping your age", right at the age buttons */
+      var ages=ask&&ask.querySelector(".ages");
+      if(ages&&!document.getElementById("xoStart")){var st=document.createElement("p");st.id="xoStart";st.className="xo-start";
+        st.innerHTML='Start by tapping your age <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+        ages.parentNode.insertBefore(st,ages);}
       /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
       /* owner, 2026-12-03: steps in the order they happen, so nobody thinks the offer is valid without the form, and the
          "no pressure" part comes AFTER the form ("if they don't like the offer after filling the form") */
