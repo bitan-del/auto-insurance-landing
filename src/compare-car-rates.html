@@ -298,6 +298,30 @@
         .xo-open .o1{margin:22px 0 6px;color:#fff;font-size:24px;font-weight:800}.xo-open .o2{margin:0 auto;max-width:300px;color:#C9D3E8;font-size:15px;line-height:1.5}
         .xo-open .o3{display:block;width:34px;height:34px;margin:22px auto 0;border:3px solid rgba(255,255,255,.18);border-top-color:#C9A55A;border-radius:50%;animation:xoSpin .9s linear infinite}
         .xo-start small{display:block;margin-top:2px;font-size:14px;font-weight:700;color:#178A44}
+        /* BEFORE-YOU-GO CARD (2026-12-04): after the age tap, one calm card says what comes next (a short form, what to have
+           ready, the 30-40% on the last screen, the contact step) and asks for a small yes before Compare.com opens */
+        .xo-go{position:fixed;inset:0;z-index:95;display:none;align-items:flex-end;justify-content:center;background:rgba(13,30,65,.55);padding:0}
+        .xo-go.on{display:flex}
+        .xo-go .g-card{width:100%;max-width:560px;max-height:100%;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:20px 20px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(13,30,65,.25);animation:xoUp .22s ease-out}
+        @keyframes xoUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+        .xo-go .g-step{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;font-weight:700;color:#178A44}
+        .xo-go .g-step i{flex:none;width:24px;height:24px;border-radius:50%;background:#20AB56;color:#fff;font-style:normal;display:grid;place-items:center;font-size:14px}
+        .xo-go h3{margin:10px 0 4px;font-size:23px;line-height:1.2;color:#0E2041;letter-spacing:-.01em}
+        .xo-go .g-sub{margin:0 0 12px;font-size:16px;line-height:1.45;color:#3B4763}
+        .xo-go ul{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}
+        .xo-go li{display:flex;gap:11px;align-items:flex-start;font-size:16px;line-height:1.42;color:#1E2A44}
+        .xo-go li i{flex:none;width:28px;height:28px;border-radius:50%;background:#FBF7EC;border:1px solid #E9DDBF;color:#8A6A22;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:14px;margin-top:-1px}
+        .xo-go li.star{padding:9px 11px;border-radius:12px;background:#E5F6EC;border:1px solid #CBEBD7}
+        .xo-go li.star i{background:#20AB56;border-color:#20AB56;color:#fff}
+        .xo-go .g-yes{appearance:none;border:0;cursor:pointer;width:100%;min-height:60px;border-radius:16px;font:inherit;font-size:19px;font-weight:800;color:#fff;background:linear-gradient(180deg,#26B55F 0%,#178A44 100%);box-shadow:0 10px 22px rgba(23,138,68,.26)}
+        .xo-go .g-back{appearance:none;border:0;background:none;cursor:pointer;display:block;margin:10px auto 0;padding:8px 12px;font:inherit;font-size:15px;font-weight:700;color:#5A6785;text-decoration:underline}
+        .xo-go .g-safe{margin:10px 0 0;text-align:center;font-size:13px;color:#5A6785}
+        @media (max-width:360px){.xo-go .g-card{padding:16px 16px calc(14px + env(safe-area-inset-bottom))}.xo-go h3{font-size:20px;margin-top:8px}.xo-go .g-sub{font-size:15px;margin-bottom:10px}.xo-go ul{gap:8px;margin-bottom:12px}.xo-go li{font-size:15px;line-height:1.38}.xo-go .g-yes{min-height:54px;font-size:17px}.xo-go .g-back{margin-top:6px}}
+        .xo-open .o0{display:inline-flex;align-items:center;gap:9px;margin-top:18px;padding:9px 16px 9px 10px;border-radius:12px;background:#fff}.xo-open .o0 img{height:28px;width:auto;display:block}.xo-open .o0 b{font-size:19px;font-weight:800;color:#0E2041;letter-spacing:-.01em}
+        /* fewer things on the offer page: the how-to steps and the example rows fold under one link */
+        .xo-more{display:none;appearance:none;border:0;background:none;cursor:pointer;margin:12px auto 0;padding:6px 10px;font:inherit;font-size:15px;font-weight:700;color:#178A44;text-decoration:underline}
+        html.xo-on .xo-more{display:block;order:5}
+        html.xo-on.xo-lite .ask>h2,html.xo-on.xo-lite .ask>.xo-must,html.xo-on.xo-lite .ask>.xo,html.xo-on.xo-lite #xoNeed{display:none}
         /* offer version: oldest first, 65+ full width on phones (most buyers are 65+), so it is on the first screen even with
            the extra breathing space (owner asked for a more premium, spacious look) */
         html.xo-on .ages button[data-age="65+"]{order:-5}html.xo-on .ages button[data-age="55-64"]{order:-4}html.xo-on .ages button[data-age="45-54"]{order:-3}
@@ -567,10 +591,38 @@
         var onScroll=function(){var r=ages.getBoundingClientRect();bar.classList.toggle("on",r.bottom<0||r.top>innerHeight);};
         window.addEventListener("scroll",onScroll,{passive:true});onScroll();
         /* "Opening your offer": the partner link goes through several redirects; a branded screen instead of a blank one */
-        var ov=document.createElement("div");ov.className="xo-open";ov.innerHTML='<div><img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22"><p class="o1">Opening your offer&hellip;</p><p class="o2">Offer no. '+num+' is attached. Compare.com is loading; this can take a few seconds.</p><i class="o3" aria-hidden="true"></i></div>';
+        var ov=document.createElement("div");ov.className="xo-open";ov.innerHTML='<div><img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22"><p class="o1">Opening Compare.com for you&hellip;</p><p class="o2">Our partner. Offer no. '+num+' is attached. The address may change a few times while it loads &mdash; that\'s normal.</p><span class="o0"><img src="/assets/partners/compare-com.png?v=1" alt="" aria-hidden="true"><b>Compare.com</b></span><i class="o3" aria-hidden="true"></i></div>';
         document.body.appendChild(ov);
-        ages.addEventListener("click",function(e){if(e.target.closest("[data-age]"))ov.classList.add("on");},true);
-        window.addEventListener("pageshow",function(e){if(e.persisted)ov.classList.remove("on");});
+        /* BEFORE-YOU-GO CARD: the age tap first opens this card; only "OK, I'll answer every question" sends them on (and only
+           then are the tap, the pixel and the partner link recorded, so a tap now means "agreed to fill the form") */
+        var go=document.createElement("div");go.className="xo-go";go.setAttribute("role","dialog");go.setAttribute("aria-modal","true");go.setAttribute("aria-labelledby","xoGoT");
+        go.innerHTML='<div class="g-card"><p class="g-step"><i>&#10003;</i><span>Step 1 done: age <b id="xoGoAge"></b></span></p>'+
+          '<h3 id="xoGoT">Next: a short form, about 3 minutes</h3><p class="g-sub">On Compare.com, our partner. Here\'s what to expect:</p><ul>'+
+          '<li><i>1</i><span><b>Answer every question.</b> The extra <span style="white-space:nowrap">30&ndash;40%</span> needs all your answers.</span></li>'+
+          '<li><i>2</i><span>Have ready: your <b>ZIP</b>, and your car\'s <b>year and model</b>.</span></li>'+
+          '<li><i>3</i><span>At the end they ask how to reach you, so they can show your rates.</span></li>'+
+          '<li class="star"><i>&#9733;</i><span><b>Your extra <span style="white-space:nowrap">30&ndash;40%</span> shows on the last screen,</b> after the final question.</span></li></ul>'+
+          '<button type="button" class="g-yes">OK, I\'ll answer every question &rarr;</button>'+
+          '<button type="button" class="g-back">Change my age</button>'+
+          '<p class="g-safe">Free &middot; If you don\'t like your offer, you don\'t have to take it.</p></div>';
+        document.body.appendChild(go);
+        var picked=null,agreed=false;
+        ages.addEventListener("click",function(e){var b=e.target.closest("[data-age]");if(!b)return;
+          if(agreed){ov.classList.add("on");return;}
+          e.preventDefault();e.stopPropagation();picked=b;
+          document.getElementById("xoGoAge").textContent=b.getAttribute("data-age");
+          go.classList.add("on");try{go.querySelector(".g-yes").focus({preventScroll:true});}catch(x){}},true);
+        go.querySelector(".g-yes").onclick=function(){if(!picked)return;agreed=true;go.classList.remove("on");picked.click();};
+        go.querySelector(".g-back").onclick=function(){go.classList.remove("on");picked=null;};
+        go.addEventListener("click",function(e){if(e.target===go){go.classList.remove("on");picked=null;}});
+        window.addEventListener("pageshow",function(e){if(e.persisted){ov.classList.remove("on");go.classList.remove("on");agreed=false;}});
+        /* fewer things on the page: the steps and example rows fold under "How it works" */
+        root.classList.add("xo-lite");
+        /* same length everywhere: the form takes about 3 minutes (the regular page says 2 for its own flow) */
+        Array.prototype.forEach.call(document.querySelectorAll(".ask .ticks li"),function(li){var t=li.lastChild;if(t&&t.nodeType===3&&/About 2 minutes/.test(t.nodeValue))t.nodeValue="About 3 minutes";});
+        var more=document.createElement("button");more.type="button";more.className="xo-more";more.textContent="How it works \u25BE";
+        more.onclick=function(){root.classList.remove("xo-lite");more.remove();};
+        ages.parentNode.insertBefore(more,need.nextSibling);
       }
       /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
       /* owner, 2026-12-03: steps in the order they happen, so nobody thinks the offer is valid without the form, and the
