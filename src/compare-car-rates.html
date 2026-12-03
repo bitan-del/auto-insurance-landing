@@ -268,8 +268,8 @@
         .xo-issued span:first-child{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#178A44}
         .xo-issued span:first-child i{flex:none;width:18px;height:18px;border-radius:50%;background:#20AB56;color:#fff;font-style:normal;font-size:11px;display:grid;place-items:center}
         .xo-issued b{color:#0E2041;letter-spacing:.05em}
-        .xo-terms{color:#178A44;font-weight:700;text-decoration:underline;text-underline-offset:2px}
-        .xo-fine a{color:#178A44;font-weight:700}
+        /* the offer's terms: a footer link, only for visitors who get the offer (owner: in the footer, not in the ticket) */
+        html:not(.xo-on) .xo-foot{display:none}
         .xo-start{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 10px;font-size:17px;font-weight:800;color:#0E2041}
         .xo-start svg{width:18px;height:18px;color:#20AB56}
         .xo-hi{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
@@ -321,7 +321,7 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
         </ul>
         <p class="must">New car or old, anyone can compare</p>
-        <p class="xo-fine">Offered by our comparison partner to visitors who reach them through this page and complete the full form. Your savings (30&ndash;40%) are worked out from the answers you give and are given by Compare.com. <a href="/offer-terms">Offer terms</a></p>
+        <p class="xo-fine">Offered by our comparison partner to visitors who reach them through this page and complete the full form. Your savings (30&ndash;40%) are worked out from the answers you give and are given by Compare.com.</p>
       </div>
     </div>
   </section>
@@ -347,7 +347,7 @@
     <div class="wrap">
       <div class="frow">
         <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22">
-        <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
+        <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a class="xo-foot" href="/offer-terms">Offer terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       </div>
       <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to our partner, where you answer the rest of the questions and see your rates. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
       <p>Progressive, Allstate, Liberty Mutual, Farmers, The General and Nationwide names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
@@ -461,7 +461,7 @@
       meta.className="xo-meta xo-issued";
       /* owner: "issued only to our customers from Meta ads {location}, a broad location like the state" (state only when
          the phone's time zone confirms it, else the US) */
-      meta.innerHTML="<span><i aria-hidden=\"true\">&#10003;</i>Issued only to our customers from Meta ads in "+(place||"the US")+"</span><span>"+day+" &middot; Offer no. <b id=\"xoNo\"></b> &middot; <a class=\"xo-terms\" href=\"/offer-terms\">Offer terms</a></span>";
+      meta.innerHTML="<span><i aria-hidden=\"true\">&#10003;</i>Issued only to our customers from Meta ads in "+(place||"the US")+"</span><span>"+day+" &middot; Offer no. <b id=\"xoNo\"></b></span>";
       var n=document.getElementById("xoNo"),i=0;(function type(){if(!n)return;n.textContent=num.slice(0,++i);if(i<num.length)setTimeout(type,quiet?0:70);})();
       if(h2)h2.textContent="How to get your extra 30\u201340%";
       /* owner: "Start by tapping your age", right at the age buttons */
