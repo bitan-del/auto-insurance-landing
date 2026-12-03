@@ -239,9 +239,12 @@
         .xo-meta{display:none;margin:8px auto 0;max-width:620px;font-size:14.5px;line-height:1.45;color:#C9D3E8}
         .xo-meta b{color:#fff;letter-spacing:.04em}
         html.xo-on .xo-meta{display:block}
-        .xo-must{display:flex;gap:10px;align-items:flex-start;text-align:left;margin:4px 0 12px;padding:8px 11px;border-radius:12px;background:#FFF4D6;border:2px solid #F2B705;color:#3D2E00;font-size:15px;line-height:1.38}
+        .xo-must{display:block;text-align:left;margin:4px 0 10px;padding:7px 11px;border-radius:12px;background:#FFF4D6;border:2px solid #F2B705;color:#3D2E00;font-size:15px;line-height:1.38}
         .xo-must b{color:#1F1600}
-        .xo-must i{flex:none;width:24px;height:24px;border-radius:50%;background:#F2B705;color:#1F1600;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:15px;margin-top:1px}
+        .xo-must ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+        .xo-must li{display:flex;gap:9px;align-items:flex-start}
+        .xo-must i{flex:none;width:22px;height:22px;border-radius:50%;background:#F2B705;color:#1F1600;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:13px;margin-top:1px}
+        html.xo-on .ask h2{font-size:21px;margin:2px 0 4px}
         html.xo-on h1{font-size:clamp(28px,4.6vw,46px)}
         .xo-dots i{font-style:normal;animation:xoDot 1.2s infinite}.xo-dots i:nth-child(2){animation-delay:.2s}.xo-dots i:nth-child(3){animation-delay:.4s}
         @keyframes xoDot{0%,60%,100%{opacity:.2}30%{opacity:1}}
@@ -282,7 +285,7 @@
       </div>
 
       <div class="ask" id="ask">
-        <div class="xo" id="xo"><div class="xo-row"><span>Going to our partner directly</span><b>Regular rates</b></div><div class="xo-row you"><span>You, from our <span id="xoFrom">Meta ad</span></span><b>Regular rates <em>+ extra 30&ndash;40%</em></b></div></div>
+        <div class="xo" id="xo"><div class="xo-row"><span>Partner's own site</span><b>Regular rates</b></div><div class="xo-row you"><span>You, from our <span id="xoFrom">Meta ad</span></span><b>Regular rates <em>+ extra 30&ndash;40%</em></b></div></div>
         <span class="step">Only 1 question here</span>
         <h2>Tap your age to see your rates</h2>
         <p class="hint">See if you can pay less in your area.</p>
@@ -437,9 +440,13 @@
       if(you){you.innerHTML=orig.you;you.parentNode.classList.add("xo-pop");}
       meta.innerHTML="Issued to you "+day+" &middot; Offer no. <b id=\"xoNo\"></b>";
       var n=document.getElementById("xoNo"),i=0;(function type(){if(!n)return;n.textContent=num.slice(0,++i);if(i<num.length)setTimeout(type,quiet?0:70);})();
-      if(h2)h2.textContent="Tap your age to claim it";
+      if(h2)h2.textContent="How to get your extra 30\u201340%";
       /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
-      if(hint){hint.className="xo-must";hint.innerHTML='<i aria-hidden="true">!</i><span><b>Important: answer every question</b> on the next form to see your extra 30&ndash;40%. And no pressure: even with your savings, if the offer isn\'t right for you, you\'re free to say no.</span>';}
+      /* owner, 2026-12-03: steps in the order they happen, so nobody thinks the offer is valid without the form, and the
+         "no pressure" part comes AFTER the form ("if they don't like the offer after filling the form") */
+      if(hint){hint.className="xo-must";hint.innerHTML='<ol><li><i>1</i><span>Tap your age below.</span></li>'+
+        '<li><i>2</i><span><b>Fill in the whole form.</b> The extra <span style="white-space:nowrap">30&ndash;40%</span> is only given once it\'s complete.</span></li>'+
+        '<li><i>3</i><span>See your offer. If you don\'t like it, you don\'t have to take it.</span></li></ol>';}
     }
     function regular(){
       root.classList.remove("xo-on","xo-wait");
