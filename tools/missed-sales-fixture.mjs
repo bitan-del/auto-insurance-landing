@@ -232,7 +232,8 @@ await t("exclusive-offer tap is recorded as 'offer' and counted like an age tap;
   const g = await (await fetch(B + "/api/geo-state")).json(); assert.equal(g.state, "", "local address: no US state, so no offer");
   for (const page of ["/compare-auto-insurance", "/compare-car-rates"]) {
     const h = await (await fetch(B + page)).text();
-    assert.ok(h.includes('id="xo"') && h.includes("30&ndash;40%") && h.includes('from:"offer"'), page + " has the offer");
+    assert.ok(h.includes('id="xo"') && h.includes("30&ndash;40%") && h.includes("Tap your age to claim your savings"), page + " has the offer in the age card");
+    assert.ok(!h.includes("xoBtn"), page + ": no second button competing with the ages");
   }
 });
 await t("tap without the page's link (server redirect): fbc built from the fbclid when there is no cookie, and saved", async () => {
