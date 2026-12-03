@@ -210,7 +210,7 @@
         .xo-row.you{margin-top:8px;background:#fff;border:2px solid #20AB56;color:#0E2041;font-weight:700}
         .xo-row.you b{font-weight:800;white-space:nowrap}.xo-row.you s{color:#7A859E;font-weight:700;text-decoration-thickness:2px;text-decoration-color:#E5484D}
         .xo-row b{white-space:nowrap}
-        .xo-eg{margin:4px 2px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;color:#5A6785;text-align:left}.xo-row.you em{font-style:normal;color:#178A44;white-space:nowrap}
+        .xo-eg{margin:5px 2px 0;font-size:12.5px;line-height:1.35;color:#5A6785;text-align:left}.xo-row.you em{font-style:normal;color:#178A44;white-space:nowrap}
         .xo-row.you>span::before{content:"\2713";display:inline-grid;place-items:center;width:20px;height:20px;margin-right:6px;border-radius:50%;background:#20AB56;color:#fff;font-size:12px;vertical-align:-3px}
         .xo-tag{display:none;margin:14px auto 0;align-items:center;gap:7px;font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#0D1E41;background:#52D58A;border-radius:99px;padding:6px 14px}
         .xo-tag svg{width:14px;height:14px}
@@ -266,7 +266,8 @@
       <!-- a Meta visitor (fbclid now, or from this browser in the last 7 days) never sees the regular hero first: it waits for the check -->
       <script>(function(){try{var q=new URLSearchParams(location.search),f=q.get("fbclid")||"";
         if(!/^[\w-]{20,500}$/.test(f)){var s=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};if(s.f&&Date.now()-s.t<7*864e5)f=s.f;}
-        if((/^[\w-]{20,500}$/.test(f)||q.get("preview_offer")==="1")&&!window.SRF_WA)document.documentElement.classList.add("xo-wait");
+        var mu=/^(fb|ig|facebook|instagram|meta|an|msg)$/i.test(q.get("utm_source")||""),mb=/facebookexternalhit|facebot|meta-external(agent|fetcher)|facebookcatalog/i.test(navigator.userAgent);
+        if((/^[\w-]{20,500}$/.test(f)||q.get("preview_offer")==="1"||mu||mb)&&!window.SRF_WA)document.documentElement.classList.add("xo-wait");
         setTimeout(function(){document.documentElement.classList.remove("xo-wait");},3000);   // never leave the page blank
       }catch(e){}})();</script>
       <span class="xo-tag"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7.3L12 17.8 5.7 21.5l1.7-7.3L2 9.5l7.1-.6z"/></svg>Exclusive offer for you</span>
@@ -281,7 +282,7 @@
       </div>
 
       <div class="ask" id="ask">
-        <div class="xo" id="xo"><div class="xo-row"><span>Insurance you get today</span><b>$150/mo</b></div><div class="xo-row you"><span>What you get from us</span><b><s>$150</s> <em>$90&ndash;$105/mo</em></b></div><p class="xo-eg">Example only &middot; price depends on your answers</p></div>
+        <div class="xo" id="xo"><div class="xo-row"><span>Insurance you get today</span><b>$189/mo</b></div><div class="xo-row you"><span>What you get from us</span><b><s>$189</s> <em>$59/mo</em></b></div><p class="xo-eg">Example: regular savings + your extra 30&ndash;40%. Price depends on your answers.</p></div>
         <span class="step">Only 1 question here</span>
         <h2>Tap your age to see your rates</h2>
         <p class="hint">See if you can pay less in your area.</p>
@@ -391,7 +392,13 @@
     var q=new URLSearchParams(location.search),preview=q.get("preview_offer")==="1",root=document.documentElement;
     var f=q.get("fbclid")||"";
     if(!/^[\w-]{20,500}$/.test(f)){try{var s=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};if(s.f&&Date.now()-s.t<7*864e5)f=s.f;}catch(e){}}
-    if(window.SRF_WA||(!preview&&!/^[\w-]{20,500}$/.test(f))){root.classList.remove("xo-wait");return;}
+    /* who gets the offer: a Meta ad click (fbclid, now or kept 7 days), a link with our Meta ad tags (utm_source fb/ig/...),
+       or Meta's own bots. Owner, 2026-12-03: "show the Meta bot the same page so it doesn't ban": Meta's crawler and ad
+       reviewers (often outside the US, often without a click id, always with the ad's tags) must see what ad clickers see,
+       or it reads as cloaking. The US location only names the state now; it no longer hides the offer. */
+    var metaUtm=/^(fb|ig|facebook|instagram|meta|an|msg)$/i.test(q.get("utm_source")||"");
+    var metaBot=/facebookexternalhit|facebot|meta-external(agent|fetcher)|facebookcatalog/i.test(navigator.userAgent);
+    if(window.SRF_WA||!(preview||metaUtm||metaBot||/^[\w-]{20,500}$/.test(f))){root.classList.remove("xo-wait");return;}
     /* the US time zones each state lies in: the state is named only when the visitor's own phone time zone is one of them */
     var TZ={Eastern:"CT DE DC GA ME MD MA NH NJ NY NC OH PA RI SC VT VA WV FL IN KY MI TN",Central:"AL AR IL IA LA MN MS MO OK WI TX KS NE ND SD FL IN KY MI TN",
       Mountain:"AZ CO MT NM UT WY ID OR NV TX KS NE ND SD",Pacific:"CA WA NV OR ID",Alaska:"AK",Hawaii:"HI"};
@@ -415,7 +422,7 @@
     var day=now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
     var BIG='extra savings of <span style="white-space:nowrap">30&ndash;40%</span>';
     var played=false;try{played=sessionStorage.getItem("srf_xo_played")==="1";}catch(e){}
-    var quiet=played||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+    var quiet=played||metaBot||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
 
     /* 1. LOAD FIRST, THEN SHOW (owner, 2026-12-03: "load all data and then show the offer"). A Meta visitor never sees the
        regular page first: the hero waits (html.xo-wait, set while the page loads) and goes straight into the live check:
@@ -461,7 +468,6 @@
     var t0=Date.now(),answered=false;
     function result(state){
       if(answered)return;answered=true;
-      if(!state){regular();return;}
       var ipState=typeof state==="string"&&AB[state]?state:"";
       var place=ipState&&zone&&(" "+TZ[zone.split(" ")[0]]+" ").indexOf(" "+AB[ipState]+" ")>=0?ipState:"";
       if(quiet){reveal(place);return;}
@@ -473,7 +479,7 @@
     if(!quiet)checking();
     if(preview)result(q.get("st")||true);
     else{
-      setTimeout(function(){result(false);},2500);   // no answer in time: the regular page (only US visitors get the offer)
+      setTimeout(function(){result(false);},2500);   // no answer in time: the offer without a state name
       try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(j){result(j&&j.state?String(j.state):false);}).catch(function(){result(false);});}catch(e){result(false);}
     }
   })();</script>

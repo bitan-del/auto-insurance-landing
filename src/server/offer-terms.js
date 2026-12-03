@@ -29,7 +29,7 @@ The discount is given by our comparison partner, Compare.com, not by SmartRateFi
 ## Your discount depends on your answers
 - Your savings are worked out from the answers you give on Compare.com's form.
 - The extra 30–40% is only given when you fill in the whole form and answer every question.
-- The prices shown on our page ($150/mo, $90–$105/mo) are examples only. Your price depends on your answers.
+- The prices shown on our page ($189/mo down to $59/mo) are an example only: the regular savings from comparing, plus the extra 30–40%. Your price depends on your answers.
 
 ## No obligation
 Seeing your offer is free. Even with the discount, if you don't like the offer, you don't have to take it.
