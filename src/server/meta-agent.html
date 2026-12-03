@@ -70,7 +70,8 @@
       <label>Total daily budget cap (₹/day, needed for autonomous)<input id="cap" type="number" min="0" step="100"></label>
       <label>Largest budget change at a time (%)<input id="stepPct" type="number" min="5" max="50"></label>
       <label>Form-fill goal<input id="goal" type="number" min="1"></label>
-      <label>Count from (goal start)<input id="goalStart" type="date"></label>
+      <label>Goal is<select id="goalPeriod"><option value="day">per day (US Eastern)</option><option value="total">in total, from a date</option></select></label>
+      <label id="gsWrap">Count from (goal start)<input id="goalStart" type="date"></label>
       <label>Run every (hours)<input id="intervalH" type="number" min="1" max="24"></label>
       <label>Claude model<input id="model" placeholder="claude-opus-5-5"></label>
       <label>Anthropic API key <span id="keyState"></span><input id="apiKey" type="password" placeholder="sk-ant-… (leave blank to keep)" autocomplete="off"></label>
@@ -108,9 +109,11 @@ function render(){
   var s=S.settings,p=S.progress;
   $("mode").innerHTML=MODES.map(function(m){return '<button class="'+(s.mode===m[0]?"on "+m[0]:"")+'" onclick="setMode(\''+m[0]+'\')">'+m[1]+'</button>';}).join("");
   $("next").textContent=S.busy?"Running…":s.mode==="off"?"Off: no scheduled runs":"Next scheduled run "+ist(S.nextRunAt);
-  $("fills").textContent=p.fills; $("goalTxt").textContent=" of "+p.goal+" form fills · $"+Math.round(p.payout)+" earned";
-  $("barFill").style.width=Math.min(100,p.fills/p.goal*100)+"%"; $("since").textContent="Since "+ist(p.since);
-  $("goalNote").textContent="Partner sales from Meta ads (rejected and test sales left out).";
+  var day=p.period==="day";
+  $("fills").textContent=p.fills; $("goalTxt").textContent=" of "+p.goal+" form fills "+(day?"today":"so far")+" · $"+Math.round(p.payout)+" earned";
+  $("barFill").style.width=Math.min(100,p.fills/p.goal*100)+"%"; $("since").textContent=day?"US day "+p.today+" (from "+ist(p.since)+")":"Since "+ist(p.since);
+  $("goalNote").textContent="Last 7 US days: "+(p.last7Days||[]).map(function(d){return d.day.slice(5)+" "+d.fills;}).join(" · ")+". Partner sales from Meta ads (rejected and test sales left out).";
+  $("goalPeriod").value=p.period; $("gsWrap").style.display=day?"none":"";
   $("cap").value=s.cap||""; $("stepPct").value=s.stepPct; $("goal").value=s.goal; $("intervalH").value=s.intervalH; $("model").value=s.model;
   $("goalStart").value=s.goalStart?s.goalStart.slice(0,10):""; $("keyState").innerHTML=s.keySet?'<span class="pill ok">set</span>':'<span class="pill bad">missing</span>';
   var last=S.runs[0];
@@ -127,7 +130,7 @@ async function decide(run,i,w){
   try{ S=await api("agent/decide",{run:run,i:i,what:w,confirm:true}); render(); say(w==="apply"?"Applied.":w==="undo"?"Undone.":"Dismissed."); }catch(e){ say(esc(e.message),"bad"); } }
 $("runNow").onclick=async function(){ var b=this; b.disabled=true; b.textContent="Running… (up to a minute)";
   try{ S=await api("agent/run",{}); render(); say("Run finished."); }catch(e){ say(esc(e.message),"bad"); load(); } b.disabled=false; b.textContent="Run now"; };
-$("save").onclick=async function(){ var b={cap:$("cap").value||0,stepPct:$("stepPct").value,goal:$("goal").value,intervalH:$("intervalH").value,model:$("model").value||"claude-opus-5-5",goalStart:$("goalStart").value};
+$("save").onclick=async function(){ var b={cap:$("cap").value||0,stepPct:$("stepPct").value,goal:$("goal").value,goalPeriod:$("goalPeriod").value,intervalH:$("intervalH").value,model:$("model").value||"claude-opus-5-5",goalStart:$("goalStart").value};
   if($("apiKey").value) b.apiKey=$("apiKey").value;
   try{ S=await api("agent/settings",b); $("apiKey").value=""; render(); say("Saved."); }catch(e){ say(esc(e.message),"bad"); } };
 load(); setInterval(function(){ if(S&&S.busy) load(); },15000);

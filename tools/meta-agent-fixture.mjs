@@ -95,7 +95,8 @@ await t("page and API need the admin login", async () => {
 });
 await t("starts off; no key, no cap", async () => {
   const s = await get("/api/admin/meta/agent"); assert.ok(s.ok, s.error);
-  assert.equal(s.settings.mode, "off"); assert.equal(s.settings.keySet, false); assert.equal(s.settings.cap, 0); assert.equal(s.settings.goal, 100); assert.equal(s.settings.model, "claude-opus-5-5");
+  assert.equal(s.settings.mode, "off"); assert.equal(s.settings.keySet, false); assert.equal(s.settings.cap, 0); assert.equal(s.settings.goal, 100); assert.equal(s.settings.goalPeriod, "day"); assert.equal(s.settings.model, "claude-opus-5-5");
+  assert.equal(s.progress.period, "day"); assert.equal(s.progress.last7Days.length, 7);
 });
 await t("suggest needs the key; autonomous needs a budget cap; a bad key is refused", async () => {
   let r = await post("/api/admin/meta/agent/settings", { mode: "suggest" }); assert.equal(r.ok, false); assert.match(r.error, /API key/);
@@ -123,7 +124,7 @@ await t("suggest: Claude gets the account; every action is checked; nothing chan
   assert.equal(run.tasks[0].title, "Ask Spunkstats for a direct link");
   assert.equal(posts.length, 0, "suggest mode changes nothing");
   const a = asks.pop(); assert.equal(a.body.model, "claude-opus-5-5"); assert.equal(a.headers["x-api-key"], "sk-ant-test-0123456789abcdef"); assert.equal(a.headers["anthropic-version"], "2023-06-01");
-  const u = JSON.parse(a.body.messages[0].content); assert.equal(u.goal.formFills, 100);
+  const u = JSON.parse(a.body.messages[0].content); assert.equal(u.goal.formFillsPerDay, 100); assert.equal(u.goal.dayIs, "US Eastern");
   assert.ok(u.account.campaigns.some((c) => c.name === "EmailList_Checkout" && c.adsets[0].ads.length === 2), "campaigns, ad sets and ads");
   assert.equal(u.limits.runningDailyBudgetINR, 1500, "₹1,000 campaign + ₹500 ad set");
   assert.match(a.body.system, /JSON only/);
@@ -166,7 +167,13 @@ await t("progress counts Meta-ad partner sales since the goal started", async ()
   d.prepare("INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id, utm_source, utm_campaign, utm_content) VALUES ('oc1', ?, 'compare', 'auto', 'cc1', 'nh1', 'fb', '200', '211')").run(now);
   d.prepare("INSERT INTO ins_offer_clicks (id, created_at, offer_id, vertical, click_id, session_id, utm_source, utm_campaign, utm_content) VALUES ('oc2', ?, 'compare', 'auto', 'cc2', 'nh2', 'rdp_test', '200', '211')").run(now);
   for (const [id, cid, st] of [["x1", "cc1", "approved"], ["x2", "cc2", "approved"]]) d.prepare("INSERT INTO ins_conversions (id, at, dedupe, click_id, status, payout, currency) VALUES (?, ?, ?, ?, ?, 22, 'USD')").run(id, now, "spk:" + id, cid, st);
-  const s = await get("/api/admin/meta/agent"); assert.equal(s.progress.fills, 1, "the test sale is left out"); assert.equal(s.progress.payout, 22);
+  let s = await get("/api/admin/meta/agent"); assert.equal(s.progress.fills, 1, "the test sale is left out"); assert.equal(s.progress.payout, 22);
+  assert.equal(s.progress.last7Days.at(-1).fills, 1, "today's count in the 7-day list");
+  d.prepare("UPDATE ins_conversions SET at = ? WHERE id = 'x1'").run(new Date(Date.now() - 2 * 86400000).toISOString());
+  s = await get("/api/admin/meta/agent"); assert.equal(s.progress.fills, 0, "a sale two days ago isn't today's");
+  const r = await post("/api/admin/meta/agent/settings", { goalPeriod: "total", goalStart: new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10) }); assert.ok(r.ok, r.error);
+  assert.equal(r.progress.period, "total"); assert.equal(r.progress.fills, 1);
+  await post("/api/admin/meta/agent/settings", { goalPeriod: "day" });
 });
 await t("off: no runs from the timer; Claude errors are shown, not thrown away", async () => {
   let r = await post("/api/admin/meta/agent/settings", { mode: "off" }); assert.equal(r.settings.mode, "off"); assert.equal(r.nextRunAt, null);

@@ -32,8 +32,11 @@ const r2 = (n) => Math.round(Number(n || 0) * 100) / 100;
 
 const SYSTEM = `You are the autopilot for a small Meta (Facebook/Instagram) ad account. The account sends US car-insurance
 shoppers (mostly 65+) to a landing page; a tap goes to a partner (Compare.com via Spunkstats) and a finished partner form is a
-"form fill" (a sale) that pays about $22. Spend is in Indian rupees (INR), without GST. The goal: reach the form-fill target at
-a cost per form fill under the payout (break-even is given). You decide what to change in the campaigns.
+"form fill" (a sale) that pays about $22. Spend is in Indian rupees (INR), without GST. The goal: reach the form-fill target
+(usually per US Eastern day) at a cost per form fill under the payout (break-even is given). Scale toward the target only
+while the cost per form fill stays under break-even: more spend at a loss is not progress. If the target is far above what
+the account can reach profitably now, say so in the summary and say what would have to be true (budget, audiences,
+creatives) to get there. You decide what to change in the campaigns.
 
 What you can change (and only this): pause or start a campaign, ad set or ad; set a new daily budget on a campaign or ad set
 that already has a daily budget. The server enforces limits you must plan around: daily budget changes of at most the
@@ -62,7 +65,7 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
   function settings() {
     const mode = MODES.has(getSetting("agent_mode")) ? getSetting("agent_mode") : "off";
     return {
-      mode, goal: num("agent_goal", 100), goalStart: getSetting("agent_goal_start") || "", cap: num("agent_budget_cap", 0),
+      mode, goal: num("agent_goal", 100), goalPeriod: getSetting("agent_goal_period") === "total" ? "total" : "day", goalStart: getSetting("agent_goal_start") || "", cap: num("agent_budget_cap", 0),
       stepPct: Math.min(50, num("agent_step_pct", 25)), intervalH: Math.max(1, Math.min(24, num("agent_interval_h", 3))),
       model: getSetting("agent_model") || "claude-opus-5-5", keySet: !!(getSetting("anthropic_api_key") || process.env.ANTHROPIC_API_KEY),
     };
@@ -71,6 +74,7 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
     const s = settings();
     if (b.cap !== undefined) { const c = Number(b.cap); if (!(c >= 0)) throw new Error("Budget cap must be a number."); setSetting("agent_budget_cap", String(Math.round(c))); }
     if (b.goal !== undefined) { const g = Math.round(Number(b.goal)); if (!(g >= 1 && g <= 100000)) throw new Error("Goal must be 1 or more."); setSetting("agent_goal", String(g)); }
+    if (b.goalPeriod !== undefined) { if (!["day", "total"].includes(b.goalPeriod)) throw new Error("Goal is per day or in total."); setSetting("agent_goal_period", b.goalPeriod); }
     if (b.goalStart !== undefined) { if (b.goalStart && isNaN(Date.parse(b.goalStart))) throw new Error("Bad goal start date."); setSetting("agent_goal_start", b.goalStart ? new Date(b.goalStart).toISOString() : ""); }
     if (b.stepPct !== undefined) { const p = Number(b.stepPct); if (!(p >= 5 && p <= 50)) throw new Error("Step must be 5–50 %."); setSetting("agent_step_pct", String(p)); }
     if (b.intervalH !== undefined) { const h = Number(b.intervalH); if (!(h >= 1 && h <= 24)) throw new Error("Interval must be 1–24 hours."); setSetting("agent_interval_h", String(h)); }
@@ -88,14 +92,26 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
     return settings();
   }
 
-  // form fills since the goal started: partner sales (not rejected, not our tests) from a Meta ad
+  /* form fills: partner sales (not rejected, not our tests) from a Meta ad. The goal is per day by default (owner,
+     2026-12-03: "100 sales is for a day"), a US Eastern day like the Home page; "total" counts from the goal start. */
+  const etDay = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+  function etMidnight(day) {   // the instant a US Eastern day starts (04:00 or 05:00 UTC)
+    for (const off of [4, 5]) { const t = Date.parse(day + "T0" + off + ":00:00Z"); if (etDay(t) === day && etDay(t - 1) !== day) return t; }
+    return Date.parse(day + "T05:00:00Z");
+  }
   function progress(s) {
-    const since = s.goalStart || new Date(Date.now() - 30 * DAY).toISOString();
+    const now = Date.now(), today = etDay(now);
+    const weekAgo = etMidnight(etDay(now - 6 * DAY));
+    const since = s.goalPeriod === "day" ? etMidnight(today) : Date.parse(s.goalStart || new Date(now - 30 * DAY).toISOString());
     let rows = [];
     try { rows = db.prepare(`SELECT x.at, x.payout, MAX(c.utm_content) ad, MAX(c.utm_source) src FROM ins_conversions x
-        JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> '' WHERE x.status <> 'rejected' AND x.at >= ? GROUP BY x.id`).all(since); } catch {}
+        JOIN ins_offer_clicks c ON c.click_id = x.click_id AND x.click_id <> '' WHERE x.status <> 'rejected' AND x.at >= ? GROUP BY x.id`).all(new Date(Math.min(since, weekAgo)).toISOString()); } catch {}
     rows = rows.filter((r) => isId(r.ad) && !/test$/i.test(String(r.src || "")));
-    return { since, fills: rows.length, payout: r2(rows.reduce((a, r) => a + Number(r.payout || 0), 0)), goal: s.goal };
+    const inGoal = rows.filter((r) => Date.parse(r.at) >= since);
+    const byDay = {}; for (let i = 6; i >= 0; i--) byDay[etDay(now - i * DAY)] = 0;
+    for (const r of rows) { const d = etDay(Date.parse(r.at)); if (d in byDay) byDay[d]++; }
+    return { period: s.goalPeriod, since: new Date(since).toISOString(), today, fills: inGoal.length, payout: r2(inGoal.reduce((a, r) => a + Number(r.payout || 0), 0)), goal: s.goal,
+      last7Days: Object.entries(byDay).map(([day, n]) => ({ day, fills: n })) };
   }
 
   // the account as Claude sees it: every campaign, its ad sets and ads, last 7 days and today
@@ -209,7 +225,9 @@ export function createMetaAgent({ db, getSetting, setSetting, list, act, account
       const fx = Number(getSetting("usd_inr_live") ? (JSON.parse(getSetting("usd_inr_live")).rate || 93) : 93) || 93;
       const recent = db.prepare("SELECT at, actions, summary FROM agent_runs WHERE ok = 1 ORDER BY at DESC LIMIT 5").all()
         .map((r) => ({ at: r.at, summary: clip(r.summary, 400), actions: (JSON.parse(r.actions || "[]")).map((x) => ({ type: x.type, name: x.name, budget: x.new_daily_budget, status: x.status, reason: clip(x.reason, 160) })) }));
-      const user = JSON.stringify({ now: at, goal: { formFills: p.goal, sinceUTC: p.since, soFar: p.fills, payoutUSD: p.payout },
+      const user = JSON.stringify({ now: at, goal: p.period === "day"
+          ? { formFillsPerDay: p.goal, dayIs: "US Eastern", todaySoFar: p.fills, todayStartedUTC: p.since, last7DaysFormFills: p.last7Days, payoutTodayUSD: p.payout }
+          : { formFillsTotal: p.goal, sinceUTC: p.since, soFar: p.fills, payoutUSD: p.payout, last7DaysFormFills: p.last7Days },
         money: { payoutPerFormFillUSD: 22, inrPerUsd: fx, breakEvenCostPerFormFillINR: Math.round(22 * fx) },
         limits: { totalDailyBudgetCapINR: s.cap || "not set (suggest only)", runningDailyBudgetINR: runningBudget(snap), maxBudgetStepPct: s.stepPct, maxActionsPerRun: 5 },
         lastRuns: recent, account: snap });
