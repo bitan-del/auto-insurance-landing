@@ -19,7 +19,10 @@
     var L=null,opt=navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);
     function hint(h){try{var l=document.createElement("link");l.rel="preconnect";l.href="https://"+h;document.head.appendChild(l);}catch(e){}}
     var WA=true;   // WhatsApp visitors get the WhatsApp shortlink (b); others the Facebook one (a)
-    try{fetch("/api/landing-offer"+(WA?"?ch=wa":"")).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;window.SRF_LINK=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
+    /* test / team visitors (owner, 2026-12-04): the server answers quiet:true for them (offers.js quietFor), and then
+       the tap sends Meta nothing: no InitiateCheckout from the pixel, no Meta ids on the partner link */
+    function srfQ(p){var a=[];try{var s=localStorage.getItem("nh_sid")||localStorage.getItem("nh_sid_p")||"",t=new URLSearchParams(location.search).get("utm_source")||"";if(/^[\w-]{1,80}$/.test(s))a.push("sid="+s);if(t)a.push("src="+encodeURIComponent(t.slice(0,120)));}catch(e){}return a.length?p+(p.indexOf("?")<0?"?":"&")+a.join("&"):p;}
+    try{fetch(srfQ("/api/landing-offer"+(WA?"?ch=wa":""))).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;window.SRF_LINK=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
     function ck(n){var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+n+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}
     // the ad click this browser landed with (fbclid) and when, kept 7 days so a later page or a fast tap can still send fbc
     var FB={f:"",t:0};try{var fq=new URLSearchParams(location.search).get("fbclid"),fs=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};
@@ -33,7 +36,7 @@
       var u=L.url;
       if(!L.internal){   // a holding page on this site (admin Partner links) gets no partner tracking
         try{var cidv=params.get("cid");if(cidv){var y=new URL(u);y.searchParams.set("s1",cidv);y.searchParams.set("sub1",cidv);y.searchParams.set("subid",cidv);u=y.toString();}}catch(e){}   // our click id for the network's conversion postback
-        if(!opt){try{var x=new URL(u),fbp=ck("_fbp"),fbc=ck("_fbc");
+        if(!opt&&!L.quiet){try{var x=new URL(u),fbp=ck("_fbp"),fbc=ck("_fbc");
           /* fbc even before Meta's script has set its cookie (owner, 2026-12-02): built from the ad's fbclid the way
              Meta builds it, fb.1.<when they landed>.<fbclid>, so a fast tap still carries the ad click to the partner */
           if(!/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc)){var f=params.get("fbclid")||FB.f;if(/^[\w-]{8,500}$/.test(f||""))fbc="fb.1."+(f===FB.f&&FB.t?FB.t:Date.now())+"."+f;}
@@ -197,7 +200,7 @@
       b.disabled=true;b.firstChild.nodeValue="Opening your rates… ";
       var u=new URLSearchParams({from:"whatsapp",cid:cid,eid:ic.eid,sid:window.NH_SID||"",utm_source:q.get("utm_source")||"whatsapp"});
       KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
-      try{if(ic.first&&window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&window.SRF_LINK.internal))fbq("track","InitiateCheckout",{content_name:"whatsapp_quotes_clickout"},{eventID:ic.eid});}catch(e){}
+      try{if(ic.first&&window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&(window.SRF_LINK.internal||window.SRF_LINK.quiet)))fbq("track","InitiateCheckout",{content_name:"whatsapp_quotes_clickout"},{eventID:ic.eid});}catch(e){}
       window.SRF_GO(u);
     });
     window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});

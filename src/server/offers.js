@@ -80,15 +80,70 @@ function sendLock(res) {
 const clip = (v, n = 120) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, n);
 const safeId = (v) => (/^[A-Za-z0-9_-]{1,80}$/.test(String(v || "")) ? String(v) : "");
 
+/* Test and team taps never reach Meta (owner, 2026-12-04, after a proxy trial sent Meta 6 checkouts: "Yes, block them").
+   A visitor is "quiet" when any of these hold (quietFor gives the reason, "" = a real visitor):
+     · a test tag: utm_source ending in "test" (test, fb_test, rdp_test, claude_test ...), on the page or the visit's first touch;
+     · the team: the visit was first seen outside the US (the admin panels already file those visits as team);
+     · the IP right now is outside the US, or is a datacenter / VPN / hosting IP: ip-api's hosting or proxy flag, or a
+       hosting company's name, unless ip-api says mobile carrier or the name is a US home / phone network. ip-api calls
+       some Verizon Business and Spectrum ranges "hosting" (a real Nov 20 iPhone sale among them), hence that list.
+   Checked 2026-12-04 on every sale so far: no real US buyer is quiet; the Delhi team sale, Meta's own crawler taps
+   (2a03:2880::) and the trial's Datacamp / M247 IPs are.
+   Quiet: the page's /api/landing-offer answer says quiet:true, so the page skips its browser InitiateCheckout and the
+   Meta ids on the partner link, and /go/compare sends no server InitiateCheckout (capi_status 'test').
+   A lookup that fails or is slow counts as NOT quiet, so a real buyer is never held back by it.
+   QUIET_HOSTING_RE is server.js's HOSTING_RE (classifyIp); keep the two in sync. */
+const QUIET_HOSTING_RE = /\b(amazon|aws|ec2|google cloud|google llc|googleusercontent|gcp|microsoft|azure|digital\s?ocean|ovh|hetzner|linode|akamai|cloudflare|oracle|alibaba|aliyun|tencent|contabo|vultr|leaseweb|m247|choopa|datacamp|hostinger|godaddy|namecheap|scaleway|upcloud|kamatera|fastly|colo(?:cation)?|hosting|data\s?cent(?:er|re)|server farm|\bcdn\b|\bvpn\b|proxy|gigenet|psychz|quadranet|nforce)\b/i;
+const US_HOME_NET_RE = /\b(verizon|cellco|at&t|t-mobile|tmobile|sprint|comcast|xfinity|charter|spectrum|cox|centurylink|lumen|brightspeed|frontier|cablevision|optimum|altice|suddenlink|windstream|kinetic|mediacom|cable one|sparklight|wideopenwest|wow|rcn|astound|grande|c spire|us cellular|boost|dish wireless|consolidated communications|ziply|tds telecom|google fiber|earthlink|starlink|spacex|hughes|viasat|metronet|armstrong|midco|breezeline|penteledata|shentel|fiber|fibre|broadband|cable|telephone|telecom|wireless|mobile|cellular)\b/i;
+const quietIps = new Map(), quietIpsInflight = new Map();
+const isLocalAddr = (c) => !c || c === "127.0.0.1" || c.startsWith("::1") || c.startsWith("192.168.") || c.startsWith("10.") ||
+  /^172\.(1[6-9]|2\d|3[01])\./.test(c) || c.startsWith("169.254.") || /^f[cd]/i.test(c);
+// one ip-api lookup per IP (cached 6 h; ip-api's free tier allows 45 a minute), resolves null when it can't tell
+function quietIp(ip) {
+  const c = String(ip || "").trim().replace(/^::ffff:/i, "").toLowerCase();
+  if (isLocalAddr(c)) return Promise.resolve(null);
+  const hit = quietIps.get(c);
+  if (hit && Date.now() - hit.at < 6 * 3600000) return Promise.resolve(hit);
+  if (quietIpsInflight.has(c)) return quietIpsInflight.get(c);
+  const p = (async () => {
+    const r = await fetch("http://ip-api.com/json/" + encodeURIComponent(c) + "?fields=status,countryCode,isp,org,mobile,proxy,hosting", { signal: AbortSignal.timeout(4000) });
+    const j = await r.json().catch(() => ({}));
+    if (!(j && j.status === "success")) return null;
+    const name = ((j.isp || "") + " " + (j.org || "")).trim();
+    const flagged = !!j.hosting || !!j.proxy || QUIET_HOSTING_RE.test(name);
+    const v = { at: Date.now(), country: String(j.countryCode || ""), dc: flagged && !j.mobile && !US_HOME_NET_RE.test(name), name };
+    if (quietIps.size >= 5000) quietIps.clear();
+    quietIps.set(c, v);
+    return v;
+  })().catch(() => null).finally(() => quietIpsInflight.delete(c));
+  quietIpsInflight.set(c, p);
+  return p;
+}
+// whichever comes first: the answer or "" (not quiet) after ms; the lookup keeps going and fills the cache
+const quietWithin = (p, ms) => Promise.race([p.catch(() => ""), new Promise((r) => setTimeout(() => r(""), ms))]);
+
 export function createOffers({ db, isAuthed, send, config = {}, getSetting = () => "", setSetting = () => {} }) {
   db.exec(`CREATE TABLE IF NOT EXISTS ins_offer_clicks (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, offer_id TEXT, vertical TEXT, click_id TEXT, session_id TEXT,
     utm_source TEXT, utm_campaign TEXT, utm_content TEXT, ip TEXT, ua TEXT)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_insoffer_at ON ins_offer_clicks(created_at)");
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN detail TEXT"); } catch {}
+  // test / team visitor (see QUIET_HOSTING_RE above): the reason, or "" for a real visitor
+  let qVisitOf = null;
+  async function quietFor(ip, sid, utm) {
+    if (/test$/i.test(String(utm || "").trim())) return "test tag " + String(utm).trim();
+    let v = null;
+    try { if (sid) { qVisitOf = qVisitOf || db.prepare("SELECT geo_country, utm_source FROM visits WHERE session_id = ?"); v = qVisitOf.get(sid) || null; } } catch {}
+    if (v && /test$/i.test(String(v.utm_source || "").trim())) return "test tag " + String(v.utm_source).trim();
+    if (v && v.geo_country && v.geo_country !== "United States") return "team (first seen in " + v.geo_country + ")";
+    const c = await quietIp(ip);
+    if (c && c.country && c.country !== "US") return "outside the US (" + c.country + ")";
+    if (c && c.dc) return "datacenter / VPN IP (" + c.name + ")";
+    return "";
+  }
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN source TEXT"); } catch {}
   // landing-page clicks also go to Meta server-side (Conversions API "InitiateCheckout", formerly the custom OfferClick; same event id as the browser pixel,
-  // so Meta counts it once); capi_status = sent | failed | skipped | internal | repeat (a second tap in the same visit:
+  // so Meta counts it once); capi_status = sent | failed | skipped | internal | test (test / team visitor, quietFor) | repeat (a second tap in the same visit:
   // nothing sent, Meta already has that checkout), so the admin can see what Meta received
   try { db.exec("ALTER TABLE ins_offer_clicks ADD COLUMN capi_status TEXT"); } catch {}
   // which Spunkstats shortlink the click went out on: "a" (Facebook / Meta) or "b" (WhatsApp)
@@ -496,11 +551,14 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
     /* The landing pages fetch this on load, then send the visitor straight to the partner link on tap (no stop
        at /go/compare) and pre-open connections to the hosts that link redirects through. */
     if (method === "GET" && path === "/api/landing-offer") {
-      const lp = new URL(url, "http://x").searchParams.get("lp"), o = offerForPage(lp);
+      const sp = new URL(url, "http://x").searchParams;
+      const lp = sp.get("lp"), o = offerForPage(lp);
       const ok = o && /^https:\/\//.test(o.url) && !isLockedOut(req);
-      const pick = ok ? linkFor(o, isWaQ(new URL(url, "http://x").searchParams)) : null;
+      const pick = ok ? linkFor(o, isWaQ(sp)) : null;
+      // a test / team visitor (quietFor): the page sends Meta nothing on the tap. The page sends its sid and its utm_source as src.
+      const quiet = ok && !isOwnSite(pick.url) ? await quietWithin(quietFor(ip, safeId(sp.get("sid")), clip(sp.get("src"))), 1200) : "";
       send(res, 200, ok ? { url: withPageTag(pick.url, lp), link: PAGE_TAG[lp] || pick.link, warm: Array.isArray(o.warm) ? o.warm : [],
-        ...(isOwnSite(pick.url) ? { internal: true } : {}) } : { url: "" }, { "Cache-Control": "private, no-store" });
+        ...(isOwnSite(pick.url) ? { internal: true } : {}), ...(quiet ? { quiet: true } : {}) } : { url: "" }, { "Cache-Control": "private, no-store" });
       return true;
     }
     // GET: the redirect (fallback when the page couldn't load the link). POST ?beacon=1: record only (sendBeacon on tap).
@@ -510,6 +568,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
       if (!o || !/^https:\/\//.test(o.url)) { res.writeHead(302, { Location: new URL(url, "http://x").searchParams.get("lp") === "/compare-car-rates" ? "/" : "/auto-insurance" }); res.end(); return true; }
       const q = new URL(url, "http://x").searchParams;
       const age = ["18-34", "35-44", "45-54", "55-64", "65+"].includes(q.get("age")) ? q.get("age") : "";
+      let quiet = "";
       try {
         qClick.run({ id: "oc_" + crypto.randomBytes(9).toString("base64url"), created_at: new Date().toISOString(),
           offer_id: o.id, vertical: o.vertical, click_id: safeId(q.get("cid")), session_id: safeId(q.get("sid")),
@@ -540,9 +599,12 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         const eid = safeId(q.get("eid")) || cid;
         let repeat = false;
         if (cid && eid !== cid) { try { repeat = !!db.prepare("SELECT 1 FROM ins_offer_clicks WHERE click_id = ? LIMIT 1").get(eid); } catch {} }
+        // test / team visitor: usually known already from the page's /api/landing-offer call (cached per IP)
+        if (cid) quiet = await quietWithin(quietFor(ip, safeId(q.get("sid")), clip(q.get("utm_source"))), 1500);
         if (cid) {
           const mark = (st) => { try { db.prepare("UPDATE ins_offer_clicks SET capi_status = ? WHERE click_id = ? AND offer_id = ?").run(st, cid, o.id); } catch {} };
           if (isOwnSite(linkFor(o, isWaQ(q)).url)) mark("internal");   // holding page on this site: no partner click for Meta
+          else if (quiet) { mark("test"); console.log("[offers] test tap, nothing sent to Meta:", cid, quiet); }   // test / team visitor
           else if (repeat) mark("repeat");   // same visitor tapped again: Meta already has this checkout
           else if (isOptedOut(req)) mark("skipped");   // Global Privacy Control: nothing goes to Meta
           else {
@@ -557,7 +619,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
         }
       } catch (e) { console.error("[offers] compare click record failed:", e.message); }
       if (method === "POST" || q.get("beacon") === "1") { res.writeHead(204, { "Cache-Control": "no-store" }); res.end(); return true; }
-      const dest = withClickId(withMetaIds(withPageTag(linkFor(o, isWaQ(q)).url, q.get("lp")), req, clip(q.get("fbclid"), 500)), safeId(q.get("cid")));
+      const plain = withPageTag(linkFor(o, isWaQ(q)).url, q.get("lp"));
+      const dest = withClickId(quiet ? plain : withMetaIds(plain, req, clip(q.get("fbclid"), 500)), safeId(q.get("cid")));   // a test tap carries no Meta ids
       if (safeId(q.get("cid")) && /^https:/.test(dest)) { try { const du = new URL(dest);
         db.prepare("UPDATE ins_offer_clicks SET partner_link_sent = ?, fbp = CASE WHEN ? <> '' THEN ? ELSE fbp END, fbc = CASE WHEN ? <> '' THEN ? ELSE fbc END WHERE click_id = ? AND offer_id = ?")
           .run(dest, clip(du.searchParams.get("fbp"), 200), clip(du.searchParams.get("fbp"), 200), clip(du.searchParams.get("fbc"), 700), clip(du.searchParams.get("fbc"), 700), safeId(q.get("cid")), o.id); } catch {} }
