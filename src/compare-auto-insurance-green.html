@@ -41,7 +41,7 @@
     /* test / team visitors (owner, 2026-12-04): the server answers quiet:true for them (offers.js quietFor), and then
        the tap sends Meta nothing: no InitiateCheckout from the pixel, no Meta ids on the partner link */
     function srfQ(p){var a=[];try{var s=localStorage.getItem("nh_sid")||localStorage.getItem("nh_sid_p")||"",t=new URLSearchParams(location.search).get("utm_source")||"";if(/^[\w-]{1,80}$/.test(s))a.push("sid="+s);if(t)a.push("src="+encodeURIComponent(t.slice(0,120)));}catch(e){}return a.length?p+(p.indexOf("?")<0?"?":"&")+a.join("&"):p;}
-    try{fetch(srfQ("/api/landing-offer"+(WA?"?ch=wa":""))).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;window.SRF_LINK=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
+    try{fetch(srfQ("/api/landing-offer?lp=%2Fcompare-auto-insurance-green"+(WA?"&ch=wa":""))).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;window.SRF_LINK=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
     function ck(n){var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+n+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}
     // the ad click this browser landed with (fbclid) and when, kept 7 days so a later page or a fast tap can still send fbc
     var FB={f:"",t:0};try{var fq=new URLSearchParams(location.search).get("fbclid"),fs=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};
@@ -304,7 +304,7 @@
         var age=b.getAttribute("data-age"),cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),ic=icOnce(cid);
         Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(x){x.disabled=true;});
         var s=b.querySelector("span");if(s)s.textContent="Loading your rates…";
-        var u=new URLSearchParams({age:age,cid:cid,eid:ic.eid,sid:window.NH_SID||""});
+        var u=new URLSearchParams({age:age,cid:cid,eid:ic.eid,sid:window.NH_SID||"",lp:"/compare-auto-insurance-green"});
         KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
         try{if(ic.first&&window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&(window.SRF_LINK.internal||window.SRF_LINK.quiet)))fbq("track","InitiateCheckout",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:age},{eventID:ic.eid});}catch(e){}
         window.SRF_GO(u);   // no waiting: the pixel call above is already queued
