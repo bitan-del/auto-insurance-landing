@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Ad landing page: one question (age range) -> /go/compare (server records the click and sends the
+       visitor to our partner link). Kept out of search results. -->
+  <meta name="robots" content="noindex, nofollow">
+  <title>Compare Car Rates in Your Area · SmartRateFind</title>
+  <meta name="description" content="Tap your age range and compare car rates in your area. Free, no obligation.">
+  <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/favicon.svg?v=5">
+  <link rel="apple-touch-icon" href="/assets/brand/favicon-192.png?v=5">
+  <!-- warm up the connections the age buttons use, so the redirect starts at once -->
+  <!-- WhatsApp visitors: links sent in WhatsApp carry ?subid=whatsapp (also sub_id / sub1 / s1 / aff_sub / source, or
+       utm_source=whatsapp). Runs first: adds utm_source=whatsapp (+ utm_medium=chat, utm_campaign=<subid> if missing)
+       to the address so the visit, the partner click, the pixel and the Conversions API all count it as WhatsApp,
+       and switches the page to the chat-style "last step" version (html.wa). -->
+  <script>(function(){try{
+    var q=new URLSearchParams(location.search),sub="",ks=["subid","sub_id","sub1","s1","aff_sub","source"];
+    for(var i=0;i<ks.length;i++){var v=q.get(ks[i]);if(v){sub=v;break;}}
+    var us=(q.get("utm_source")||"").toLowerCase();
+    var wa=/whatsapp/i.test(sub)||/^wa([_-]|$)/i.test(sub)||/whatsapp/.test(us)||us==="wa";
+    if(!wa)return;
+    window.SRF_WA=true;document.documentElement.className+=" wa";
+    if(!/whatsapp/.test(us))q.set("utm_source","whatsapp");
+    if(!q.get("utm_medium"))q.set("utm_medium","chat");
+    if(sub&&!q.get("utm_campaign"))q.set("utm_campaign",sub.slice(0,80));
+    history.replaceState(history.state,"",location.pathname+"?"+q.toString()+location.hash);
+  }catch(e){}})();</script>
+  <link rel="preconnect" href="https://fbt.smartratefind.com"><link rel="dns-prefetch" href="https://fbt.smartratefind.com">
+  <!-- Fast click-out: load the partner link on page load, pre-open connections to every host it redirects
+       through, then on tap record the click in the background (sendBeacon) and go straight to the partner. -->
+  <script>window.SRF_GO=(function(){
+    var L=null,opt=navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);
+    function hint(h){try{var l=document.createElement("link");l.rel="preconnect";l.href="https://"+h;document.head.appendChild(l);}catch(e){}}
+    var WA=!!window.SRF_WA;   // WhatsApp visitors get the WhatsApp shortlink (b); others the Facebook one (a)
+    try{fetch("/api/landing-offer"+(WA?"?ch=wa":"")).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;window.SRF_LINK=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
+    function ck(n){var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+n+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}
+    // the ad click this browser landed with (fbclid) and when, kept 7 days so a later page or a fast tap can still send fbc
+    var FB={f:"",t:0};try{var fq=new URLSearchParams(location.search).get("fbclid"),fs=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};
+      if(fq&&/^[\w-]{8,500}$/.test(fq)&&fq!==fs.f){fs={f:fq,t:Date.now()};localStorage.setItem("srf_fbclid",JSON.stringify(fs));}
+      if(fs.f&&Date.now()-fs.t<7*864e5)FB=fs;}catch(e){}
+    return function(params){
+      if(WA){try{params.set("ch","wa");}catch(e){}}
+      var qs=params.toString();
+      if(/(?:^|;\s*)trg_optout=1/.test(document.cookie)){location.assign("/quotes-unavailable");return;}
+      if(!L){location.assign("/go/compare?"+qs);return;}
+      var u=L.url;
+      if(!L.internal){   // a holding page on this site (admin Partner links) gets no partner tracking
+        try{var cidv=params.get("cid");if(cidv){var y=new URL(u);y.searchParams.set("s1",cidv);y.searchParams.set("sub1",cidv);y.searchParams.set("subid",cidv);u=y.toString();}}catch(e){}   // our click id for the network's conversion postback
+        if(!opt){try{var x=new URL(u),fbp=ck("_fbp"),fbc=ck("_fbc");
+          /* fbc even before Meta's script has set its cookie (owner, 2026-12-02): built from the ad's fbclid the way
+             Meta builds it, fb.1.<when they landed>.<fbclid>, so a fast tap still carries the ad click to the partner */
+          if(!/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc)){var f=params.get("fbclid")||FB.f;if(/^[\w-]{8,500}$/.test(f||""))fbc="fb.1."+(f===FB.f&&FB.t?FB.t:Date.now())+"."+f;}
+          if(/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp))x.searchParams.set("fbp",fbp);
+          if(/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc))x.searchParams.set("fbc",fbc);u=x.toString();}catch(e){}}
+      }
+      // the record of the tap carries the exact link sent to the partner (pl), shown in admin Meta > Deep ledger
+      var bq="/go/compare?beacon=1&"+qs+(L.internal?"":"&pl="+encodeURIComponent(u));
+      var sent=false;try{sent=navigator.sendBeacon&&navigator.sendBeacon(bq);}catch(e){}
+      if(!sent){try{fetch(bq,{method:"POST",keepalive:true}).catch(function(){});}catch(e){}}
+      location.assign(u);
+    };
+  })();</script>
+  <!-- Plus Jakarta Sans from this site (was a Google Fonts stylesheet: it blocked the first paint and needed two more
+       hosts). One variable font file, latin, weights 200-800, preloaded; SIL OFL, /assets/fonts/OFL-plus-jakarta-sans.txt -->
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
+  <style>@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:200 800;font-display:swap;src:url(/assets/fonts/plus-jakarta-sans-latin.woff2?v=1) format("woff2")}</style>
+  <style>
+    /* partner-page palette (owner 2026-11-27: "should look and feel like an extension" of the page the main link lands on):
+       flat navy #0D1E41, green pill buttons #20AB56, light band #F6F8FC */
+    :root{--navy:#0D1E41;--navy-2:#091631;--lav:#52D58A;--lav-d:#178A44;--go:#20AB56;--go-d:#178A44;--ink:#0E2041;--muted:#5A6785;--line:#E3E8F2;--ghost:#F6F8FC}
+    *{box-sizing:border-box}
+    /* WhatsApp version (html.wa): continues the chat, no ad-style price example */
+    html.wa .deal{display:none}
+    .wa-chip{display:none}
+    html.wa .wa-chip{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:7px 14px 7px 8px;border-radius:99px;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.32);color:#E4F5EB;font-weight:700;font-size:13.5px}
+    html.wa .wa-chip i{width:24px;height:24px;border-radius:50%;background:#25D366;display:inline-grid;place-items:center}
+    html.wa .wa-chip svg{width:14px;height:14px}
+    html.wa .date{display:none}
+    html.wa .ask{margin-top:22px}
+
+    html{-webkit-text-size-adjust:100%}
+    body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff;line-height:1.5}
+    a{color:inherit}
+    .wrap{max-width:820px;margin:0 auto;padding:0 20px}
+
+    /* ---------- hero: one column, everything points at the question ---------- */
+    .hero{color:#fff;text-align:center;padding-bottom:40px;background:var(--navy)}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;max-width:1100px;margin:0 auto}
+    .top img{display:block;height:24px;width:auto}
+    .chip{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:7px 14px;font-weight:700;font-size:13.5px;background:rgba(255,255,255,.1);color:#E4F5EB;white-space:nowrap}
+    .chip svg{width:16px;height:16px;color:var(--lav)}
+
+    .date{display:inline-block;margin-top:14px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lav)}
+    h1{margin:8px auto 0;max-width:720px;font-size:clamp(30px,5vw,50px);line-height:1.1;letter-spacing:-.025em;font-weight:800}
+    h1 .old{color:#B9C3DA;text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#FF7A7A}
+    h1 .new{color:var(--lav)}
+
+    .deal{display:inline-flex;align-items:center;gap:14px;margin:22px auto 0;padding:10px 12px 10px 18px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+    .deal .was{font-size:22px;font-weight:800;color:#B9C3DA;text-decoration:line-through;text-decoration-color:#FF7A7A;text-decoration-thickness:2px}
+    .deal svg{width:22px;height:22px;color:var(--lav)}
+    .deal .now{font-size:26px;font-weight:800;color:#fff}.deal .now small{font-size:14px;color:#B9C3DA;font-weight:600}
+    .deal .cut{background:var(--go);color:#fff;border-radius:99px;padding:6px 12px;font-weight:800;font-size:15px}
+
+    /* the question card */
+    .ask{margin:26px auto 0;background:#fff;color:var(--ink);border-radius:26px;padding:24px 22px 18px;box-shadow:0 30px 70px rgba(3,10,30,.45);max-width:760px;text-align:center}
+    .step{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d);background:#E5F6EC;border-radius:99px;padding:5px 12px}
+    .ask h2{margin:10px 0 2px;font-size:clamp(22px,3vw,28px);letter-spacing:-.015em;font-weight:800}
+    .ask .hint{margin:0 0 16px;color:var(--muted);font-size:15px}
+    .ages{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+    .ages button{appearance:none;border:0;cursor:pointer;font:inherit;color:#fff;border-radius:99px;padding:16px 8px 14px;
+      background:var(--go);box-shadow:0 10px 22px -10px rgba(32,171,86,.65);
+      display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s,box-shadow .12s,filter .12s}
+    .ages button b{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.1;white-space:nowrap}
+    .ages button span{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;opacity:.95}
+    .ages button span svg{width:14px;height:14px}
+    .ages button:hover{background:var(--go-d);transform:translateY(-1px)}
+    .ages button:active{transform:scale(.98)}
+    .ages button[disabled]{opacity:.65;cursor:default;transform:none}
+    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0;padding:0;list-style:none;font-size:14px;font-weight:700;color:#33415F}
+    .ticks li{display:inline-flex;align-items:center;gap:6px}
+    .ticks svg{width:18px;height:18px;color:var(--go)}
+    .must{margin:10px 0 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8C96AD}
+
+    /* ---------- below the fold ---------- */
+    .sec{padding:40px 0 8px}.sec:last-of-type{padding-bottom:46px}
+    .sec h2{margin:0 0 16px;text-align:center;font-size:26px;letter-spacing:-.015em}
+    .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+    .card{border:1px solid var(--line);border-radius:20px;padding:18px;background:#fff;text-align:center}
+    .card .ic{width:48px;height:48px;margin:0 auto 10px;border-radius:14px;background:var(--ghost);color:var(--lav-d);display:grid;place-items:center}
+    .card .ic svg{width:26px;height:26px}
+    .card h3{margin:0;font-size:17px;font-weight:800}
+    .card p{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+    .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}
+    .steps div{background:var(--ghost);border-radius:20px;padding:18px;text-align:center}
+    .steps div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;margin:0 auto 10px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800}
+    .steps b{display:block;font-size:16px} .steps span{color:var(--muted);font-size:14.5px}
+
+    .foot{background:var(--navy-2);color:#93A0BE;font-size:13px;padding:28px 0 34px}
+    .foot .wrap{max-width:1100px}
+    .frow{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
+    .foot img{height:20px;width:auto;display:block}
+    .foot nav{display:flex;flex-wrap:wrap;gap:6px 16px}
+    .foot nav a{color:#DCE3F2;text-decoration:none} .foot nav a:hover{text-decoration:underline}
+    .foot p{margin:14px 0 0}
+
+    /* ---------- the companies the partner page shows: a light band like theirs ---------- */
+    .cband{background:var(--ghost);padding:26px 0 28px;text-align:center;overflow:hidden}
+    .cband p{margin:0 0 16px;padding:0 16px;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
+    .cbelt{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+    .crun{display:flex;width:max-content;animation:cbelt 30s linear infinite}
+    .cset{display:flex;align-items:center;gap:34px;padding-right:34px}
+    .cset img{display:block;height:34px;width:auto;max-width:150px;object-fit:contain}
+    .cset img.lm{height:22px} .cset img.nw{height:40px}
+    @keyframes cbelt{to{transform:translateX(-50%)}}
+    @media (min-width:960px){
+      .cband{padding:34px 0 38px}
+      .crun{animation:none;width:auto;justify-content:center} .cset{gap:48px;padding:0;flex-wrap:wrap;justify-content:center;width:100%} .cset[aria-hidden]{display:none}
+      .cbelt{-webkit-mask-image:none;mask-image:none}
+      .cset img{height:38px;max-width:160px} .cset img.lm{height:24px} .cset img.nw{height:44px}
+    }
+    @media (prefers-reduced-motion:reduce){ .crun{animation:none;width:auto;justify-content:center} .cset{flex-wrap:wrap;justify-content:center;padding:0} .cset[aria-hidden]{display:none} .cbelt{-webkit-mask-image:none;mask-image:none} }
+
+    @media (max-width:700px){
+      .wrap{padding:0 16px}
+      .top{padding:14px 0} .top img{height:20px}
+      .date{margin-top:6px;font-size:12px}
+      h1{font-size:28px}
+      .deal{margin-top:16px;gap:10px;padding:8px 8px 8px 14px}
+      .deal .was{font-size:18px} .deal .now{font-size:22px} .deal .cut{font-size:13px;padding:5px 10px}
+      .ask{margin-top:18px;padding:18px 14px 14px;border-radius:22px}
+      .ages{grid-template-columns:1fr 1fr}
+      .ages button:last-child{grid-column:1/-1}
+      .ages button{padding:13px 8px 11px}
+      .ticks{font-size:13px;gap:4px 12px}
+      .cards,.steps{grid-template-columns:1fr}
+    }
+    @media (max-width:400px){ .chip{display:none} }
+  </style>
+  <script>
+    /* Meta events. The partner click is "InitiateCheckout", a Meta standard event (was the custom "OfferClick" until 2026-11-20). Not a Lead: the lead happens on the partner's site.
+       Nothing fires for visitors who opted out (Do Not Sell cookie / Global Privacy Control). */
+    function fbOptedOut(){return navigator.globalPrivacyControl===true||/(?:^|;\s*)trg_optout=1/.test(document.cookie);}
+  </script>
+</head>
+<body>
+  <section class="hero">
+    <!-- the holiday announcement strip (owner, 2026-12-03: "a continuous banner like some sites have, Christmas colours that
+         match the brand, maybe Santa moving on a sledge, remove the cheap star"). Meta offer visitors only; filled in by the
+         offer script; still for reduced motion. -->
+    <div class="xo-strip" id="xoStrip" aria-label="Offer announcements"><div class="xo-track" id="xoTrack"></div></div>
+    <div class="wrap">
+      <header class="top">
+        <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="254" height="28">
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>100% free to compare</span>
+      </header>
+
+      <!-- EXCLUSIVE OFFER (owner, 2026-12-03): Compare.com and Spunkstats agreed that visitors who come through our link from a
+           real Facebook ad click, in the US, get 30-40% savings based on their answers when they complete the full partner
+           form; not available on the partner's own site. Shown only with a Facebook click id (fbclid in the link, or kept from
+           the visit in the last 7 days) and a US location from the IP (/api/geo-state). No place name is shown (an IP can point
+           to the wrong town). Part of the age question, in the page's own colours, so the age buttons stay the one thing to tap
+           (owner: a separate offer card pulled people away from the ages and looked sketchy). ?preview_offer=1 shows it anywhere. -->
+      <style>
+        .xo{display:none;margin:0 0 16px;padding:12px 14px 9px;border-radius:18px;background:#E5F6EC;border:1px solid #CBEBD7;text-align:center}
+        html.xo-on .xo{display:block}
+        html.xo-on .ask .step,html.xo-on .date,html.xo-on .deal{display:none!important}
+        html.xo-on .deal{margin-top:14px;gap:10px;padding:8px 8px 8px 14px}
+        html.xo-on .deal .cut{white-space:nowrap}
+        @media (max-width:360px){html.xo-on .deal{gap:5px;padding:6px 6px 6px 9px}
+          html.xo-on .deal .was{font-size:16px}html.xo-on .deal .now{font-size:20px}html.xo-on .deal svg{width:16px;height:16px}
+          html.xo-on .deal .cut{font-size:11.5px;padding:4px 7px}}
+        html.xo-wait h1,html.xo-wait .deal,html.xo-wait .date,html.xo-wait .xo-tag,html.xo-wait .xo-strip{visibility:hidden}
+        html.xo-on h1{margin-top:12px}html.xo-on .xo-tag{margin-top:10px}html.xo-on .xo-issued{margin-top:10px}
+        .xo-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 12px;border-radius:12px;font-size:15px;line-height:1.3;color:#5A6785;text-align:left}
+        .xo-row b{font-weight:700;text-align:right}
+        .xo-row.you{margin-top:8px;background:#fff;border:2px solid #20AB56;color:#0E2041;font-weight:700}
+        .xo-row.you b{font-weight:800;white-space:nowrap}.xo-row.you s{color:#7A859E;font-weight:700;text-decoration-thickness:2px;text-decoration-color:#E5484D}
+        .xo-row b{white-space:nowrap}
+        .xo-eg{margin:5px 2px 0;font-size:12.5px;line-height:1.35;color:#5A6785;text-align:left}.xo-row.you em{font-style:normal;color:#178A44;white-space:nowrap}
+        .xo-row.you>span::before{content:"\2713";display:inline-grid;place-items:center;width:20px;height:20px;margin-right:6px;border-radius:50%;background:#20AB56;color:#fff;font-size:12px;vertical-align:-3px}
+        .xo-tag{display:none;margin:14px auto 0;align-items:center;gap:7px;font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#178A44;background:#fff;border-radius:99px;padding:7px 15px;box-shadow:0 6px 18px rgba(3,10,30,.3)}
+        .xo-tag svg{width:14px;height:14px}
+        html.xo-on .xo-tag{display:inline-flex}
+        .xo-meta{display:none;margin:8px auto 0;max-width:620px;font-size:14.5px;line-height:1.45;color:#C9D3E8}
+        .xo-meta b{color:#fff;letter-spacing:.04em}
+        html.xo-on .xo-meta{display:block}
+        .xo-must{display:block;text-align:left;margin:4px 0 16px;padding:10px 13px;border-radius:12px;background:#FFF4D6;border:2px solid #F2B705;color:#3D2E00;font-size:15px;line-height:1.38}
+        .xo-must b{color:#1F1600}
+        .xo-must ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+        .xo-must li{display:flex;gap:9px;align-items:flex-start}
+        .xo-must i{flex:none;width:22px;height:22px;border-radius:50%;background:#F2B705;color:#1F1600;font-style:normal;font-weight:800;display:grid;place-items:center;font-size:13px;margin-top:1px}
+        html.xo-on .ask h2{font-size:21px;margin:4px 0 8px}
+        html.xo-on h1{font-size:clamp(26px,4.4vw,44px)}
+        html.xo-on .ask{padding-top:20px;margin-top:22px}
+        html.xo-on .ages{gap:10px}
+        /* BUTTONS FIRST (2026-12-03): inside the Facebook app an iPhone shows only 640-740px; with the offer above them the age
+           buttons started at 729px, below the first screen on every iPhone we saw (0 of 3 iPhone visitors tapped). So in the
+           offer version the card is: the start line, the age buttons, then the steps and the price example, all kept. */
+        html.xo-on .ask{display:flex;flex-direction:column}
+        html.xo-on .ask>*{order:10}
+        html.xo-on .ask>#xoStart{order:1}html.xo-on .ask>.ages{order:2}html.xo-on .ask>#xoNeed{order:3}html.xo-on .ask>.xo-logos{order:4}
+        html.xo-on .ask>h2{order:5;margin-top:18px}html.xo-on .ask>.xo-must{order:6}html.xo-on .ask>.xo{order:7}
+        /* ---- premium layer (2026-12-03 redesign) ---- */
+        .xo-cert{display:flex!important;flex-direction:column;align-items:center;gap:6px;margin:14px auto 0!important;max-width:380px;padding:14px 18px 12px!important;border-radius:18px;
+          background:#FFFCF5!important;color:#0E2041;box-shadow:0 18px 40px rgba(3,10,30,.45),inset 0 0 0 4px #FFFCF5,inset 0 0 0 5px #DCC58E!important}
+        .xo-cert .c-top{font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#1E6B45;line-height:1.45}
+        .xo-cert .c-price{display:flex;align-items:center;justify-content:center;gap:9px;margin:2px 0}
+        .xo-cert .c-price s{font-size:21px;font-weight:600;color:#8A93A6;text-decoration-color:#C8574F;text-decoration-thickness:2px}
+        .xo-cert .c-price svg{width:20px;height:20px;color:#C9A55A}
+        .xo-cert .c-price b{font-size:40px;line-height:1;font-weight:800;color:#0E3B2A;letter-spacing:-.02em}
+        .xo-cert .c-price small{font-size:14px;color:#5A6785;font-weight:600;margin-left:-6px;align-self:flex-end;margin-bottom:5px}
+        .xo-cert .c-price em{font-style:normal;font-size:12.5px;font-weight:800;color:#178A44;background:#E8F5EC;border-radius:99px;padding:4px 9px;white-space:nowrap}
+        .xo-cert .c-full{font-size:13.5px;font-weight:700;color:#8A6A12}
+        .xo-cert .c-full::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#C9A55A;margin-right:7px;vertical-align:2px}
+        .xo-cert .c-foot{font-size:12px;color:#6B7487;border-top:1px solid #EFE6D0;padding-top:6px;width:100%}
+        .xo-cert .c-foot b{color:#0E2041;letter-spacing:.06em}
+        @media (max-width:360px){.xo-cert{padding:12px 12px 10px!important}.xo-cert .c-price{gap:6px}.xo-cert .c-price s{font-size:17px}
+          .xo-cert .c-price b{font-size:32px}.xo-cert .c-price svg{width:16px;height:16px}.xo-cert .c-price em{font-size:11px;padding:3px 7px}}
+        html.xo-on .xo-start{font-weight:700}
+        html.xo-on .xo-must{background:#FBF7EC!important;border:1px solid #E9DDBF!important;color:#3B3426}
+        html.xo-on .xo-must i{background:#C9A55A!important;color:#fff!important}
+        html.xo-on .ages button{position:relative;background:linear-gradient(180deg,#26B55F 0%,#178A44 100%);box-shadow:0 10px 22px rgba(23,138,68,.26),inset 0 1px 0 rgba(255,255,255,.28)}
+        html.xo-on .ages button[data-age="65+"]::after{content:"Most chosen";position:absolute;top:-9px;right:18px;background:#C9A55A;color:#0E2041;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:3px 9px;border-radius:99px}
+        .xo-need{margin:12px 2px 0;font-size:14.5px;line-height:1.45;color:#3B4A6B;text-align:center}.xo-need b{color:#0E2041}
+        .xo-logos{margin:14px 0 2px;text-align:center}.xo-logos span{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#7A859E;margin-bottom:8px}
+        .xo-logos div{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap}.xo-logos img{height:18px;width:auto;opacity:.85;filter:grayscale(1)}
+        .xo-sticky{position:fixed;left:0;right:0;bottom:0;z-index:60;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(13,30,65,.96);transform:translateY(110%);transition:transform .25s}
+        .xo-sticky.on{transform:none}
+        .xo-sticky button{appearance:none;border:0;width:100%;max-width:640px;margin:0 auto;display:block;min-height:54px;border-radius:14px;font:inherit;font-size:17px;font-weight:800;color:#fff;background:linear-gradient(180deg,#26B55F,#178A44)}
+        .xo-open{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:#0D1E41;text-align:center;padding:24px}
+        .xo-open.on{display:flex}.xo-open img{height:22px;width:auto}
+        .xo-open .o1{margin:22px 0 6px;color:#fff;font-size:24px;font-weight:800}.xo-open .o2{margin:0 auto;max-width:300px;color:#C9D3E8;font-size:15px;line-height:1.5}
+        .xo-open .o3{display:block;width:34px;height:34px;margin:22px auto 0;border:3px solid rgba(255,255,255,.18);border-top-color:#C9A55A;border-radius:50%;animation:xoSpin .9s linear infinite}
+        .xo-start small{display:block;margin-top:2px;font-size:14px;font-weight:700;color:#178A44}
+        /* offer version: oldest first, 65+ full width on phones (most buyers are 65+), so it is on the first screen even with
+           the extra breathing space (owner asked for a more premium, spacious look) */
+        html.xo-on .ages button[data-age="65+"]{order:-5}html.xo-on .ages button[data-age="55-64"]{order:-4}html.xo-on .ages button[data-age="45-54"]{order:-3}
+        html.xo-on .ages button[data-age="35-44"]{order:-2}html.xo-on .ages button[data-age="18-34"]{order:-1}
+
+        .xo-dots i{font-style:normal;animation:xoDot 1.2s infinite}.xo-dots i:nth-child(2){animation-delay:.2s}.xo-dots i:nth-child(3){animation-delay:.4s}
+        @keyframes xoDot{0%,60%,100%{opacity:.2}30%{opacity:1}}
+        .xo-spin{display:inline-block;width:14px;height:14px;border:2.5px solid #CBEBD7;border-top-color:#20AB56;border-radius:50%;animation:xoSpin .8s linear infinite;vertical-align:-2px}
+        @keyframes xoSpin{to{transform:rotate(360deg)}}
+        .xo-pop{animation:xoPop .7s ease-out}
+        @keyframes xoPop{0%{transform:scale(.97);box-shadow:0 0 0 0 rgba(32,171,86,.5)}60%{transform:scale(1.02);box-shadow:0 0 0 10px rgba(32,171,86,0)}100%{transform:none}}
+        html.xo-on .xo-meta{min-height:22px}
+        /* the issued ticket: white on the navy, so it reads as issued to this person rather than part of the page */
+        .xo-issued{display:inline-flex!important;flex-direction:column;align-items:center;gap:3px;margin:14px auto 2px;padding:9px 18px 8px;border-radius:14px;
+          background:#fff;color:#2C3B5C;box-shadow:0 10px 28px rgba(3,10,30,.38);font-size:14px;line-height:1.35;max-width:340px}
+        .xo-issued span:first-child{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#178A44}
+        .xo-issued span:first-child i{flex:none;width:18px;height:18px;border-radius:50%;background:#20AB56;color:#fff;font-style:normal;font-size:11px;display:grid;place-items:center}
+        .xo-issued b{color:#0E2041;letter-spacing:.05em}
+        .xo-issued .xo-full{display:inline-flex;align-items:center;gap:6px;margin:2px 0 1px;color:#9A5B00;font-size:14px;font-weight:800}
+        .xo-issued .xo-full i{flex:none;width:17px;height:17px;border-radius:50%;background:#F2B705;color:#1F1600;font-style:normal;font-size:11px;font-weight:900;display:grid;place-items:center}
+        /* the holiday strip: brand green with Christmas red and white, text and Santa's sleigh running right to left */
+        .xo-strip{display:none;position:relative;overflow:hidden;height:32px;background:#0E3B2A;border-bottom:1px solid #C9A55A}
+        html.xo-on .xo-strip{display:block}
+        .xo-track{display:flex;width:max-content;height:100%;animation:xoRun 40s linear infinite}
+        .xo-run{display:flex;align-items:center;flex:none;gap:26px;padding-right:26px;height:100%;white-space:nowrap}
+        .xo-run span{font-size:11.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#F3E6C4}
+        .xo-run .xo-dot{display:inline-flex;color:#C9A55A}.xo-run .xo-dot svg{width:12px;height:12px}
+        @keyframes xoRun{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+        @media (prefers-reduced-motion:reduce){.xo-track{animation:none}}
+        html.xo-on .xo-tag{display:none!important}
+        /* the offer's terms: a footer link, only for visitors who get the offer (owner: in the footer, not in the ticket) */
+        html:not(.xo-on) .xo-foot{display:none}
+        .xo-start{display:block;text-align:center;margin:0 0 12px;font-size:18px;font-weight:800;color:#0E2041}
+        .xo-start svg{width:18px;height:18px;color:#20AB56;vertical-align:-3px}
+        .xo-hi{display:inline-flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
+        .xo-live{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;font-weight:700;color:#178A44}
+        .xo-live i{width:10px;height:10px;border-radius:50%;background:#20AB56;box-shadow:0 0 0 4px rgba(32,171,86,.18)}
+        .xo-pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:#178A44;border-radius:99px;padding:5px 12px}
+        .xo-pill svg{width:14px;height:14px}
+        .xo-h{display:block;margin:4px 0 4px;font-size:clamp(23px,4.4vw,29px);line-height:1.15;font-weight:800;letter-spacing:-.015em;color:#0E2041}
+        .xo-h b{color:#178A44;white-space:nowrap}
+        .xo-s{display:block;font-size:16px;line-height:1.45;color:#2C3B5C}
+        .xo-fine{display:none;margin:10px 0 0;font-size:12.5px;line-height:1.45;color:#7A859E}
+        html.xo-on .xo-fine{display:block}
+      </style>
+
+
+      <span class="wa-chip"><i><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.7 14.9L2 22l5.2-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.6 11.6 0 0 0 4.4 3.9c1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg></i>Continuing from your WhatsApp chat</span>
+      <!-- a Meta visitor (fbclid now, or from this browser in the last 7 days) never sees the regular hero first: it waits for the check -->
+      <script>(function(){try{var q=new URLSearchParams(location.search),f=q.get("fbclid")||"";
+        if(!/^[\w-]{20,500}$/.test(f)){var s=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};if(s.f&&Date.now()-s.t<7*864e5)f=s.f;}
+        var mu=/^(fb|ig|facebook|instagram|meta|an|msg)$/i.test(q.get("utm_source")||""),mb=/facebookexternalhit|facebot|meta-external(agent|fetcher)|facebookcatalog/i.test(navigator.userAgent);
+        if((/^[\w-]{20,500}$/.test(f)||q.get("preview_offer")==="1"||mu||mb)&&!window.SRF_WA)document.documentElement.classList.add("xo-wait");
+        setTimeout(function(){document.documentElement.classList.remove("xo-wait");},1500);   // never leave the page blank
+      }catch(e){}})();</script>
+      <span class="date" id="date">Compare car rates</span>
+      <h1>I was paying <span class="old">$189/mo</span>. I compared rates and now pay <span class="new">$59/mo</span>.</h1>
+
+      <div class="deal" aria-label="Example: from $189 a month to $59 a month, $130 a month less">
+        <span class="was">$189</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <span class="now">$59<small>/mo</small></span>
+        <span class="cut">&minus;$130/mo</span>
+      </div>
+
+      <div class="ask" id="ask">
+        <div class="xo" id="xo"><div class="xo-row"><span>Insurance you get today</span><b>$189/mo</b></div><div class="xo-row you"><span>What you get from us</span><b><s>$189</s> <em>$59/mo</em></b></div><p class="xo-eg">Example: regular savings + your extra 30&ndash;40%. Price depends on your answers.</p></div>
+        <span class="step">Only 1 question here</span>
+        <h2>Tap your age to see your rates</h2>
+        <p class="hint">See if you can pay less in your area.</p>
+        <div class="ages" role="group" aria-label="Age range">
+          <button type="button" data-age="18-34"><b>18&ndash;34</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+          <button type="button" data-age="35-44"><b>35&ndash;44</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+          <button type="button" data-age="45-54"><b>45&ndash;54</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+          <button type="button" data-age="55-64"><b>55&ndash;64</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+          <button type="button" data-age="65+"><b>65+</b><span>See rates <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></button>
+        </div>
+        <ul class="ticks">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Free</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>No obligation to buy</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
+        </ul>
+        <p class="must">New car or old, anyone can compare</p>
+        <p class="xo-fine">Offered by our comparison partner to visitors who reach them through this page and complete the full form. Your savings (30&ndash;40%) are worked out from the answers you give and are given by Compare.com.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- the companies the partner page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
+  <section class="cband" aria-label="Companies our partner compares">
+    <p>Our partner compares companies like</p>
+    <div class="cbelt"><div class="crun"><div class="cset"><img src="/assets/partners/progressive.webp?v=1" alt="Progressive"><img src="/assets/partners/allstate.webp?v=1" alt="Allstate"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img src="/assets/partners/farmers.webp?v=1" alt="Farmers"><img src="/assets/partners/the-general.webp?v=1" alt="The General"><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt="Nationwide"></div><div class="cset" aria-hidden="true"><img src="/assets/partners/progressive.webp?v=1" alt=""><img src="/assets/partners/allstate.webp?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img src="/assets/partners/farmers.webp?v=1" alt=""><img src="/assets/partners/the-general.webp?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt=""></div></div></div>
+  </section>
+
+  <section class="sec">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <div class="steps">
+        <div><b>Tap your age</b><span>Pick yours at the top of this page.</span></div>
+        <div><b>Answer a few more</b><span>About your car and driving, on our partner's site.</span></div>
+        <div><b>Compare and decide</b><span>See your rates side by side and pick the best one.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div class="frow">
+        <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22">
+        <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a class="xo-foot" href="/offer-terms">Offer terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
+      </div>
+      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to our partner, where you answer the rest of the questions and see your rates. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
+      <p>Progressive, Allstate, Liberty Mutual, Farmers, The General and Nationwide names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
+      <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
+    </div>
+  </footer>
+
+  <!-- Visit tracker, same shape as the main site's: shares nh_sid, which joins this visit to its recording,
+       heat-map taps and the click-out, and sends every ad parameter. -->
+  <script>(function(){try{
+    var sid="";try{sid=localStorage.getItem("nh_sid")||localStorage.getItem("nh_sid_p")||"";}catch(e){}
+    if(!sid){sid="nh_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+    try{localStorage.setItem("nh_sid",sid);}catch(e){}
+    window.NH_SID=sid;
+    var q=new URLSearchParams(location.search),maxScroll=0;
+    function os(){var h=document.documentElement,d=(h.scrollHeight-h.clientHeight)||1,p=Math.round(((window.scrollY||h.scrollTop||0)/d)*100);if(p>maxScroll)maxScroll=Math.min(100,p);}
+    window.addEventListener("scroll",os,{passive:true});os();
+    function send(ev,b){var body=JSON.stringify({sessionId:sid,event:ev,scroll:maxScroll,page:location.pathname,referrer:document.referrer||"",ua:navigator.userAgent,screen:{w:screen.width,h:screen.height,dpr:window.devicePixelRatio||1},utm_source:q.get("utm_source")||"",utm_medium:q.get("utm_medium")||"",utm_campaign:q.get("utm_campaign")||"",utm_term:q.get("utm_term")||"",utm_content:q.get("utm_content")||"",fbclid:q.get("fbclid")||"",gclid:q.get("gclid")||"",msclkid:q.get("msclkid")||""});
+      try{if(b&&navigator.sendBeacon)navigator.sendBeacon("/api/track",new Blob([body],{type:"application/json"}));else fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});}catch(e){}}
+    send("pageview");
+    setInterval(function(){if(document.visibilityState==="visible")send("heartbeat");},25000);
+    document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")send("heartbeat");});
+    window.addEventListener("pagehide",function(){send("exit",true);});
+  }catch(e){}})();</script>
+
+  <!-- Age range -> /go/compare (records the click with the age, then the partner link) -->
+  <script>(function(){
+    var now=new Date();
+    document.getElementById("yr").textContent=String(now.getFullYear());
+    document.getElementById("date").textContent="Compare car rates · "+now.toLocaleString("en-US",{month:"long",year:"numeric"});
+    if(window.SRF_WA){
+      document.querySelector("h1").innerHTML='Welcome back! Your rates are <span class="new">one tap away</span>.';
+      var ask=document.getElementById("ask");
+      ask.querySelector(".step").textContent="Last step";
+      ask.querySelector("h2").textContent="Tap your age to compare rates";
+      ask.querySelector(".hint").textContent="Thanks for chatting with us. Pick your age range to see your rates.";
+    }
+    var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid"],q=new URLSearchParams(location.search);
+    /* One InitiateCheckout per visit (this tab; fix 2026-12-01). The first tap's click id is kept and used as Meta's
+       event id on every later tap, so Back + another tap is not a second checkout: the pixel fires on the first tap
+       only, and /go/compare (eid) sends nothing to Meta for a later one. Each tap keeps its own cid for the postback. */
+    function icOnce(cid){var p="";try{p=sessionStorage.getItem("srf_ic_eid")||"";}catch(e){}
+      if(/^[\w-]{1,80}$/.test(p))return{eid:p,first:false};
+      try{sessionStorage.setItem("srf_ic_eid",cid);}catch(e){}
+      return{eid:cid,first:true};}
+    Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(b){
+      b.addEventListener("click",function(){
+        var age=b.getAttribute("data-age"),cid=window.SRF_XO_CID&&!window.SRF_XO_USED?(window.SRF_XO_USED=1,window.SRF_XO_CID):"cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),ic=icOnce(cid);
+        Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(x){x.disabled=true;});
+        var s=b.querySelector("span");if(s)s.textContent="Loading your rates…";
+        var u=new URLSearchParams({age:age,cid:cid,eid:ic.eid,sid:window.NH_SID||""});
+        KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
+        try{if(ic.first&&window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&window.SRF_LINK.internal))fbq("track","InitiateCheckout",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:age},{eventID:ic.eid});}catch(e){}
+        window.SRF_GO(u);   // no waiting: the pixel call above is already queued
+      });
+    });
+    // coming back with the browser's back button: buttons work again
+    window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
+  })();</script>
+
+
+  <!-- exclusive offer: only for a real Meta ad click in the US; the age buttons are how it is claimed -->
+  <script>(function(){
+    var q=new URLSearchParams(location.search),preview=q.get("preview_offer")==="1",root=document.documentElement;
+    var f=q.get("fbclid")||"";
+    if(!/^[\w-]{20,500}$/.test(f)){try{var s=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};if(s.f&&Date.now()-s.t<7*864e5)f=s.f;}catch(e){}}
+    /* who gets the offer: a Meta ad click (fbclid, now or kept 7 days), a link with our Meta ad tags (utm_source fb/ig/...),
+       or Meta's own bots. Owner, 2026-12-03: "show the Meta bot the same page so it doesn't ban": Meta's crawler and ad
+       reviewers (often outside the US, often without a click id, always with the ad's tags) must see what ad clickers see,
+       or it reads as cloaking. The US location only names the state now; it no longer hides the offer. */
+    var metaUtm=/^(fb|ig|facebook|instagram|meta|an|msg)$/i.test(q.get("utm_source")||"");
+    var metaBot=/facebookexternalhit|facebot|meta-external(agent|fetcher)|facebookcatalog/i.test(navigator.userAgent);
+    if(window.SRF_WA||!(preview||metaUtm||metaBot||/^[\w-]{20,500}$/.test(f))){root.classList.remove("xo-wait");return;}
+    /* the US time zones each state lies in: the state is named only when the visitor's own phone time zone is one of them */
+    var TZ={Eastern:"CT DE DC GA ME MD MA NH NJ NY NC OH PA RI SC VT VA WV FL IN KY MI TN",Central:"AL AR IL IA LA MN MS MO OK WI TX KS NE ND SD FL IN KY MI TN",
+      Mountain:"AZ CO MT NM UT WY ID OR NV TX KS NE ND SD",Pacific:"CA WA NV OR ID",Alaska:"AK",Hawaii:"HI"};
+    var AB={"Alabama":"AL","Alaska":"AK","Arizona":"AZ","Arkansas":"AR","California":"CA","Colorado":"CO","Connecticut":"CT","Delaware":"DE","District of Columbia":"DC","Florida":"FL","Georgia":"GA","Hawaii":"HI","Idaho":"ID","Illinois":"IL","Indiana":"IN","Iowa":"IA","Kansas":"KS","Kentucky":"KY","Louisiana":"LA","Maine":"ME","Maryland":"MD","Massachusetts":"MA","Michigan":"MI","Minnesota":"MN","Mississippi":"MS","Missouri":"MO","Montana":"MT","Nebraska":"NE","Nevada":"NV","New Hampshire":"NH","New Jersey":"NJ","New Mexico":"NM","New York":"NY","North Carolina":"NC","North Dakota":"ND","Ohio":"OH","Oklahoma":"OK","Oregon":"OR","Pennsylvania":"PA","Rhode Island":"RI","South Carolina":"SC","South Dakota":"SD","Tennessee":"TN","Texas":"TX","Utah":"UT","Vermont":"VT","Virginia":"VA","Washington":"WA","West Virginia":"WV","Wisconsin":"WI","Wyoming":"WY"};
+    /* personal, and always true: the visitor's own clock for the greeting ("Welcome back" when they've been here before),
+       "Meta ad" (owner: not Facebook/Instagram), their phone's own time zone (set by the phone, can't name the wrong town),
+       and the state only when that time zone agrees with the IP's state (owner: "special offer for people of Gautam Buddh Nagar") */
+    var now=new Date(),hr=now.getHours(),seen=0;
+    try{seen=Number(localStorage.getItem("srf_xo_seen"))||0;if(!seen)localStorage.setItem("srf_xo_seen",String(Date.now()));}catch(e){}
+    var hi=seen&&Date.now()-seen>1800000?"Welcome back!":hr<12?"Good morning!":hr<17?"Good afternoon!":"Good evening!";
+    var zone="";try{var zn=new Intl.DateTimeFormat("en-US",{timeZoneName:"long"}).formatToParts(now).filter(function(p){return p.type==="timeZoneName";})[0];
+      var m=zn&&/^(Eastern|Central|Mountain|Pacific|Alaska|Hawaii)/.exec(zn.value);if(m)zone=m[1]+" time";}catch(e){}
+    var h1=document.querySelector("h1"),tag=document.querySelector(".xo-tag"),you=document.querySelector(".xo-row.you b"),ask=document.getElementById("ask");
+    var h2=ask&&ask.querySelector("h2"),hint=ask&&ask.querySelector(".hint");
+    var orig={h1:h1?h1.innerHTML:"",h2:h2?h2.textContent:"",hint:hint?hint.innerHTML:"",hintCls:hint?hint.className:"",you:you?you.innerHTML:""};
+    var meta=document.createElement("p");meta.className="xo-meta";if(h1)h1.parentNode.insertBefore(meta,h1);   // owner: the issued banner right under the top pill
+    var el=document.getElementById("xoFrom");if(el)el.textContent="Meta ad";
+    /* the offer number is this visit's own click id: the first age tap uses it, so it really is what goes to the partner */
+    var cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+    var code=cid.slice(-6).toUpperCase(),num=code.slice(0,3)+"-"+code.slice(3);
+    var day=now.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+    var BIG='extra savings of <span style="white-space:nowrap">30&ndash;40%</span>';
+    var played=false;try{played=!preview&&sessionStorage.getItem("srf_xo_played")==="1";}catch(e){}   // the owner's preview link always replays
+    var quiet=played||metaBot||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+    /* 1. LOAD FIRST, THEN SHOW (owner, 2026-12-03: "load all data and then show the offer"). A Meta visitor never sees the
+       regular page first: the hero waits (html.xo-wait, set while the page loads) and goes straight into the live check:
+       "Checking for your exclusive offer..." with the checks the page really makes appearing one by one. */
+    /* the holiday strip's messages; filled at once (no empty strip during the check), the state added when it is known */
+    function fillStrip(place){ var track=document.getElementById("xoTrack"); if(!track) return;
+      var d='<i class="xo-dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></svg></i>';
+      var one='<span>Special offer in '+(place||"the US")+'</span>'+d+'<span>December holiday savings</span>'+d+
+        '<span>Issued uniquely to '+(place?place+' customers':'our customers')+'</span>'+d+'<span>Only if you fill in the full form</span>'+d;
+      var html='<div class="xo-run">'+one+'</div><div class="xo-run" aria-hidden="true">'+one+'</div>';
+      if(track.innerHTML!==html) track.innerHTML=html; }
+    function checking(){
+      fillStrip("");
+      root.classList.add("xo-on");root.classList.remove("xo-wait");
+      if(h1)h1.innerHTML=hi+' Checking for your exclusive offer<span class="xo-dots"><i>.</i><i>.</i><i>.</i></span>';
+      if(you)you.innerHTML='<span class="xo-spin" aria-hidden="true"></span> Checking&hellip;';
+      meta.innerHTML="&#10003; From our Meta ad";
+    }
+    /* 2. the result: the offer (US), or quietly the regular page (not US / no answer) */
+    function reveal(place){
+      window.SRF_XO_CID=cid;
+      try{sessionStorage.setItem("srf_xo_played","1");}catch(e){}
+      root.classList.add("xo-on");root.classList.remove("xo-wait");
+      /* the banner turns between its messages: "Special offer in <state>" and "December holiday savings" (owner asked for
+         "Black Friday week sale"; that week ended Nov 30, so a seasonal line that is true today is used instead) */
+      fillStrip(place);
+      if(h1)h1.innerHTML=(quiet?hi:"Good news!")+(quiet?' You\'ve unlocked ':' You qualify for ')+'<span class="new">'+BIG+'</span>.';
+      if(you){you.innerHTML=orig.you;you.parentNode.classList.add("xo-pop");}
+      /* owner, 2026-12-03: "mention in a highlight: issued to customers from Meta ads, so it looks unique" */
+      meta.className="xo-meta xo-issued";
+      /* owner: "issued only to our customers from Meta ads {location}, a broad location like the state" (state only when
+         the phone's time zone confirms it, else the US) */
+      /* owner: "issued uniquely to Ohio customers (or whatever state)", and "only available to those who fill the full form",
+         as a banner so people know it at a glance */
+      /* PREMIUM CARD (2026-12-03 redesign): one certificate-style card under the headline instead of a ticket + a price pill:
+         issued line, $189 -> $59, the full-form condition, date and offer number */
+      meta.className="xo-meta xo-issued xo-cert";
+      meta.innerHTML='<span class="c-top">Issued uniquely to '+(place?place+' customers':'our customers in the US')+' from our Meta ads</span>'+
+        '<span class="c-price"><s>$189</s><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><b>$59</b><small>/mo</small><em>&minus;$130/mo</em></span>'+
+        '<span class="c-full">Only if you fill in the full form</span>'+
+        '<span class="c-foot">'+day+' &middot; Offer no. <b id="xoNo"></b></span>';
+      if(h1&&meta.previousSibling!==h1)h1.parentNode.insertBefore(meta,h1.nextSibling);
+      var n=document.getElementById("xoNo"),i=0;(function type(){if(!n)return;n.textContent=num.slice(0,++i);if(i<num.length)setTimeout(type,quiet?0:70);})();
+      if(h2)h2.textContent="How to get your extra 30\u201340%";
+      /* owner: "Start by tapping your age", right at the age buttons */
+      var ages=ask&&ask.querySelector(".ages");
+      if(ages&&!document.getElementById("xoStart")){var st=document.createElement("p");st.id="xoStart";st.className="xo-start";
+        st.innerHTML='<span>Start by tapping your age <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><small>Then fill in the whole form to get your extra <span style="white-space:nowrap">30&ndash;40%</span></small></span>';
+        ages.parentNode.insertBefore(st,ages);}
+      if(ages&&!document.getElementById("xoNeed")){
+        var need=document.createElement("p");need.id="xoNeed";need.className="xo-need";
+        need.innerHTML='<b>Next:</b> a short form on Compare.com, about 3 minutes. Have your ZIP and your car\'s year and model ready.';
+        ages.parentNode.insertBefore(need,ages.nextSibling);
+        var imgs=[].slice.call(document.querySelectorAll(".cband .cset img")).slice(0,4);
+        if(imgs.length){var lg=document.createElement("div");lg.className="xo-logos";lg.innerHTML='<span>Compare rates from companies like</span>';
+          var row=document.createElement("div");imgs.forEach(function(im){row.appendChild(im.cloneNode(true));});lg.appendChild(row);ages.parentNode.insertBefore(lg,need.nextSibling);}
+        /* a button that stays in view: once the age buttons have scrolled away, a bar brings them back */
+        var bar=document.createElement("div");bar.className="xo-sticky";bar.innerHTML='<button type="button">Tap your age to see your offer &uarr;</button>';document.body.appendChild(bar);
+        bar.querySelector("button").onclick=function(){ages.scrollIntoView({behavior:"smooth",block:"center"});};
+        var onScroll=function(){var r=ages.getBoundingClientRect();bar.classList.toggle("on",r.bottom<0||r.top>innerHeight);};
+        window.addEventListener("scroll",onScroll,{passive:true});onScroll();
+        /* "Opening your offer": the partner link goes through several redirects; a branded screen instead of a blank one */
+        var ov=document.createElement("div");ov.className="xo-open";ov.innerHTML='<div><img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22"><p class="o1">Opening your offer&hellip;</p><p class="o2">Offer no. '+num+' is attached. Compare.com is loading; this can take a few seconds.</p><i class="o3" aria-hidden="true"></i></div>';
+        document.body.appendChild(ov);
+        ages.addEventListener("click",function(e){if(e.target.closest("[data-age]"))ov.classList.add("on");},true);
+        window.addEventListener("pageshow",function(e){if(e.persisted)ov.classList.remove("on");});
+      }
+      /* owner: make "answer every question" stand out, and say they don't have to buy (fill it in to see the offer) */
+      /* owner, 2026-12-03: steps in the order they happen, so nobody thinks the offer is valid without the form, and the
+         "no pressure" part comes AFTER the form ("if they don't like the offer after filling the form") */
+      if(hint){hint.className="xo-must";hint.innerHTML='<ol><li><i>1</i><span>Tap your age above.</span></li>'+
+        '<li><i>2</i><span><b>Fill in the whole form:</b> the extra <span style="white-space:nowrap">30&ndash;40%</span> needs every answer.</span></li>'+
+        '<li><i>3</i><span>See your offer. If you don\'t like it, you don\'t have to take it.</span></li></ol>';}
+    }
+    function regular(){
+      root.classList.remove("xo-on","xo-wait");
+      if(h1)h1.innerHTML=orig.h1; if(you)you.innerHTML=orig.you; meta.remove();
+      if(h2)h2.textContent=orig.h2; if(hint){hint.className=orig.hintCls;hint.innerHTML=orig.hint;}
+    }
+    var t0=Date.now(),answered=false;
+    function placeOf(state){ var ipState=typeof state==="string"&&AB[state]?state:"";
+      var p=ipState&&zone&&(" "+TZ[zone.split(" ")[0]]+" ").indexOf(" "+AB[ipState]+" ")>=0?ipState:""; if(preview&&ipState)p=ipState; return p; }
+    function latePlace(state){ var p=placeOf(state); if(!p) return; fillStrip(p);
+      var top=document.querySelector(".xo-cert .c-top"); if(top) top.textContent="Issued uniquely to "+p+" customers from our Meta ads"; }
+    function result(state){
+      if(answered)return;answered=true;
+      var ipState=typeof state==="string"&&AB[state]?state:"";
+      var place=ipState&&zone&&(" "+TZ[zone.split(" ")[0]]+" ").indexOf(" "+AB[ipState]+" ")>=0?ipState:"";
+      if(preview&&ipState)place=ipState;   // preview link with &st=Ohio: show the state version from anywhere (owner's iPhone check)
+      if(quiet){reveal(place);return;}
+      var steps=["&#10003; From our Meta ad","&#10003; "+(place?place+", "+zone:zone?"US, "+zone:"In the US"),"&#10003; Open today"];
+      setTimeout(function(){ meta.innerHTML=steps.slice(0,2).join(" &nbsp;&middot;&nbsp; ");
+        setTimeout(function(){ meta.innerHTML=steps.join(" &nbsp;&middot;&nbsp; "); setTimeout(function(){reveal(place);},250); },300);
+      },Math.max(0,300-(Date.now()-t0)));
+    }
+    if(!quiet)checking();
+    if(preview)result(q.get("st")||true);
+    else{
+      setTimeout(function(){result(false);},1100);   // never keep people waiting: the offer by ~1 s, the state name added if it comes later
+      try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(j){var st=j&&j.state?String(j.state):false;
+        if(answered)latePlace(st);else result(st);}).catch(function(){result(false);});}catch(e){result(false);}
+    }
+  })();</script>
+</body>
+</html>

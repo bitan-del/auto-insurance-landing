@@ -230,10 +230,15 @@ await t("exclusive-offer tap is recorded as 'offer' and counted like an age tap;
   const row = db.prepare("SELECT detail, partner_link FROM ins_offer_clicks WHERE click_id = 'cc_off1'").get();
   assert.equal(row.detail, "offer"); assert.equal(row.partner_link, "a", "Facebook link, not WhatsApp");
   const g = await (await fetch(B + "/api/geo-state")).json(); assert.equal(g.state, "", "local address: no US state, so no offer");
-  for (const page of ["/compare-auto-insurance", "/compare-car-rates"]) {
+  for (const page of ["/compare-auto-insurance-offer", "/compare-car-rates-offer"]) {
     const h = await (await fetch(B + page)).text();
     assert.ok(h.includes('id="xo"') && h.includes("30&ndash;40%") && h.includes("Fill in the whole form") && h.includes("SRF_XO_CID"), page + " has the offer in the age card");
     assert.ok(!h.includes("xoBtn"), page + ": no second button competing with the ages");
+  }
+  // owner, 2026-12-04: the ad addresses are back to the Dec 2 pages (the offer lives on as the -offer variation)
+  for (const page of ["/compare-auto-insurance", "/compare-car-rates"]) {
+    const h = await (await fetch(B + page)).text();
+    assert.ok(h.includes('data-age="65+"') && !h.includes("SRF_XO_CID"), page + " is the Dec 2 page (age buttons, no offer)");
   }
 });
 await t("offer terms: public page with the default wording and contact; owner edits it; the editor and API need the login", async () => {
@@ -249,7 +254,7 @@ await t("offer terms: public page with the default wording and contact; owner ed
   assert.ok(h.includes("Only &lt;b&gt;you&lt;/b&gt;."), "typed HTML is shown as text, never run");
   const bad = await post("/api/admin/meta/offer-terms", { title: "x", body: "y", email: "nope" }); assert.equal(bad.ok, false);
   const m = await (await fetch(B + "/admin/meta", { headers: H })).text(); assert.ok(m.includes('href="/admin/meta/offer-terms"'), "in the Manage menu");
-  for (const page of ["/compare-auto-insurance", "/compare-car-rates"]) assert.ok((await (await fetch(B + page)).text()).includes('href="/offer-terms"'), page + " links the terms");
+  for (const page of ["/compare-auto-insurance-offer", "/compare-car-rates-offer"]) assert.ok((await (await fetch(B + page)).text()).includes('href="/offer-terms"'), page + " links the terms");
 });
 await t("tap without the page's link (server redirect): fbc built from the fbclid when there is no cookie, and saved", async () => {
   const r = await fetch(B + "/go/compare?age=65%2B&cid=cc_tapC&sid=nh_tapC&utm_source=fb&fbclid=IwAR_tapC123", { redirect: "manual" });

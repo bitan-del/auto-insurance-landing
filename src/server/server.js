@@ -10464,6 +10464,10 @@ const PAGES = {
   // the same page with no "insurance" anywhere in the address, title or copy (owner, 2026-11-21)
   "/compare-car-rates": "compare-car-rates.html",
   "/compare-car-rates/": "compare-car-rates.html",
+  // stored variation (owner, 2026-12-04: "make the landing pages how they were when we got sales, store this as a
+  // variation"): the exclusive 30-40% offer version of both pages, live on Dec 3; the main addresses are back to the Dec 2 pages
+  "/compare-auto-insurance-offer": "compare-auto-insurance-offer.html",
+  "/compare-car-rates-offer": "compare-car-rates-offer.html",
   // last step for people who already chatted with us on WhatsApp (one button -> Compare.com via /go/compare)
   "/your-quotes": "your-quotes.html",
   "/your-quotes/": "your-quotes.html",
@@ -33919,6 +33923,8 @@ function renderPagesList(){
     {group:"Ad landing pages"},
     {path:"/compare-car-rates",label:"Compare page, age buttons. Own Meta pixel; nothing about insurance in the address"},
     {path:"/compare-auto-insurance",label:"Compare page, age buttons. Site Meta pixel"},
+    {path:"/compare-auto-insurance-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version of the compare page, not in ads. Site Meta pixel"},
+    {path:"/compare-car-rates-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version, own Meta pixel, not in ads"},
     {path:"/your-quotes",label:"WhatsApp last step: one button to the partner"},
     {path:"/your-request",label:"WhatsApp template link: request details, age buttons to the partner"},
     {path:"/auto-insurance",label:"Car rates form: ZIP code, quick questions, then offers"},
