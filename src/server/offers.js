@@ -46,7 +46,7 @@ const LANDING_OFFER = "fastinsurerates";
 /* WhatsApp visitors go out on the WhatsApp shortlink (b), everyone else on the Facebook one (a), so Spunkstats
    reports each channel separately (utm_content a / b). WhatsApp = ch=wa from the page, from=whatsapp (/your-quotes)
    or utm_source=whatsapp. */
-const LANDING_PATHS = new Set(["/compare-car-rates", "/your-request", "/compare-auto-insurance-green"]);
+const LANDING_PATHS = new Set(["/compare-car-rates", "/your-request", "/compare-auto-insurance-green", "/compare-auto-insurance-purple"]);
 /* Landing pages with their own Meta pixel (owner, 2026-11-21). The page loads that pixel in the browser
    (src/compare-car-rates.html, keep the id in sync); here the server sends the same events to it:
    InitiateCheckout on the tap (same event_id as the browser's, so Meta counts it once) and Lead when the tap
@@ -200,7 +200,8 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   /* PAGE LINKS (owner, 2026-11-21: "put car rates as a separate page and link"): a landing page that can have its own
      partner link instead of the main one. Until one is saved it follows the main link; "Back" makes it follow again. */
   // page-green (owner, 2026-12-04): the green FastInsureRates-era copy of the compare page goes out on its own link
-  const PAGE_LINKS = { "page-ccr": "/compare-car-rates", "page-green": "/compare-auto-insurance-green" };
+  // page-cai (owner, 2026-12-04): the main ad page runs the green design on FastInsureRates; the navy copy (-purple) follows the main link
+  const PAGE_LINKS = { "page-ccr": "/compare-car-rates", "page-green": "/compare-auto-insurance-green", "page-cai": "/compare-auto-insurance" };
   const PAGE_ID = Object.fromEntries(Object.entries(PAGE_LINKS).map(([k, v]) => [v, k]));
   const isPageId = (id) => Object.prototype.hasOwnProperty.call(PAGE_LINKS, id);
   const isLinkId = (id) => isPageId(id) || !!offerById(id);

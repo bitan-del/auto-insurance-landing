@@ -6,6 +6,10 @@
   <!-- Ad landing page: one question (age range) -> /go/compare (server records the click and sends the
        visitor to our partner link). Kept out of search results. -->
   <meta name="robots" content="noindex, nofollow">
+  <!-- Variation (owner, 2026-12-04): the green look this page had while the partner was FastInsureRates (Nov 19-26,
+       when 12 of 28 phone taps became sales): dark teal hero with a green glow, raised green age buttons, and the
+       company band FastInsureRates' own page shows. Main ad page since 2026-12-04 (owner: "on the main auto insurance page run the green one"); its own
+       partner link (Partner links card, page-cai) = FastInsureRates. The navy version is /compare-auto-insurance-purple. -->
   <title>Compare Car Rates in Your Area · SmartRateFind</title>
   <meta name="description" content="Tap your age range and compare car rates in your area. Free, no obligation.">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
@@ -38,7 +42,7 @@
     /* test / team visitors (owner, 2026-12-04): the server answers quiet:true for them (offers.js quietFor), and then
        the tap sends Meta nothing: no InitiateCheckout from the pixel, no Meta ids on the partner link */
     function srfQ(p){var a=[];try{var s=localStorage.getItem("nh_sid")||localStorage.getItem("nh_sid_p")||"",t=new URLSearchParams(location.search).get("utm_source")||"";if(/^[\w-]{1,80}$/.test(s))a.push("sid="+s);if(t)a.push("src="+encodeURIComponent(t.slice(0,120)));}catch(e){}return a.length?p+(p.indexOf("?")<0?"?":"&")+a.join("&"):p;}
-    try{fetch(srfQ("/api/landing-offer"+(WA?"?ch=wa":""))).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;window.SRF_LINK=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
+    try{fetch(srfQ("/api/landing-offer?lp=%2Fcompare-auto-insurance"+(WA?"&ch=wa":""))).then(function(r){return r.json();}).then(function(d){if(d&&/^https:\/\//.test(d.url)){L=d;window.SRF_LINK=d;if(!opt)(d.warm||[]).forEach(hint);}}).catch(function(){});}catch(e){}
     function ck(n){var m=document.cookie.match(new RegExp("(?:^|;\\s*)"+n+"=([^;]+)"));return m?decodeURIComponent(m[1]):"";}
     // the ad click this browser landed with (fbclid) and when, kept 7 days so a later page or a fast tap can still send fbc
     var FB={f:"",t:0};try{var fq=new URLSearchParams(location.search).get("fbclid"),fs=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};
@@ -71,14 +75,13 @@
   <link rel="preload" href="/assets/fonts/plus-jakarta-sans-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
   <style>@font-face{font-family:"Plus Jakarta Sans";font-style:normal;font-weight:200 800;font-display:swap;src:url(/assets/fonts/plus-jakarta-sans-latin.woff2?v=1) format("woff2")}</style>
   <style>
-    /* partner-page palette (owner 2026-11-27: "should look and feel like an extension" of the page the main link lands on):
-       flat navy #0D1E41, green pill buttons #20AB56, light band #F6F8FC */
-    :root{--navy:#0D1E41;--navy-2:#091631;--lav:#52D58A;--lav-d:#178A44;--go:#20AB56;--go-d:#178A44;--ink:#0E2041;--muted:#5A6785;--line:#E3E8F2;--ghost:#F6F8FC}
+    /* FastInsureRates-era palette (the page as it was Nov 19-26): dark teal #1E3A3F, green #3CB96C, mint #8FE0AE */
+    :root{--navy:#1E3A3F;--navy-2:#162E33;--lav:#8FE0AE;--lav-d:#2E9E5A;--go:#3CB96C;--go-d:#2A9655;--ink:#17292C;--muted:#55686B;--line:#E3ECE8;--ghost:#F4F8F6}
     *{box-sizing:border-box}
     /* WhatsApp version (html.wa): continues the chat, no ad-style price example */
     html.wa .deal{display:none}
     .wa-chip{display:none}
-    html.wa .wa-chip{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:7px 14px 7px 8px;border-radius:99px;background:rgba(37,211,102,.12);border:1px solid rgba(37,211,102,.32);color:#E4F5EB;font-weight:700;font-size:13.5px}
+    html.wa .wa-chip{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:7px 14px 7px 8px;border-radius:99px;background:rgba(37,211,102,.14);border:1px solid rgba(37,211,102,.35);color:#E3F3EA;font-weight:700;font-size:13.5px}
     html.wa .wa-chip i{width:24px;height:24px;border-radius:50%;background:#25D366;display:inline-grid;place-items:center}
     html.wa .wa-chip svg{width:14px;height:14px}
     html.wa .date{display:none}
@@ -90,42 +93,44 @@
     .wrap{max-width:820px;margin:0 auto;padding:0 20px}
 
     /* ---------- hero: one column, everything points at the question ---------- */
-    .hero{color:#fff;text-align:center;padding-bottom:40px;background:var(--navy)}
+    .hero{color:#fff;text-align:center;padding-bottom:40px;
+      background:radial-gradient(700px 380px at 50% -10%,rgba(60,185,108,.30),transparent 70%),linear-gradient(180deg,var(--navy) 0%,var(--navy-2) 100%)}
     .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;max-width:1100px;margin:0 auto}
     .top img{display:block;height:24px;width:auto}
-    .chip{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:7px 14px;font-weight:700;font-size:13.5px;background:rgba(255,255,255,.1);color:#E4F5EB;white-space:nowrap}
-    .chip svg{width:16px;height:16px;color:var(--lav)}
+    .chip{display:inline-flex;align-items:center;gap:7px;border-radius:99px;padding:7px 14px;font-weight:700;font-size:13.5px;background:rgba(255,255,255,.1);color:#E3F3EA;white-space:nowrap}
+    .chip svg{width:16px;height:16px;color:#6EE7A0}
 
     .date{display:inline-block;margin-top:14px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--lav)}
     h1{margin:8px auto 0;max-width:720px;font-size:clamp(30px,5vw,50px);line-height:1.1;letter-spacing:-.025em;font-weight:800}
-    h1 .old{color:#B9C3DA;text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#FF7A7A}
-    h1 .new{color:var(--lav)}
+    h1 .old{color:#B9CCC8;text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:#FF7A7A}
+    h1 .new{color:#6EE7A0}
 
     .deal{display:inline-flex;align-items:center;gap:14px;margin:22px auto 0;padding:10px 12px 10px 18px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
-    .deal .was{font-size:22px;font-weight:800;color:#B9C3DA;text-decoration:line-through;text-decoration-color:#FF7A7A;text-decoration-thickness:2px}
+    .deal .was{font-size:22px;font-weight:800;color:#B9CCC8;text-decoration:line-through;text-decoration-color:#FF7A7A;text-decoration-thickness:2px}
     .deal svg{width:22px;height:22px;color:var(--lav)}
-    .deal .now{font-size:26px;font-weight:800;color:#fff}.deal .now small{font-size:14px;color:#B9C3DA;font-weight:600}
+    .deal .now{font-size:26px;font-weight:800;color:#fff}.deal .now small{font-size:14px;color:#B9CCC8;font-weight:600}
     .deal .cut{background:var(--go);color:#fff;border-radius:99px;padding:6px 12px;font-weight:800;font-size:15px}
 
     /* the question card */
-    .ask{margin:26px auto 0;background:#fff;color:var(--ink);border-radius:26px;padding:24px 22px 18px;box-shadow:0 30px 70px rgba(3,10,30,.45);max-width:760px;text-align:center}
-    .step{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d);background:#E5F6EC;border-radius:99px;padding:5px 12px}
+    .ask{margin:26px auto 0;background:#fff;color:var(--ink);border-radius:26px;padding:24px 22px 18px;box-shadow:0 30px 70px rgba(0,22,20,.45);max-width:760px;text-align:center}
+    .step{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d);background:#EAF6EF;border-radius:99px;padding:5px 12px}
     .ask h2{margin:10px 0 2px;font-size:clamp(22px,3vw,28px);letter-spacing:-.015em;font-weight:800}
     .ask .hint{margin:0 0 16px;color:var(--muted);font-size:15px}
     .ages{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
-    .ages button{appearance:none;border:0;cursor:pointer;font:inherit;color:#fff;border-radius:99px;padding:16px 8px 14px;
-      background:var(--go);box-shadow:0 10px 22px -10px rgba(32,171,86,.65);
+    /* raised green buttons, as on the FastInsureRates-era page */
+    .ages button{appearance:none;border:0;cursor:pointer;font:inherit;color:#fff;border-radius:16px;padding:16px 8px 14px;
+      background:linear-gradient(180deg,#4CCB7C,var(--go));box-shadow:0 4px 0 var(--go-d),0 12px 24px rgba(60,185,108,.28);
       display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s,box-shadow .12s,filter .12s}
     .ages button b{font-size:20px;font-weight:800;letter-spacing:-.01em;line-height:1.1;white-space:nowrap}
     .ages button span{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:700;opacity:.95}
     .ages button span svg{width:14px;height:14px}
-    .ages button:hover{background:var(--go-d);transform:translateY(-1px)}
-    .ages button:active{transform:scale(.98)}
+    .ages button:hover{filter:brightness(1.06);transform:translateY(-2px);box-shadow:0 6px 0 var(--go-d),0 16px 28px rgba(60,185,108,.32)}
+    .ages button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--go-d)}
     .ages button[disabled]{opacity:.65;cursor:default;transform:none}
-    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0;padding:0;list-style:none;font-size:14px;font-weight:700;color:#33415F}
+    .ticks{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 18px;margin:16px 0 0;padding:0;list-style:none;font-size:14px;font-weight:700;color:#27393C}
     .ticks li{display:inline-flex;align-items:center;gap:6px}
     .ticks svg{width:18px;height:18px;color:var(--go)}
-    .must{margin:10px 0 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#8C96AD}
+    .must{margin:10px 0 0;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7F9592}
 
     /* ---------- below the fold ---------- */
     .sec{padding:40px 0 8px}.sec:last-of-type{padding-bottom:46px}
@@ -141,28 +146,28 @@
     .steps div::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:34px;height:34px;margin:0 auto 10px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800}
     .steps b{display:block;font-size:16px} .steps span{color:var(--muted);font-size:14.5px}
 
-    .foot{background:var(--navy-2);color:#93A0BE;font-size:13px;padding:28px 0 34px}
+    .foot{background:var(--navy);color:#C3D6CF;font-size:13px;padding:28px 0 34px}
     .foot .wrap{max-width:1100px}
     .frow{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
     .foot img{height:20px;width:auto;display:block}
     .foot nav{display:flex;flex-wrap:wrap;gap:6px 16px}
-    .foot nav a{color:#DCE3F2;text-decoration:none} .foot nav a:hover{text-decoration:underline}
+    .foot nav a{color:#DDEBE4;text-decoration:none} .foot nav a:hover{text-decoration:underline}
     .foot p{margin:14px 0 0}
 
-    /* ---------- the companies the partner page shows: a light band like theirs ---------- */
+    /* ---------- the companies FastInsureRates' page shows, in a light band ---------- */
     .cband{background:var(--ghost);padding:26px 0 28px;text-align:center;overflow:hidden}
     .cband p{margin:0 0 16px;padding:0 16px;font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink)}
     .cbelt{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
     .crun{display:flex;width:max-content;animation:cbelt 30s linear infinite}
     .cset{display:flex;align-items:center;gap:34px;padding-right:34px}
     .cset img{display:block;height:34px;width:auto;max-width:150px;object-fit:contain}
-    .cset img.lm{height:22px} .cset img.nw{height:40px}
+    .cset img.lm{height:22px} .cset img.nw{height:40px} .cset img.ld{height:30px} .cset img.al{height:36px}
     @keyframes cbelt{to{transform:translateX(-50%)}}
     @media (min-width:960px){
       .cband{padding:34px 0 38px}
       .crun{animation:none;width:auto;justify-content:center} .cset{gap:48px;padding:0;flex-wrap:wrap;justify-content:center;width:100%} .cset[aria-hidden]{display:none}
       .cbelt{-webkit-mask-image:none;mask-image:none}
-      .cset img{height:38px;max-width:160px} .cset img.lm{height:24px} .cset img.nw{height:44px}
+      .cset img{height:38px;max-width:160px} .cset img.lm{height:24px} .cset img.nw{height:44px} .cset img.ld{height:32px} .cset img.al{height:40px}
     }
     @media (prefers-reduced-motion:reduce){ .crun{animation:none;width:auto;justify-content:center} .cset{flex-wrap:wrap;justify-content:center;padding:0} .cset[aria-hidden]{display:none} .cbelt{-webkit-mask-image:none;mask-image:none} }
 
@@ -228,10 +233,10 @@
     </div>
   </section>
 
-  <!-- the companies the partner page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
+  <!-- the companies FastInsureRates' page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
   <section class="cband" aria-label="Companies our partner compares">
     <p>Our partner compares companies like</p>
-    <div class="cbelt"><div class="crun"><div class="cset"><img src="/assets/partners/progressive.webp?v=1" alt="Progressive"><img src="/assets/partners/allstate.webp?v=1" alt="Allstate"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img src="/assets/partners/farmers.webp?v=1" alt="Farmers"><img src="/assets/partners/the-general.webp?v=1" alt="The General"><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt="Nationwide"></div><div class="cset" aria-hidden="true"><img src="/assets/partners/progressive.webp?v=1" alt=""><img src="/assets/partners/allstate.webp?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img src="/assets/partners/farmers.webp?v=1" alt=""><img src="/assets/partners/the-general.webp?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt=""></div></div></div>
+    <div class="cbelt"><div class="crun"><div class="cset"><img class="ld" src="/assets/partners/lemonade.webp?v=1" alt="Lemonade"><img class="al" src="/assets/partners/allied.webp?v=1" alt="Allied"><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt="Liberty Mutual"><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt="Nationwide"><img src="/assets/partners/the-general.webp?v=1" alt="The General"></div><div class="cset" aria-hidden="true"><img class="ld" src="/assets/partners/lemonade.webp?v=1" alt=""><img class="al" src="/assets/partners/allied.webp?v=1" alt=""><img class="lm" src="/assets/partners/liberty-mutual-wordmark.svg?v=1" alt=""><img class="nw" src="/assets/partners/nationwide.webp?v=1" alt=""><img src="/assets/partners/the-general.webp?v=1" alt=""></div></div></div>
   </section>
 
   <section class="sec">
@@ -252,7 +257,7 @@
         <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       </div>
       <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to our partner, where you answer the rest of the questions and see your rates. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
-      <p>Progressive, Allstate, Liberty Mutual, Farmers, The General and Nationwide names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
+      <p>Lemonade, Allied, Liberty Mutual, Nationwide and The General names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
@@ -300,7 +305,7 @@
         var age=b.getAttribute("data-age"),cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),ic=icOnce(cid);
         Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(x){x.disabled=true;});
         var s=b.querySelector("span");if(s)s.textContent="Loading your rates…";
-        var u=new URLSearchParams({age:age,cid:cid,eid:ic.eid,sid:window.NH_SID||""});
+        var u=new URLSearchParams({age:age,cid:cid,eid:ic.eid,sid:window.NH_SID||"",lp:"/compare-auto-insurance"});
         KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
         try{if(ic.first&&window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&(window.SRF_LINK.internal||window.SRF_LINK.quiet)))fbq("track","InitiateCheckout",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:age},{eventID:ic.eid});}catch(e){}
         window.SRF_GO(u);   // no waiting: the pixel call above is already queued

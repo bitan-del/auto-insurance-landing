@@ -10470,6 +10470,8 @@ const PAGES = {
   "/compare-car-rates-offer": "compare-car-rates-offer.html",
   // stored variation (owner, 2026-12-04): the compare page in the green look it had while the partner was FastInsureRates
   "/compare-auto-insurance-green": "compare-auto-insurance-green.html",
+  // the navy page that ran Nov 27 - Dec 4 (owner, 2026-12-04: "save the compare page as purple")
+  "/compare-auto-insurance-purple": "compare-auto-insurance-purple.html",
   // last step for people who already chatted with us on WhatsApp (one button -> Compare.com via /go/compare)
   "/your-quotes": "your-quotes.html",
   "/your-quotes/": "your-quotes.html",
@@ -33936,7 +33938,8 @@ function renderPagesList(){
   var SITE=[
     {group:"Ad landing pages"},
     {path:"/compare-car-rates",label:"Compare page, age buttons. Own Meta pixel; nothing about insurance in the address"},
-    {path:"/compare-auto-insurance",label:"Compare page, age buttons. Site Meta pixel"},
+    {path:"/compare-auto-insurance",label:"Compare page, age buttons, green look (since Dec 4), own partner link: FastInsureRates. Site Meta pixel"},
+    {path:"/compare-auto-insurance-purple",label:"Stored copy: the navy compare page (Nov 27 \u2013 Dec 4), follows the main link (Compare.com), not in ads. Site Meta pixel"},
     {path:"/compare-auto-insurance-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version of the compare page, not in ads. Site Meta pixel"},
     {path:"/compare-car-rates-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version, own Meta pixel, not in ads"},
     {path:"/compare-auto-insurance-green",label:"Variation (Dec 4): the green FastInsureRates-era look of the compare page, same partner link, not in ads. Site Meta pixel"},
