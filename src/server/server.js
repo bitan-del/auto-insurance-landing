@@ -14049,6 +14049,17 @@ const handleRequest = async (req, res) => {
     return send(res, 200, { ok: true, visitsWithRecording: sids.length, checked, filled }, { "Cache-Control": "no-store" });
   }
 
+  /* TESTING LABEL on recordings (owner, 2026-12-04: "in all the new page views add a testing label"): visits to the ad
+     landing pages while the Dec 3 offer version was live (13:22Z Dec 3 -> 02:28Z Dec 4; with the before-you-go card
+     19:35Z -> 02:07Z), and every visit to the stored -offer variations */
+  const testingPageOf = (pg, at) => {
+    pg = String(pg || "");
+    if (/^\/compare-(auto-insurance|car-rates)-offer\/?$/.test(pg)) return "offer page";
+    if (!/^\/compare-(auto-insurance|car-rates)\/?$/.test(pg)) return "";
+    const t = Date.parse(at || "");
+    if (!(t >= Date.parse("2026-12-03T13:22:00Z") && t < Date.parse("2026-12-04T02:28:00Z"))) return "";
+    return t >= Date.parse("2026-12-03T19:35:00Z") && t < Date.parse("2026-12-04T02:07:00Z") ? "offer page + confirm card" : "offer page";
+  };
   if (method === "GET" && url.startsWith("/api/admin/replays")) {
     if (!requireAuth(req, res)) return;
     const p = new URL(url, "http://x").searchParams;
@@ -14126,6 +14137,7 @@ const handleRequest = async (req, res) => {
     const only = p.get("only") || "all";
     const out = list.map((r) => ({
       rid: r.rid, sid: r.sid, page: r.page, dev: r.dev, vw: r.vw, vh: r.vh, at: r.started_at,
+      testing: testingPageOf(r.page, r.started_at),
       secs: r.t_first && r.t_last ? Math.max(0, Math.round((r.t_last - r.t_first) / 1000)) : 0,
       kb: Math.round((r.bytes || 0) / 1024), source: sourceOf({ utm_source: r.utm_source, referrer: r.referrer }) || "",
       city: [r.geo_city, r.geo_region].filter(Boolean).join(", "), device: [r.brand, r.model].filter(Boolean).join(" ") || r.device || "",
@@ -37429,7 +37441,7 @@ function renderRecordings(){
           : (x.page.slice(-9) === '/checkout' || x.step >= 1) ? '<span class="rc-out mid">Reached checkout</span>'
           : (x.secs && x.secs < 10) ? '<span class="rc-out bad">Left in ' + x.secs + 's</span>' : '<span class="rc-out">Browsed</span>';
         return '<tr class="vrow"><td><button class="rc-play" onclick="rcWatch(&quot;' + esc(x.rid) + '&quot;)" title="Watch">▶</button></td>'
-          + '<td>' + esc(when) + (x.page.slice(-9) === '/checkout' ? '<small class="amuted" style="display:block">checkout page</small>' : '') + '</td>'
+          + '<td>' + esc(when) + (x.page.slice(-9) === '/checkout' ? '<small class="amuted" style="display:block">checkout page</small>' : '') + (x.testing ? '<span title="New page test: ' + esc(x.testing) + '" style="display:inline-block;margin-top:3px;padding:1px 7px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.04em;color:#8a5a00;background:#fff4d6;border:1px solid #f2b705">TESTING · ' + esc(x.testing) + '</span>' : '') + '</td>'
           + '<td>' + rcPerson(x) + '</td>'
           + '<td>' + rcDur(x.secs) + '</td>'
           + '<td>' + (x.dev === 'm' ? 'Phone' : 'Desktop') + (x.device ? '<small class="amuted" style="display:block">' + esc(x.device) + '</small>' : '') + '</td>'
