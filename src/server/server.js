@@ -10468,6 +10468,8 @@ const PAGES = {
   // variation"): the exclusive 30-40% offer version of both pages, live on Dec 3; the main addresses are back to the Dec 2 pages
   "/compare-auto-insurance-offer": "compare-auto-insurance-offer.html",
   "/compare-car-rates-offer": "compare-car-rates-offer.html",
+  // stored variation (owner, 2026-12-04): the compare page in the green look it had while the partner was FastInsureRates
+  "/compare-auto-insurance-green": "compare-auto-insurance-green.html",
   // last step for people who already chatted with us on WhatsApp (one button -> Compare.com via /go/compare)
   "/your-quotes": "your-quotes.html",
   "/your-quotes/": "your-quotes.html",
@@ -33937,6 +33939,7 @@ function renderPagesList(){
     {path:"/compare-auto-insurance",label:"Compare page, age buttons. Site Meta pixel"},
     {path:"/compare-auto-insurance-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version of the compare page, not in ads. Site Meta pixel"},
     {path:"/compare-car-rates-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version, own Meta pixel, not in ads"},
+    {path:"/compare-auto-insurance-green",label:"Variation (Dec 4): the green FastInsureRates-era look of the compare page, same partner link, not in ads. Site Meta pixel"},
     {path:"/your-quotes",label:"WhatsApp last step: one button to the partner"},
     {path:"/your-request",label:"WhatsApp template link: request details, age buttons to the partner"},
     {path:"/auto-insurance",label:"Car rates form: ZIP code, quick questions, then offers"},
