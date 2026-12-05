@@ -30,6 +30,12 @@
        never saved for opted-out visitors). The personal details still stay out of the tap record (the copy of the partner
        link our server records has them removed) and the visit recorder masks every field. Meta: custom event CarDetailsDone when part 1
        is finished, CompleteRegistration when the whole form is finished here.
+       Address step (owner, 2026-12-05: "auto detect zip and have a auto address selector like google"): suggestions as they
+       type from an open address search (Photon, OpenStreetMap data; no key), leaning towards the visitor's state; picking
+       one fills the street and the ZIP. Plain typing still works if the lookup is slow or down.
+       The partner link also carries "#/car-coverage?continue=1": the partner's form then opens on its first unanswered
+       screen. Today the link still lands on the partner's ZIP page first, which drops that ending; it takes effect the day
+       the network gives a link that lands on the form itself (asked 2026-12-05).
        The one-tap version of this page is still at /compare-auto-insurance-green. -->
   <title>Compare Car Rates in Your Area · SmartRateFind</title>
   <meta name="description" content="Tap your age range and compare car rates in your area. Free, no obligation.">
@@ -69,7 +75,7 @@
     var FB={f:"",t:0};try{var fq=new URLSearchParams(location.search).get("fbclid"),fs=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};
       if(fq&&/^[\w-]{8,500}$/.test(fq)&&fq!==fs.f){fs={f:fq,t:Date.now()};localStorage.setItem("srf_fbclid",JSON.stringify(fs));}
       if(fs.f&&Date.now()-fs.t<7*864e5)FB=fs;}catch(e){}
-    return function(params,extra,hide){   // extra: the visitor's own answers for the partner's form; hide: {keys,tag} personal details our server must not record
+    return function(params,extra,hide,frag){   // extra: the visitor's own answers for the partner's form; hide: {keys,tag} personal details our server must not record; frag: ending after "#" for the partner's form
       if(WA){try{params.set("ch","wa");}catch(e){}}
       var qs=params.toString();
       if(/(?:^|;\s*)trg_optout=1/.test(document.cookie)){location.assign("/quotes-unavailable");return;}
@@ -84,6 +90,7 @@
           if(/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp))x.searchParams.set("fbp",fbp);
           if(/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc))x.searchParams.set("fbc",fbc);u=x.toString();}catch(e){}}
         if(extra){try{var z=new URL(u);Object.keys(extra).forEach(function(k){if(extra[k]!==""&&extra[k]!=null)z.searchParams.set(k,String(extra[k]));});u=z.toString();}catch(e){}}
+        if(frag&&/^[\w\/?=&-]{1,80}$/.test(frag))u=u.split("#")[0]+"#"+frag;
       }
       // the record of the tap carries the exact link sent to the partner (pl), shown in admin Meta > Deep ledger
       var rec=u;   // the copy our server keeps: personal details taken out, only a note that they were passed
@@ -231,6 +238,14 @@
     .opts.frm button.go:active,.opts.frm button.go.on{transform:translateY(3px);box-shadow:0 1px 0 var(--go-d)}
     .opts.frm button.qskip{display:block;width:auto;min-height:0;margin:14px auto 0;padding:6px 8px;border:0;background:none;color:var(--muted);font-size:14px;font-weight:700;text-decoration:underline}
     .opts.frm button.qskip:active{background:none;color:var(--ink);transform:none}
+    /* address suggestions */
+    .sug{margin:-4px 0 12px;border:2px solid #C9DFD3;border-radius:14px;overflow:hidden;background:#fff}
+    .sug[hidden]{display:none}
+    .opts.frm button.sugi{display:block;width:100%;min-height:56px;padding:8px 14px;text-align:left;border:0;border-bottom:1px solid #E3ECE8;border-radius:0;background:#fff;box-shadow:none;transform:none}
+    .opts.frm button.sugi:active{background:#EAF6EF}
+    .sugi b{display:block;font-size:17px;font-weight:800;color:var(--ink);line-height:1.2}
+    .sugi span{display:block;margin-top:2px;font-size:14px;font-weight:600;color:var(--muted)}
+    .sugc{margin:0;padding:5px 12px 6px;font-size:11px;text-align:right;color:#8A9B97}
     .qerr{margin:0 0 8px;min-height:20px;text-align:center;font-size:14.5px;font-weight:700;color:#B42318}
     .qload{grid-column:1/-1;padding:22px 0;color:var(--muted);font-weight:700;font-size:15px}
     .qnote{margin:14px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted)}
@@ -408,15 +423,15 @@
     function pix(name,data,id){try{if(window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&(window.SRF_LINK.internal||window.SRF_LINK.quiet)))fbq("track",name,data||{},id?{eventID:id}:undefined);}catch(e){}}
     // record the tap and open the partner link; extra = the visitor's answers for the partner's form
     function pixc(name){try{if(window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&(window.SRF_LINK.internal||window.SRF_LINK.quiet)))fbq("trackCustom",name);}catch(e){}}
-    function goOut(age,cid,eid,extra,hide){
+    function goOut(age,cid,eid,extra,hide,frag){
       var u=new URLSearchParams({age:age,cid:cid,eid:eid,sid:window.NH_SID||"",lp:"/compare-auto-insurance"});
       KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
-      window.SRF_GO(u,extra,hide);
+      window.SRF_GO(u,extra,hide,frag);
     }
     /* Quick-tap questions run only while this page's partner link ends at the partner whose form takes answers from
        the link (FastInsureRates). With any other link the age tap goes straight to the partner, as before. */
     function fastLane(){var L=window.SRF_LINK;if(!L||L.internal)return false;
-      return (L.warm||[]).some(function(h){return /(^|\.)fastinsurerates\.com$/i.test(String(h).replace(/:\d+$/,""));});}
+      return /\/(m7DH9aKI|OzefkFJA)(\?|#|$)/.test(String(L.url||""))||(L.warm||[]).some(function(h){return /(^|\.)fastinsurerates\.com$/i.test(String(h).replace(/:\d+$/,""));});}
     function whenLink(fn){var t0=Date.now();(function w(){if(!window.SRF_LINK&&Date.now()-t0<1500)return setTimeout(w,100);fn();})();}
 
     var AGE="",IC=null,OUTS=0,A={},HIST=[],CUR="",LOCK=false;
@@ -476,7 +491,7 @@
         finished:stepName==="sent to partner"?(A.phone?"all":"on partner"):""};
       var body=JSON.stringify({draft_id:A.dr,vertical:"auto-insurance",step:stepName,steps_done:Math.min(20,window.SRF_STEP||0),sid:window.NH_SID||"",cid:(IC&&IC.cid)||"",
         utm_source:q.get("utm_source")||"",utm_campaign:q.get("utm_campaign")||"",utm_content:q.get("utm_content")||"",
-        fields:{first_name:A.first||"",last_name:A.last||"",email:A.email||"",phone:A.phone||"",address1:A.street||"",zip:A.zip||"",insured:A.plan||"",answers:ans}});
+        fields:{first_name:A.first||"",last_name:A.last||"",email:A.email||"",phone:A.phone||"",address1:A.street||"",city:A.city||"",state:A.state||"",zip:A.zip||"",insured:A.plan||"",answers:ans}});
       var ok=false;try{ok=navigator.sendBeacon&&navigator.sendBeacon("/api/leads/progress",new Blob([body],{type:"application/json"}));}catch(e){}
       if(!ok)fetch("/api/leads/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});
     }catch(e){}}
@@ -523,6 +538,41 @@
       sk.addEventListener("click",function(){if(!LOCK)leave(false);});box.appendChild(sk);
       if(setup)setup(ins);
       try{ins[order[0]].focus({preventScroll:true});}catch(e){}}
+    /* Address suggestions while they type: an open address search (Photon, OpenStreetMap data, no key), leaning towards the
+       visitor's state. Picking one fills the street and the ZIP. Slow or down = the field is plain typing, as before. */
+    var ST={"Alabama":["AL",32.8,-86.8],"Alaska":["AK",64.2,-152.5],"Arizona":["AZ",34.2,-111.7],"Arkansas":["AR",34.9,-92.4],"California":["CA",37.2,-119.4],"Colorado":["CO",39,-105.5],"Connecticut":["CT",41.6,-72.7],"Delaware":["DE",39,-75.5],"District of Columbia":["DC",38.9,-77],"Florida":["FL",28.6,-82.4],"Georgia":["GA",32.7,-83.4],"Hawaii":["HI",20.8,-156.3],"Idaho":["ID",44.4,-114.6],"Illinois":["IL",40,-89.2],"Indiana":["IN",39.9,-86.3],"Iowa":["IA",42.1,-93.5],"Kansas":["KS",38.5,-98.4],"Kentucky":["KY",37.5,-85.3],"Louisiana":["LA",31.1,-92],"Maine":["ME",45.4,-69.2],"Maryland":["MD",39,-76.8],"Massachusetts":["MA",42.3,-71.8],"Michigan":["MI",44.3,-85.4],"Minnesota":["MN",46.3,-94.3],"Mississippi":["MS",32.7,-89.7],"Missouri":["MO",38.4,-92.5],"Montana":["MT",47,-109.6],"Nebraska":["NE",41.5,-99.8],"Nevada":["NV",39.3,-116.6],"New Hampshire":["NH",43.7,-71.6],"New Jersey":["NJ",40.2,-74.7],"New Mexico":["NM",34.4,-106.1],"New York":["NY",42.9,-75.5],"North Carolina":["NC",35.6,-79.4],"North Dakota":["ND",47.5,-100.5],"Ohio":["OH",40.3,-82.8],"Oklahoma":["OK",35.6,-97.5],"Oregon":["OR",43.9,-120.6],"Pennsylvania":["PA",40.9,-77.8],"Rhode Island":["RI",41.7,-71.5],"South Carolina":["SC",33.9,-80.9],"South Dakota":["SD",44.4,-100.2],"Tennessee":["TN",35.9,-86.4],"Texas":["TX",31.5,-99.3],"Utah":["UT",39.3,-111.7],"Vermont":["VT",44.1,-72.7],"Virginia":["VA",37.5,-78.9],"Washington":["WA",47.4,-120.5],"West Virginia":["WV",38.6,-80.6],"Wisconsin":["WI",44.6,-89.9],"Wyoming":["WY",43,-107.5]};
+    var GEO={st:""},PICK={zip:"",city:"",st:""};
+    try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(d){if(d&&ST[d.state])GEO.st=d.state;}).catch(function(){});}catch(e){}
+    function addrSuggest(ins){
+      var box=document.createElement("div");box.className="sug";box.hidden=true;
+      var row=ins.street.parentNode.parentNode;row.parentNode.insertBefore(box,row.nextSibling);
+      var seq=0,timer=null,last=ins.street.value;
+      function close(){box.hidden=true;box.innerHTML="";}
+      function pick(r){ins.street.value=r.line;last=r.line;if(r.zip)ins.zip.value=r.zip;PICK={zip:r.zip||"",city:r.city,st:r.st};close();
+        try{if(r.zip)ins.street.blur();else ins.zip.focus();}catch(e){}}
+      function render(list){box.innerHTML="";if(!list.length){box.hidden=true;return;}
+        list.forEach(function(r){var b=document.createElement("button");b.type="button";b.className="sugi";
+          var t=document.createElement("b");t.textContent=r.line;var d=document.createElement("span");d.textContent=[r.city,r.st].filter(Boolean).join(", ")+(r.zip?" "+r.zip:"");
+          b.appendChild(t);b.appendChild(d);b.addEventListener("click",function(){pick(r);});box.appendChild(b);});
+        var c=document.createElement("p");c.className="sugc";c.textContent="Suggestions © OpenStreetMap contributors";box.appendChild(c);box.hidden=false;}
+      function look(){var v=ins.street.value.replace(/\s+/g," ").trim();if(v===last)return;last=v;
+        var num=(v.match(/^\d+[A-Za-z]?(?=\s)/)||[""])[0],words=v.slice(num.length).toLowerCase().split(/[^a-z0-9]+/).filter(function(w){return w.length>=3;});
+        if(!words.length){seq++;close();return;}
+        var my=++seq,g=GEO.st&&ST[GEO.st];
+        var u="https://photon.komoot.io/api/?limit=10&lang=en&bbox=-125,24,-66,50&q="+encodeURIComponent(v+(GEO.st?", "+GEO.st:""))+(g?"&lat="+g[1]+"&lon="+g[2]+"&zoom=6&location_bias_scale=0.4":"");
+        fetch(u).then(function(r){return r.json();}).then(function(d){if(my!==seq||CUR!=="addr")return;
+          var out=[],seen={};
+          (d.features||[]).forEach(function(f){var p=f.properties||{};
+            if(String(p.countrycode||"").toUpperCase()!=="US"||(p.type!=="house"&&p.type!=="street"))return;
+            var street=p.street||(p.type==="street"?p.name:"");if(!street)return;
+            var sw=street.toLowerCase().split(/[^a-z0-9]+/);   // every word they typed must start a word of the street name
+            if(!words.every(function(w){return sw.some(function(x){return x.indexOf(w)===0||(w.length>=4&&w.indexOf(x)===0&&x.length>=2);});}))return;
+            var line=((num||p.housenumber)?(num||p.housenumber)+" ":"")+street,st=(ST[p.state]||[""])[0],city=p.city||p.town||p.village||p.county||"";
+            var key=(line+"|"+city+"|"+st).toLowerCase();if(seen[key])return;seen[key]=1;
+            out.push({line:line,city:city,st:st,zip:/^\d{5}/.test(p.postcode||"")?String(p.postcode).slice(0,5):"",same:GEO.st&&p.state===GEO.st?1:0,house:(p.type==="house"&&(!num||String(p.housenumber||"").toLowerCase()===num.toLowerCase()))?1:0});});
+          out.sort(function(a,b){return (b.same-a.same)||(b.house-a.house)||((b.zip?1:0)-(a.zip?1:0));});render(out.slice(0,4));}).catch(function(){});}
+      ins.street.addEventListener("input",function(){clearTimeout(timer);timer=setTimeout(look,280);});
+    }
     function yesNo(id,title,hint){head(id,title,hint);opts("big",[{t:"Yes",v:"yes"},{t:"No",v:"no"}],function(it){answer(id,it.v);});}
     function loading(){var box=$("qOpts");box.className="opts";box.innerHTML='<div class="qload">Loading…</div>';}
     function show(id){
@@ -573,13 +623,14 @@
           function(v){var ok=function(x){return /^[A-Za-z][A-Za-z '.-]*$/.test(x)&&x.replace(/[^A-Za-z]/g,"").length>=2;};return ok(v.first)&&ok(v.last)?"":"Please enter your first and last name.";},
           function(v){answer("name","1",{first:v.first,last:v.last});});return;}
       if(id==="military"){yesNo(id,"Are you or your spouse active military or an honorably discharged veteran?","Some providers have military rates.");return;}
-      if(id==="addr"){head(id,"What is your home address?","Rates depend on where the car is kept.");
+      if(id==="addr"){head(id,"What is your home address?","Start typing, then pick your address from the list.");
+        var cleanSt=function(x){return String(x).replace(/[^A-Za-z0-9 .,'\/-]/g," ").replace(/\s+/g," ").trim();};
         form([[{k:"street",l:"Street address",n:"address",ac:"address-line1",cap:"words",max:80,ph:"123 Main St"}],[{k:"zip",l:"ZIP code",n:"zip",im:"numeric",ac:"postal-code",max:5,ph:"5 digits",c:"ctr"}]],
-          function(v){var st=v.street.replace(/[^A-Za-z0-9 .,'\/-]/g," ").replace(/\s+/g," ").trim();
+          function(v){var st=cleanSt(v.street);
             if(st.length<4||!/[A-Za-z]/.test(st))return "Please enter your street address.";
             if(!/^\d{5}$/.test(v.zip))return "Please enter your 5-digit ZIP code.";return "";},
-          function(v){answer("addr","1",{street:v.street.replace(/[^A-Za-z0-9 .,'\/-]/g," ").replace(/\s+/g," ").trim(),zip:v.zip});},
-          function(ins){ins.zip.addEventListener("input",function(){var x=ins.zip.value.replace(/\D/g,"").slice(0,5);if(x!==ins.zip.value)ins.zip.value=x;});});return;}
+          function(v){answer("addr","1",{street:cleanSt(v.street),zip:v.zip,city:PICK.zip===v.zip?PICK.city:"",state:PICK.zip===v.zip?PICK.st:""});},
+          function(ins){ins.zip.addEventListener("input",function(){var x=ins.zip.value.replace(/\D/g,"").slice(0,5);if(x!==ins.zip.value)ins.zip.value=x;});addrSuggest(ins);});return;}
       if(id==="email"){head(id,"What is your email address?","Your rates are sent here.");
         form([[{k:"emailT",l:"Email",n:"email",t:"email",im:"email",ac:"email",max:100,ph:"name@example.com"}]],
           function(v){return /^[^\s@&=#%]+@[^\s@&=#%]+\.[A-Za-z]{2,}$/.test(v.emailT)?"":"Please check your email address.";},
@@ -640,7 +691,8 @@
         li("Tap the big green button there");li("Then tap “Continue”");li("Add the details it still needs and see your rates");}
       hand.hidden=false;
       var ex=partnerAnswers();
-      setTimeout(function(){goOut(AGE,cid,eid,ex,{keys:PRIV,tag:full?"sent":"partly"});},600);   // the partner link takes a few seconds; this screen says what comes next
+      ex.lead_type="auto";ex.form_id="1";   // what the partner's own ZIP page adds; needed once the link lands on the form itself
+      setTimeout(function(){goOut(AGE,cid,eid,ex,{keys:PRIV,tag:full?"sent":"partly"},"/car-coverage?continue=1");},600);   // the partner link takes a few seconds; this screen says what comes next
       setTimeout(function(){hand.className="hand slow";},8000);
     }
     $("handGo").addEventListener("click",function(){if(window.SRF_LAST)location.assign(window.SRF_LAST);});
