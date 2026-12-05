@@ -489,7 +489,7 @@
         provider:A.plan==="yes"?(A.provT||""):"",with_provider:A.plan==="yes"?(SINCE_T[A.since]||""):"",own_home:A.home||"",home_and_car:A.home==="yes"?(A.bundle||""):"",
         birth_date:A.dob||"",gender:A.gender||"",married:A.married||"",at_fault_3y:A.fault||"",dui_3y:A.dui||"",military:A.military||"",
         finished:stepName==="sent to partner"?(A.phone?"all":"on partner"):""};
-      var body=JSON.stringify({draft_id:A.dr,vertical:"auto-insurance",step:stepName,steps_done:Math.min(20,window.SRF_STEP||0),sid:window.NH_SID||"",cid:(IC&&IC.cid)||"",
+      var body=JSON.stringify({draft_id:A.dr,vertical:"auto-insurance",step:stepName,steps_done:Math.min(20,window.SRF_STEP||0),sid:window.NH_SID||"",cid:(IC&&(IC.out||IC.cid))||"",
         utm_source:q.get("utm_source")||"",utm_campaign:q.get("utm_campaign")||"",utm_content:q.get("utm_content")||"",
         fields:{first_name:A.first||"",last_name:A.last||"",email:A.email||"",phone:A.phone||"",address1:A.street||"",city:A.city||"",state:A.state||"",zip:A.zip||"",insured:A.plan||"",answers:ans}});
       var ok=false;try{ok=navigator.sendBeacon&&navigator.sendBeacon("/api/leads/progress",new Blob([body],{type:"application/json"}));}catch(e){}
@@ -679,8 +679,9 @@
     function leave(full){
       A.done=true;step(30);
       if(!IC){var c0=newCid();IC=icOnce(c0);IC.cid=c0;}
-      saveDraft("sent to partner");save();
       var first=IC.first&&OUTS===0,cid=first?IC.cid:newCid(),eid=IC.eid;OUTS++;
+      IC.out=cid;   // the click id this tap carries to the partner: saved with the form, so a sale can be shown next to the person
+      saveDraft("sent to partner");save();
       if(full){var once=false;try{once=!sessionStorage.getItem("srf_cr");sessionStorage.setItem("srf_cr","1");}catch(e){}
         if(once)pix("CompleteRegistration",{content_name:"compare_form_done",age_range:AGE},"cr_"+eid);}
       var hand=$("hand"),L=$("handL"),li=function(t){var e=document.createElement("li");e.textContent=t;L.appendChild(e);};L.innerHTML="";

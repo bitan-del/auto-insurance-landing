@@ -203,7 +203,7 @@ export function createLeads({ db, isAuthed, send, config }) {
           first_name, last_name, email, phone, address1, address2, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, utm_content, ip, ua, source)
           VALUES (:draft_id, :now, :now, :vertical, :last_step, :steps_done, :session_id, :click_id, :first_name, :last_name, :email, :phone,
           :address1, :address2, :city, :state, :zip, :insured, :start_when, :answers, :utm_source, :utm_campaign, :utm_content, :ip, :ua, :source)
-          ON CONFLICT(draft_id) DO UPDATE SET updated_at=:now, last_step=:last_step,
+          ON CONFLICT(draft_id) DO UPDATE SET updated_at=:now, last_step=:last_step, click_id=COALESCE(NULLIF(:click_id,''), click_id),
             steps_done=MAX(steps_done, :steps_done),
             first_name=COALESCE(NULLIF(:first_name,''), first_name), last_name=COALESCE(NULLIF(:last_name,''), last_name),
             email=COALESCE(NULLIF(:email,''), email), phone=COALESCE(NULLIF(:phone,''), phone),
@@ -330,9 +330,14 @@ export function createLeads({ db, isAuthed, send, config }) {
       backfillSources(db, "ins_lead_drafts", "draft_id", ["utm_source", "session_id"]);
       try { backfillSources(db, "ins_offer_clicks", "id", ["utm_source", "session_id", "detail"]); } catch {}
       const requests = db.prepare("SELECT created_at, types, last_name, email, phone, matched, status FROM ins_privacy_requests ORDER BY created_at DESC LIMIT 200").all();
-      const drafts = db.prepare(`SELECT created_at, updated_at, vertical, last_step, steps_done, first_name, last_name, email, phone,
-        address1, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, source FROM ins_lead_drafts
-        WHERE completed = 0 ORDER BY updated_at DESC LIMIT 500`).all();
+      const DRAFT_COLS = `created_at, updated_at, vertical, last_step, steps_done, first_name, last_name, email, phone,
+        address1, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, source`;
+      // sale: what the partner paid for this person's tap (their click id), null when it has not become a sale
+      let drafts;
+      try { drafts = db.prepare(`SELECT ${DRAFT_COLS}, (SELECT c.payout FROM ins_conversions c WHERE c.click_id = ins_lead_drafts.click_id
+        AND COALESCE(ins_lead_drafts.click_id, '') <> '' AND COALESCE(c.status, '') <> 'rejected' LIMIT 1) sale
+        FROM ins_lead_drafts WHERE completed = 0 ORDER BY updated_at DESC LIMIT 500`).all(); }
+      catch { drafts = db.prepare(`SELECT ${DRAFT_COLS} FROM ins_lead_drafts WHERE completed = 0 ORDER BY updated_at DESC LIMIT 500`).all(); }
       const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
       const funnel = db.prepare(`SELECT vertical, COUNT(*) started, SUM(completed) completed,
         SUM(email <> '') with_email, SUM(phone <> '') with_phone FROM ins_lead_drafts WHERE created_at >= ? GROUP BY vertical`).all(since30);
@@ -379,111 +384,272 @@ export function createLeads({ db, isAuthed, send, config }) {
   return { handle };
 }
 
-/* Admin page. Every visitor-supplied value is inserted with textContent, never innerHTML. */
+/* Admin page (redesigned 2026-12-05, owner: "make the lead page look proper it looks clumsy"): the people first, one row each
+   (who, contact, address, car, what happened), every answer behind a click, search and filters; the older tables folded
+   away below. Same look as the panel header. Every visitor-supplied value is inserted with textContent, never innerHTML. */
 const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex"/>
 <title>Leads — Ferum AI</title>
 <style>
+  /* Same language as the panel header: Inter, soft grey lines, rounded cards, black pills. */
+  :root{--ink:#0c0c0d;--mut:#6b6b76;--faint:#9a9aa3;--line:#ebebee;--bg:#f6f6f7;--card:#fff;--soft:#f1f1f3;
+    --ok:#127a3b;--okbg:#e6f6ec;--info:#1c4fbf;--infobg:#e8eefc;--warn:#8a5a00;--warnbg:#fdf3df;--bad:#b4321f;--badbg:#fbe9e5}
   *{box-sizing:border-box}
-  body{margin:0;background:#f6f6f7;color:#111;font:14px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif}
-  main{max-width:1320px;margin:0 auto;padding:20px 16px 48px}
-  .card{background:#fff;border:1px solid #e3e3df;padding:18px;margin-bottom:16px}
-  h2{margin:0 0 12px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#555;display:flex;align-items:center;gap:12px}
-  h2 a{margin-left:auto;font-size:12px;letter-spacing:0;text-transform:none;color:#111;border:1px solid #111;padding:6px 12px;text-decoration:none}
-  h2 a+a{margin-left:0}
-  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-  .kpi{background:#fff;border:1px solid #e3e3df;padding:14px}.kpi b{display:block;font-size:26px;line-height:1.1}.kpi span{font-size:12px;color:#666}
-  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
-  .tbl{width:100%;overflow-x:auto;max-height:560px;overflow-y:auto}table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid #eee;white-space:nowrap;vertical-align:top}
-  th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#777;font-weight:600;position:sticky;top:0;background:#fff}
-  td.n{text-align:right;font-variant-numeric:tabular-nums}
-  .tag{display:inline-block;padding:1px 7px;font-size:11px;border-radius:99px;background:#eee;margin-right:4px}
-  .tag.ok{background:#e3f4e8;color:#1d7a3a}.tag.no{background:#fff4e5;color:#7a4a00}.tag.bad{background:#fbe9e5;color:#b4452b}
-  .muted{color:#888}.hint{font-size:12px;color:#666;margin:-4px 0 12px}
-  .src{display:inline-block;padding:1px 8px;font-size:11px;font-weight:700;border-radius:99px;white-space:nowrap}
-  .src-whatsapp{background:#e3f7ea;color:#127a3b}.src-meta{background:#e6edfd;color:#1c4fbf}.src-other{background:#eee;color:#555}
-  .sf{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
-  .sf button{border:1px solid #ccc;background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-  .sf button.on{background:#111;color:#fff;border-color:#111}
-  #srcTbl td.n b{font-size:16px}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.006em;-webkit-font-smoothing:antialiased}
+  main{max-width:1480px;margin:0 auto;padding:28px 24px 64px}
+  a{color:inherit}
+  button{font:inherit;color:inherit}
+
+  .head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+  .head h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+  .head p{margin:6px 0 0;color:var(--mut);max-width:720px}
+  .head p b{color:var(--ink);font-weight:600}
+  .acts{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13.5px;text-decoration:none;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+  .btn:hover{border-color:#d6d6db}
+  .btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+  .btn svg{width:16px;height:16px}
+
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:0 1px 2px rgba(16,24,40,.03)}
+  .kpi b{display:block;font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+  .kpi span{display:block;margin-top:4px;font-size:12.5px;color:var(--mut)}
+  .kpi.hl{background:var(--ink);border-color:var(--ink);color:#fff}.kpi.hl span{color:#c9c9d1}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.03);overflow:hidden}
+  .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .search{position:relative;flex:1 1 260px;max-width:380px}
+  .search svg{position:absolute;left:12px;top:50%;width:16px;height:16px;margin-top:-8px;color:var(--faint)}
+  .search input{width:100%;height:40px;padding:0 12px 0 36px;border:1px solid var(--line);border-radius:11px;background:var(--bg);font:inherit;outline:none}
+  .search input:focus{border-color:var(--ink);background:#fff}
+  .seg{display:inline-flex;gap:3px;padding:4px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+  .seg button{height:32px;padding:0 12px;border:0;border-radius:8px;background:transparent;font-weight:600;font-size:13px;color:#52525b;cursor:pointer;white-space:nowrap}
+  .seg button:hover{background:#fff;color:var(--ink)}
+  .seg button.on{background:var(--ink);color:#fff}
+  .seg button i{font-style:normal;opacity:.6;margin-left:5px;font-variant-numeric:tabular-nums}
+  .count{margin-left:auto;font-size:12.5px;color:var(--mut);white-space:nowrap}
+
+  .cols,.row{display:grid;grid-template-columns:minmax(210px,1.25fr) minmax(210px,1.25fr) minmax(190px,1.3fr) minmax(150px,1fr) minmax(190px,auto) 36px;gap:16px;align-items:center}
+  .cols{padding:10px 18px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--line);background:#fcfcfd}
+  .person{border-bottom:1px solid var(--line)}
+  .person:last-child{border-bottom:0}
+  .row{padding:14px 18px;cursor:pointer}
+  .row:hover{background:#fafafb}
+  .who{display:flex;align-items:center;gap:12px;min-width:0}
+  .av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-weight:700;font-size:13px;color:#52525b}
+  .av.full{background:var(--okbg);color:var(--ok)}
+  .who b{display:block;font-weight:650;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .who b.none{color:var(--faint);font-weight:500}
+  .who small,.cell small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cell{min-width:0}
+  .cell div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cell a{text-decoration:none}.cell a:hover{text-decoration:underline}
+  .dash{color:#c4c4cb}
+  .st{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:650;white-space:nowrap;background:var(--soft);color:#52525b}
+  .chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.9}
+  .chip.ok{background:var(--okbg);color:var(--ok)}.chip.info{background:var(--infobg);color:var(--info)}.chip.warn{background:var(--warnbg);color:var(--warn)}
+  .chip.sale{background:var(--ink);color:#fff}.chip.plain::before{display:none}
+  .prog{width:120px;height:4px;border-radius:99px;background:var(--soft);overflow:hidden}
+  .prog i{display:block;height:100%;border-radius:99px;background:var(--ink)}
+  .tog{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer}
+  .tog svg{width:14px;height:14px;transition:transform .15s}
+  .person.open .tog svg{transform:rotate(180deg)}
+  .more{display:none;padding:4px 18px 18px 68px}
+  .person.open .more{display:block}
+  .person.open .row{background:#fafafb}
+  .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 18px;padding:16px 18px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+  .facts dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  .facts dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+  .empty{padding:44px 18px;text-align:center;color:var(--mut)}
+  .empty b{display:block;font-size:16px;color:var(--ink);margin-bottom:4px}
+
+  details.sec{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.03);overflow:hidden}
+  details.sec>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:15px 18px;cursor:pointer;font-weight:650}
+  details.sec>summary::-webkit-details-marker{display:none}
+  details.sec>summary .n{font-size:12px;font-weight:650;color:var(--mut);background:var(--soft);border-radius:99px;padding:2px 9px}
+  details.sec>summary .sp{margin-left:auto;display:flex;align-items:center;gap:10px;color:var(--faint);font-weight:500;font-size:12.5px}
+  details.sec>summary svg{width:14px;height:14px;transition:transform .15s}
+  details.sec[open]>summary svg{transform:rotate(180deg)}
+  details.sec[open]>summary{border-bottom:1px solid var(--line)}
+  .inner{padding:14px 18px 18px}
+  .hint{margin:0 0 12px;font-size:12.5px;color:var(--mut)}
+  .tbl{width:100%;overflow:auto;max-height:520px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+  th{position:sticky;top:0;background:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  td.wrap{white-space:normal;min-width:260px;color:var(--mut)}
+  .muted{color:var(--faint)}
+  .tag{display:inline-block;padding:2px 9px;font-size:11.5px;font-weight:650;border-radius:99px;background:var(--soft);color:#52525b;margin-right:4px}
+  .tag.ok{background:var(--okbg);color:var(--ok)}.tag.bad{background:var(--badbg);color:var(--bad)}
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:18px}
+
+  @media (max-width:1180px){ .kpis{grid-template-columns:repeat(3,1fr)}
+    .cols{display:none}
+    .row{grid-template-columns:1fr 36px;gap:10px 12px}
+    .row>.who{grid-column:1} .row>.tog{grid-column:2;grid-row:1}
+    .row>.cell,.row>.st{grid-column:1/-1;padding-left:50px}
+    .st{flex-direction:row;flex-wrap:wrap;align-items:center}
+    .more{padding-left:18px} }
+  @media (max-width:640px){ main{padding:18px 14px 48px} .kpis{grid-template-columns:repeat(2,1fr)} .count{margin-left:0} .two{grid-template-columns:1fr} }
 </style></head><body>
 <!--FERUM_HEADER-->
 <main>
-  <div class="kpis" id="kpis"></div>
-  <section class="card"><h2>Where leads come from · 30 days</h2>
-    <p class="hint"><b>WhatsApp</b>: reached us from a WhatsApp chat (links tagged utm_source=whatsapp, or the /your-quotes page). <b>Meta ads</b>: clicked a Facebook or Instagram ad straight to our pages. <b>Other</b>: everything else.</p>
-    <div class="tbl"><table id="srcTbl"></table></div>
-    <div class="sf" id="sf" style="margin-top:12px"></div></section>
-  <section class="card"><h2>Form funnel by industry · 30 days</h2><div class="tbl"><table id="funnel"></table></div></section>
-  <section class="card"><h2>Partial forms (not finished) <a href="/api/admin/drafts.csv">Download CSV</a></h2>
-    <p class="hint">Saved step by step as people fill the forms. <b>No consent was given</b>: use these for email follow-up only, never calls or texts. Opted-out visitors are never saved. Forms from the car rates ad page are here too: step &ldquo;sent to partner&rdquo; means they went on to the partner with their answers, and &ldquo;finished: all&rdquo; that they filled in everything first.</p>
-    <div class="tbl"><table id="drafts"></table></div></section>
-  <section class="card"><h2>Completed leads <a href="/api/admin/leads.csv">Download CSV</a></h2>
-    <p class="hint" id="ret"></p><div class="tbl"><table id="leads"></table></div></section>
-  <div class="grid2">
-    <section class="card"><h2>Offer clicks by partner · 30 days</h2><div class="tbl"><table id="clicksBy"></table></div></section>
-    <section class="card"><h2>Latest offer clicks</h2><div class="tbl"><table id="clicks"></table></div></section>
+  <div class="head">
+    <div>
+      <h1>Leads</h1>
+      <p>Everyone who started the form on the car rates page, saved as they fill it in. <b>Email follow-up only</b>: these people have not agreed to calls or texts.</p>
+    </div>
+    <div class="acts">
+      <a class="btn dark" href="/api/admin/drafts.csv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download CSV</a>
+    </div>
   </div>
-  <section class="card"><h2>Privacy &amp; Do Not Call requests</h2>
-    <p class="hint">Opt-out and Do Not Call flags and deletions are applied automatically to matching leads (and partial forms are removed). Reply to access requests within 45 days.</p>
-    <div class="tbl"><table id="reqs"></table></div></section>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section class="panel" aria-label="People">
+    <div class="bar">
+      <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="q" type="search" placeholder="Search name, email, phone, city or ZIP" autocomplete="off"></label>
+      <div class="seg" id="fStatus" role="group" aria-label="Status"></div>
+      <div class="seg" id="fSource" role="group" aria-label="Came from"></div>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="cols"><span>Person</span><span>Contact</span><span>Address</span><span>Car</span><span>Status</span><span></span></div>
+    <div id="people"></div>
+  </section>
+
+  <details class="sec" id="secLeads"><summary>Completed leads with consent <span class="n" id="nLeads">0</span><span class="sp"><span id="ret"></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+    <div class="inner"><p class="hint">People who finished one of the site's own forms and ticked its consent box. <a href="/api/admin/leads.csv">Download CSV</a></p><div class="tbl"><table id="leads"></table></div></div></details>
+
+  <details class="sec"><summary>Where people come from and how far they get <span class="sp">last 30 days<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+    <div class="inner"><div class="two">
+      <div><p class="hint">Meta ads: clicked a Facebook or Instagram ad. WhatsApp: came from a WhatsApp chat link. Other: everything else.</p><div class="tbl"><table id="srcTbl"></table></div></div>
+      <div><p class="hint">Forms started, and how many gave an email or a phone number.</p><div class="tbl"><table id="funnel"></table></div></div>
+    </div></div></details>
+
+  <details class="sec"><summary>Partner clicks <span class="n" id="nClicks">0</span><span class="sp">latest 200<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+    <div class="inner"><div class="two">
+      <div><p class="hint">Clicks by partner, last 30 days.</p><div class="tbl"><table id="clicksBy"></table></div></div>
+      <div><p class="hint">Latest clicks.</p><div class="tbl"><table id="clicks"></table></div></div>
+    </div></div></details>
+
+  <details class="sec"><summary>Privacy and Do Not Call requests <span class="n" id="nReqs">0</span><span class="sp"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary>
+    <div class="inner"><p class="hint">Opt-out and Do Not Call flags and deletions are applied automatically to matching entries. Reply to "send my data" requests within 45 days.</p><div class="tbl"><table id="reqs"></table></div></div></details>
 </main>
 <script>
+/* Every visitor-supplied value goes in with textContent, never innerHTML. */
 (function(){
   var $=function(id){return document.getElementById(id);};
-  var LBL={"auto-insurance":"Auto insurance","credit-cards":"Credit cards","debt-relief":"Debt relief","auto-warranty":"Auto warranty","home-improvement":"Home improvement"};
-  var WHEN={asap:"As soon as possible","2_weeks":"Within 2 weeks","30_days":"Within 30 days","1_3_months":"1–3 months",not_sure:"Not sure yet"};
-  function ans(a,r){var o={};try{o=JSON.parse(a||"{}");}catch(e){}var p=[];for(var k in o)p.push(k+": "+String(o[k]).replace(/_/g," "));
-    if(r&&r.insured)p.push("insured: "+r.insured);if(r&&r.start_when)p.push("starts: "+(WHEN[r.start_when]||r.start_when));return p.join(" · ")||"—";}
-  function cell(tr,t,c){var td=document.createElement("td");td.textContent=t==null||t===""?"—":String(t);if(c)td.className=c;tr.appendChild(td);return td;}
-  function tag(tr,txt,cls){var td=document.createElement("td");var s=document.createElement("span");s.className="tag "+(cls||"");s.textContent=txt;td.appendChild(s);tr.appendChild(td);return td;}
-  function table(el,heads,rows,fill){el.textContent="";var h=document.createElement("tr");heads.forEach(function(x){var th=document.createElement("th");th.textContent=x;h.appendChild(th);});el.appendChild(h);
-    if(!rows.length){var tr=document.createElement("tr");var td=cell(tr,"Nothing yet");td.className="muted";td.colSpan=heads.length;el.appendChild(tr);return;}
-    rows.forEach(function(r){var tr=document.createElement("tr");fill(tr,r);el.appendChild(tr);});}
-  function kpi(l,v){var d=document.createElement("div");d.className="kpi";var b=document.createElement("b");b.textContent=v;var s=document.createElement("span");s.textContent=l;d.appendChild(b);d.appendChild(s);return d;}
-  function t(x){return x?new Date(x).toLocaleString():"—";}
-  var SRC={whatsapp:"WhatsApp",meta:"Meta ads",other:"Other"},SF="",LAST=null;
-  function src(tr,s){var td=document.createElement("td");var b=document.createElement("span");s=SRC[s]?s:"other";b.className="src src-"+s;b.textContent=SRC[s];td.appendChild(b);tr.appendChild(td);}
-  function only(rows){return SF?rows.filter(function(r){return (SRC[r.source]?r.source:"other")===SF;}):rows;}
-  function render(d){
-    LAST=d;
-    var S=d.sources||{leads:{},drafts:{},clicks:{}};
-    table($("srcTbl"),["","WhatsApp","Meta ads","Other","Total"],[["Completed leads",S.leads],["Partial forms",S.drafts],["Partner clicks",S.clicks]],function(tr,r){
-      cell(tr,r[0]);var tot=(r[1].whatsapp||0)+(r[1].meta||0)+(r[1].other||0);
-      ["whatsapp","meta","other"].forEach(function(s){var td=cell(tr,"","n");var b=document.createElement("b");b.textContent=String(r[1][s]||0);td.textContent="";td.appendChild(b);
-        if(tot){var sp=document.createElement("span");sp.className="muted";sp.textContent=" "+Math.round((r[1][s]||0)/tot*100)+"%";td.appendChild(sp);}});
-      cell(tr,tot,"n");});
-    var sf=$("sf");sf.textContent="";[["","All sources"],["whatsapp","Only WhatsApp"],["meta","Only Meta ads"],["other","Only other"]].forEach(function(x){
-      var b=document.createElement("button");b.type="button";b.textContent=x[1];if(SF===x[0])b.className="on";b.onclick=function(){SF=x[0];render(LAST);};sf.appendChild(b);});
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  var LBL={"auto-insurance":"Car rates","credit-cards":"Credit cards","debt-relief":"Debt relief","auto-warranty":"Auto warranty","home-improvement":"Home improvement"};
+  var STEP={year:"car year",make:"car make",model:"car model",cars:"number of cars",plan:"current plan",prov:"provider",since:"time with provider",home:"home",bundle:"home and car",
+    dob:"birth date",gender:"gender",married:"married",fault:"accidents",dui:"DUI",name:"name",military:"military",addr:"address",email:"email",phone:"phone"};
+  var FACT=[["age","Age range"],["cars","Cars at home"],["insured","Has a plan now"],["provider","Current provider"],["with_provider","With them for"],["own_home","Owns home"],["home_and_car","Wants home and car"],
+    ["birth_date","Birth date"],["gender","Gender"],["married","Married"],["at_fault_3y","At-fault accident, 3 yrs"],["dui_3y","DUI, 3 yrs"],["military","Military or veteran"]];
+  var SRC={whatsapp:"WhatsApp",meta:"Meta ads",other:"Other"};
+  var S={q:"",status:"all",source:"all",open:{},data:null};
+
+  function parse(a){try{return JSON.parse(a||"{}")||{};}catch(e){return {};}}
+  function phone(p){p=String(p||"").replace(/[^0-9]/g,"");return p.length===10?"("+p.slice(0,3)+") "+p.slice(3,6)+"-"+p.slice(6):p;}
+  function cap(v){v=String(v==null?"":v);return v?v.charAt(0).toUpperCase()+v.slice(1):"";}
+  function when(x){if(!x)return "";var d=new Date(x),n=new Date(),day=function(z){return new Date(z.getFullYear(),z.getMonth(),z.getDate()).getTime();};
+    var diff=Math.round((day(n)-day(d))/864e5),t=d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+    return diff===0?"Today, "+t:diff===1?"Yesterday, "+t:d.toLocaleDateString([], {day:"numeric",month:"short"})+", "+t;}
+  function ago(x){var s=Math.max(0,(Date.now()-new Date(x).getTime())/1000);return s<90?"just now":s<3600?Math.round(s/60)+" min ago":s<86400?Math.round(s/3600)+" h ago":Math.round(s/86400)+" d ago";}
+  function srcOf(r){return SRC[r.source]?r.source:"other";}
+  // what happened with this person
+  function statusOf(r,a){
+    if(a.finished==="all")return {k:"full",cls:"ok",t:"Filled everything"};
+    if(r.last_step==="sent to partner")return {k:"partner",cls:"info",t:"Went to partner part-way"};
+    var s=String(r.last_step||"").replace(/^q_/,"");return {k:"stopped",cls:"warn",t:"Stopped at "+(STEP[s]||s||"the start")};}
+  function carOf(a){return [a.car_year,a.car_make,a.car_model].filter(Boolean).join(" ");}
+
+  function kpi(l,v,hl){var d=el("div","kpi"+(hl?" hl":""));d.appendChild(el("b","",String(v)));d.appendChild(el("span","",l));return d;}
+  function seg(box,items,cur,set){box.textContent="";items.forEach(function(x){var b=el("button",cur===x[0]?"on":"",x[1]);b.type="button";if(x[2]!=null)b.appendChild(el("i","",String(x[2])));
+    b.onclick=function(){set(x[0]);draw();};box.appendChild(b);});}
+  function fact(dl,l,v){if(v==null||v==="")return;var d=el("div");d.appendChild(el("dt","",l));d.appendChild(el("dd","",cap(v)));dl.appendChild(d);}
+  function line(parent,text,cls){var d=el("div",cls||"",text||"—");if(!text)d.className="dash";parent.appendChild(d);return d;}
+
+  function person(r){
+    var a=parse(r.answers),st=statusOf(r,a),name=[r.first_name,r.last_name].filter(Boolean).join(" "),key=r.created_at+"|"+(r.email||"")+"|"+(r.phone||"");
+    var p=el("div","person"+(S.open[key]?" open":"")),row=el("div","row");
+    var who=el("div","who"),av=el("div","av"+(st.k==="full"?" full":""),name?((r.first_name||"").charAt(0)+(r.last_name||"").charAt(0)).toUpperCase():"?");
+    var wt=el("div");wt.style.minWidth="0";wt.appendChild(el("b",name?"":"none",name||"No name yet"));var sm=el("small","",when(r.updated_at)+" · "+ago(r.updated_at));sm.title=new Date(r.updated_at).toLocaleString();wt.appendChild(sm);
+    who.appendChild(av);who.appendChild(wt);row.appendChild(who);
+    var c=el("div","cell");
+    if(r.email){var d1=el("div"),m=el("a","",r.email);m.href="mailto:"+r.email;m.onclick=function(e){e.stopPropagation();};d1.appendChild(m);c.appendChild(d1);}else line(c,"");
+    c.appendChild(el("small","",r.phone?phone(r.phone):"No phone yet"));row.appendChild(c);
+    var ad=el("div","cell");line(ad,r.address1||"");ad.appendChild(el("small","",[[r.city,r.state].filter(Boolean).join(", "),r.zip].filter(Boolean).join(" ")||(r.address1?"":"No address yet")));row.appendChild(ad);
+    var car=el("div","cell");line(car,carOf(a));car.appendChild(el("small","",a.cars?(a.cars==="1"?"1 car at home":a.cars+" cars at home"):LBL[r.vertical]||r.vertical||""));row.appendChild(car);
+    var s=el("div","st");s.appendChild(el("span","chip "+st.cls,st.t));
+    if(r.sale!=null){s.appendChild(el("span","chip sale","Paid sale"+(Number(r.sale)?" · $"+Number(r.sale):"")));}
+    else{var pr=el("div","prog"),bar=el("i");bar.style.width=Math.max(4,Math.min(100,Math.round((r.steps_done||0)/20*100)))+"%";pr.appendChild(bar);pr.title=(r.steps_done||0)+" of 20 steps";s.appendChild(pr);}
+    row.appendChild(s);
+    var tg=el("button","tog");tg.type="button";tg.setAttribute("aria-label","Show all answers");tg.innerHTML='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';row.appendChild(tg);
+    row.onclick=function(){S.open[key]=!S.open[key];p.className="person"+(S.open[key]?" open":"");};
+    p.appendChild(row);
+    var more=el("div","more"),dl=el("dl","facts");
+    var all={};for(var k in a)all[k]=a[k];if(r.insured)all.insured=r.insured;
+    FACT.forEach(function(f){fact(dl,f[1],all[f[0]]);});
+    for(var k2 in a){if(!FACT.some(function(f){return f[0]===k2;})&&!/^(car_|finished)/.test(k2))fact(dl,cap(k2.replace(/_/g," ")),a[k2]);}
+    fact(dl,"Came from",SRC[srcOf(r)]);fact(dl,"Ad tag",r.utm_source);fact(dl,"Campaign",r.utm_campaign);fact(dl,"First seen",new Date(r.created_at).toLocaleString());
+    more.appendChild(dl);p.appendChild(more);
+    return p;
+  }
+
+  function table(elm,heads,rows,fill){elm.textContent="";var h=el("tr");heads.forEach(function(x){var th=el("th",/^#/.test(x)?"n":"",x.replace(/^#/,""));h.appendChild(th);});elm.appendChild(h);
+    if(!rows.length){var tr=el("tr"),td=el("td","muted","Nothing yet");td.colSpan=heads.length;tr.appendChild(td);elm.appendChild(tr);return;}
+    rows.forEach(function(r){var tr=el("tr");fill(tr,r);elm.appendChild(tr);});}
+  function cell(tr,t,c){var td=el("td",c||"",t==null||t===""?"—":String(t));tr.appendChild(td);return td;}
+
+  function draw(){
+    var d=S.data;if(!d)return;
+    var rows=d.drafts.map(function(r){var a=parse(r.answers);return {r:r,a:a,st:statusOf(r,a),src:srcOf(r)};});
+    var wk=Date.now()-7*864e5,t0=new Date();t0.setHours(0,0,0,0);
+    var in7=rows.filter(function(x){return new Date(x.r.updated_at).getTime()>=wk;});
     var k=$("kpis");k.textContent="";
-    var started=d.funnel.reduce(function(a,r){return a+r.started;},0);
-    k.appendChild(kpi("Completed leads today",d.counts.today));k.appendChild(kpi("Completed · 30 days",d.counts.d30));
-    k.appendChild(kpi("Forms started · 30 days",started));k.appendChild(kpi("Partial forms open",d.drafts.length));
-    k.appendChild(kpi("Offer clicks · latest 200",d.clicks.length));k.appendChild(kpi("Privacy requests",d.counts.requests));
-    $("ret").textContent="Leads with consent. Deleted automatically after "+d.retentionDays+" days. Showing the latest 500.";
-    table($("funnel"),["Industry","Started","Gave email","Gave phone","Completed","Completion"],d.funnel,function(tr,r){
-      cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.started,"n");cell(tr,r.with_email,"n");cell(tr,r.with_phone,"n");cell(tr,r.completed,"n");
-      cell(tr,r.started?Math.round(r.completed/r.started*100)+"%":"—","n");});
-    table($("drafts"),["Last update","Came from","Industry","Reached step","Name","Email","Phone","ZIP","Address","Answers","Source","Campaign",""],only(d.drafts),function(tr,r){
-      cell(tr,t(r.updated_at));src(tr,r.source);cell(tr,LBL[r.vertical]||r.vertical);cell(tr,(r.last_step||"").replace(/^q_/,"")+" ("+r.steps_done+")");
-      cell(tr,[r.first_name,r.last_name].filter(Boolean).join(" "));cell(tr,r.email);cell(tr,r.phone);cell(tr,r.zip);
-      cell(tr,[r.address1,r.city,r.state].filter(Boolean).join(", "));cell(tr,ans(r.answers,r));cell(tr,r.utm_source);cell(tr,r.utm_campaign);
-      tag(tr,"No consent · email only","no");});
-    table($("leads"),["Time","Came from","Industry","Name","Email","Phone","ZIP","Address","Answers","Source","Campaign","Status"],only(d.leads),function(tr,r){
-      cell(tr,t(r.created_at));src(tr,r.source);cell(tr,LBL[r.vertical||"auto-insurance"]||r.vertical);cell(tr,r.first_name+" "+r.last_name);cell(tr,r.email);cell(tr,r.phone);cell(tr,r.zip);
-      cell(tr,[r.address1,r.address2,r.city,r.state].filter(Boolean).join(", "));cell(tr,ans(r.answers,r));cell(tr,r.utm_source);cell(tr,r.utm_campaign);
-      var td=tag(tr,"Consent ✓ ("+r.consent_version+")","ok");
-      if(r.dnc){var a=document.createElement("span");a.className="tag bad";a.textContent="Do Not Call";td.appendChild(a);}
-      if(r.optout){var b=document.createElement("span");b.className="tag bad";b.textContent="Opted out";td.appendChild(b);}});
-    table($("clicksBy"),["Industry","Partner offer","Clicks"],d.clicksBy,function(tr,r){cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.offer_id);cell(tr,r.clicks,"n");});
-    table($("clicks"),["Time","Came from","Industry","Partner offer","Detail","Source","Campaign"],only(d.clicks),function(tr,r){cell(tr,t(r.created_at));src(tr,r.source);cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.offer_id);cell(tr,r.detail);cell(tr,r.utm_source);cell(tr,r.utm_campaign);});
-    table($("reqs"),["Time","Requests","Last name","Email","Phone","Matched leads"],d.requests,function(tr,r){
-      cell(tr,t(r.created_at));cell(tr,r.types.replace("access","send my data").replace("optout","do not sell").replace("dnc","do not call"));
-      cell(tr,r.last_name);cell(tr,r.email);cell(tr,r.phone);cell(tr,r.matched,"n");});
+    k.appendChild(kpi("Started today",rows.filter(function(x){return new Date(x.r.created_at).getTime()>=t0.getTime();}).length,true));
+    k.appendChild(kpi("Started · last 7 days",in7.length));
+    k.appendChild(kpi("Filled everything · 7 days",in7.filter(function(x){return x.st.k==="full";}).length));
+    k.appendChild(kpi("Went to partner · 7 days",in7.filter(function(x){return x.r.last_step==="sent to partner";}).length));
+    k.appendChild(kpi("Gave an email · 7 days",in7.filter(function(x){return x.r.email;}).length));
+    k.appendChild(kpi("Paid sales · 7 days",in7.filter(function(x){return x.r.sale!=null;}).length));
+
+    var by=function(f){return rows.filter(f).length;};
+    seg($("fStatus"),[["all","All",rows.length],["full","Filled everything",by(function(x){return x.st.k==="full";})],["partner","Went part-way",by(function(x){return x.st.k==="partner";})],["stopped","Stopped",by(function(x){return x.st.k==="stopped";})]],S.status,function(v){S.status=v;});
+    seg($("fSource"),[["all","All sources"],["meta","Meta ads"],["whatsapp","WhatsApp"],["other","Other"]],S.source,function(v){S.source=v;});
+    var q=S.q.toLowerCase().trim(),qd=q.replace(/[^0-9]/g,"");
+    var shown=rows.filter(function(x){
+      if(S.status!=="all"&&x.st.k!==S.status)return false;
+      if(S.source!=="all"&&x.src!==S.source)return false;
+      if(!q)return true;var r=x.r,hay=[r.first_name,r.last_name,r.email,r.city,r.state,r.zip,r.address1,carOf(x.a)].join(" ").toLowerCase();
+      return hay.indexOf(q)>=0||(qd.length>=3&&String(r.phone||"").indexOf(qd)>=0);});
+    $("count").textContent=shown.length+(shown.length===1?" person":" people")+(shown.length!==rows.length?" of "+rows.length:"");
+    var box=$("people");box.textContent="";
+    if(!shown.length){var e=el("div","empty");e.appendChild(el("b","",rows.length?"Nobody matches":"No one yet"));e.appendChild(document.createTextNode(rows.length?"Try another search or filter.":"People appear here within seconds of starting the form on the car rates page."));box.appendChild(e);}
+    shown.forEach(function(x){box.appendChild(person(x.r));});
+
+    $("nLeads").textContent=String(d.leads.length);$("nClicks").textContent=String(d.clicks.length);$("nReqs").textContent=String(d.requests.length);
+    $("ret").textContent="deleted automatically after "+d.retentionDays+" days";
+    table($("leads"),["Time","Came from","Form","Name","Email","Phone","Address","Status"],d.leads,function(tr,r){
+      cell(tr,when(r.created_at));cell(tr,SRC[srcOf(r)]);cell(tr,LBL[r.vertical||"auto-insurance"]||r.vertical);cell(tr,[r.first_name,r.last_name].filter(Boolean).join(" "));cell(tr,r.email);cell(tr,phone(r.phone));
+      cell(tr,[r.address1,r.address2,r.city,r.state,r.zip].filter(Boolean).join(", "));
+      var td=el("td");td.appendChild(el("span","tag ok","Consent ("+r.consent_version+")"));if(r.dnc)td.appendChild(el("span","tag bad","Do Not Call"));if(r.optout)td.appendChild(el("span","tag bad","Opted out"));tr.appendChild(td);});
+    var SS=d.sources||{leads:{},drafts:{},clicks:{}};
+    table($("srcTbl"),["","#Meta ads","#WhatsApp","#Other","#Total"],[["Completed leads",SS.leads],["Form fills",SS.drafts],["Partner clicks",SS.clicks]],function(tr,r){
+      cell(tr,r[0]);var tot=(r[1].whatsapp||0)+(r[1].meta||0)+(r[1].other||0);["meta","whatsapp","other"].forEach(function(s){cell(tr,String(r[1][s]||0)+(tot?"  ·  "+Math.round((r[1][s]||0)/tot*100)+"%":""),"n");});cell(tr,tot,"n");});
+    table($("funnel"),["Form","#Started","#Gave email","#Gave phone","#Completed with consent"],d.funnel,function(tr,r){
+      cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.started,"n");cell(tr,r.with_email,"n");cell(tr,r.with_phone,"n");cell(tr,r.completed,"n");});
+    table($("clicksBy"),["Form","Partner offer","#Clicks"],d.clicksBy,function(tr,r){cell(tr,LBL[r.vertical]||r.vertical);cell(tr,r.offer_id);cell(tr,r.clicks,"n");});
+    table($("clicks"),["Time","Came from","Partner offer","Detail","Ad tag"],d.clicks,function(tr,r){cell(tr,when(r.created_at));cell(tr,SRC[srcOf(r)]);cell(tr,r.offer_id);cell(tr,r.detail);cell(tr,r.utm_source);});
+    table($("reqs"),["Time","Request","Last name","Email","Phone","#Matched"],d.requests,function(tr,r){
+      cell(tr,when(r.created_at));cell(tr,String(r.types||"").replace("access","send my data").replace("optout","do not sell").replace("dnc","do not call"));cell(tr,r.last_name);cell(tr,r.email);cell(tr,phone(r.phone));cell(tr,r.matched,"n");});
     if(window.ferumStamp)window.ferumStamp();
   }
-  function load(){fetch("/api/admin/leads",{credentials:"same-origin"}).then(function(r){if(r.status===401){location.href="/admin/login";return null;}return r.json();}).then(function(d){if(d)render(d);}).catch(function(){});}
+  $("q").addEventListener("input",function(){S.q=this.value;draw();});
+  function load(){fetch("/api/admin/leads",{credentials:"same-origin"}).then(function(r){if(r.status===401){location.href="/admin/login";return null;}return r.json();}).then(function(d){if(d){S.data=d;draw();}}).catch(function(){});}
   load();setInterval(load,30000);
 })();
 </script></body></html>`;
