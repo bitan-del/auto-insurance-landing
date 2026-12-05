@@ -24,8 +24,11 @@
        form asks about the person (birth date, gender, married, at-fault accidents, DUI, name, military, address, email,
        phone) and passes it the same way, so the partner opens at 98% on "Compare rates from multiple companies?" and then
        its own phone screen, where the visitor reads its consent text and presses its last button themselves (never
-       pressed or skipped for them). The personal details go only into the partner link: the copy of the link our server
-       records has them removed, and the visit recorder masks every field. Meta: custom event CarDetailsDone when part 1
+       pressed or skipped for them). Saved on our server too (owner, 2026-12-05, with the network's written OK: "you can
+       enable storing data in the server"): every answer goes, as it is given, to the partial-forms list the site's other
+       forms use (POST /api/leads/progress, admin > Leads; no consent to contact, deleted after 24 months or on request,
+       never saved for opted-out visitors). The personal details still stay out of the tap record (the copy of the partner
+       link our server records has them removed) and the visit recorder masks every field. Meta: custom event CarDetailsDone when part 1
        is finished, CompleteRegistration when the whole form is finished here.
        The one-tap version of this page is still at /compare-auto-insurance-green. -->
   <title>Compare Car Rates in Your Area · SmartRateFind</title>
@@ -354,7 +357,7 @@
         <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22">
         <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       </div>
-      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. After your age and the questions on this page, you go to our partner, where you confirm and see your rates. The answers and details you enter here are passed to that partner in the link so you do not have to repeat them; we do not keep the personal details you type here (name, birth date, address, email, phone). Any agreement to be contacted by providers is made on our partner&rsquo;s page, not on this one. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
+      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. After your age and the questions on this page, you go to our partner, where you confirm and see your rates. The answers and details you enter here are passed to that partner in the link so you do not have to repeat them. We also save what you enter here as you go, as our <a href="/privacy">Privacy Policy</a> explains; we do not call or text you unless you have given us your consent. Any agreement to be contacted by providers is made on our partner&rsquo;s page, not on this one. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
       <p>Lemonade, Allied, Liberty Mutual, Nationwide and The General names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state. Other company names shown in the questions are trademarks of their owners too, listed only so you can tell us who you are with now.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
@@ -438,8 +441,8 @@
     var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20};   // saved as the visit's step (30 = left for the partner)
     var ORDER=["year","make","model","cars","plan","prov","since","home","bundle","dob","gender","married","fault","dui","name","military","addr","email","phone"];
     var PART2=ORDER.indexOf("dob");   // part 1 = the car, plan and home taps; part 2 = about the person
-    var NOTE1="Quick taps first. Your answers go with you to our partner, so you don't repeat them there.";
-    var NOTE2="We pass these details to our partner so you don't type them twice, and we don't keep them. You review and confirm on their page.";
+    var NOTE1="Quick taps first. We save your answers as you go and pass them to our partner, so you don't repeat them there.";
+    var NOTE2='We save these details as you go and pass them to our partner, so you don&rsquo;t type them twice. You review and confirm on their page. <a href="/privacy">Privacy Policy</a>';
     // never recorded on our server: these go only into the link the partner receives
     var PRIV=["num_drivers","date_of_birth_1","gender_1","married_1","accident_1","dui_1","first_name_1","last_name_1","military_affiliation","address","zip","email","phone"];
     var YEAR0=now.getFullYear()+1;   // the partner's form lists next year down to 38 years back
@@ -462,13 +465,28 @@
       MD.list=(l&&l.length)?l.map(function(m){return String(m.name||"");}).filter(Boolean):[];
       if(MD.wait){var w=MD.wait;MD.wait=null;w();}});}
     function save(){try{A.age=AGE;sessionStorage.setItem("srf_fl",JSON.stringify(A));}catch(e){}}
+    /* Saved as you go on our own server: the partial-forms list the site's other forms use (admin > Leads). The server
+       refuses it for visitors who opted out. Sent in the request body, never in an address. */
+    var SINCE_T={"6":"under 1 year","24":"1-2 years","36":"2-3 years","60":"3-5 years","72":"5+ years"};
+    function saveDraft(stepName){try{
+      if(!A.dr)A.dr="dr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,12);
+      var ans={age:AGE,car_year:A.year?String(A.year):"",car_make:A.make||"",car_model:A.model||"",cars:A.cars==="2"?"2 or more":A.cars==="1"?"1":"",
+        provider:A.plan==="yes"?(A.provT||""):"",with_provider:A.plan==="yes"?(SINCE_T[A.since]||""):"",own_home:A.home||"",home_and_car:A.home==="yes"?(A.bundle||""):"",
+        birth_date:A.dob||"",gender:A.gender||"",married:A.married||"",at_fault_3y:A.fault||"",dui_3y:A.dui||"",military:A.military||"",
+        finished:stepName==="sent to partner"?(A.phone?"all":"on partner"):""};
+      var body=JSON.stringify({draft_id:A.dr,vertical:"auto-insurance",step:stepName,steps_done:Math.min(20,window.SRF_STEP||0),sid:window.NH_SID||"",cid:(IC&&IC.cid)||"",
+        utm_source:q.get("utm_source")||"",utm_campaign:q.get("utm_campaign")||"",utm_content:q.get("utm_content")||"",
+        fields:{first_name:A.first||"",last_name:A.last||"",email:A.email||"",phone:A.phone||"",address1:A.street||"",zip:A.zip||"",insured:A.plan||"",answers:ans}});
+      var ok=false;try{ok=navigator.sendBeacon&&navigator.sendBeacon("/api/leads/progress",new Blob([body],{type:"application/json"}));}catch(e){}
+      if(!ok)fetch("/api/leads/progress",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});
+    }catch(e){}}
     function step(n){window.SRF_STEP=Math.max(window.SRF_STEP||0,n);if(window.SRF_PING)window.SRF_PING();}
     function needed(id){if(id==="model")return !!A.makeCode&&A.noModels!==true;if(id==="prov"||id==="since")return A.plan==="yes";if(id==="bundle")return A.home==="yes";return true;}
     function planned(id){if(id==="model")return A.noModels!==true&&(A.make===undefined||!!A.makeCode);if(id==="prov"||id==="since")return A.plan===undefined||A.plan==="yes";if(id==="bundle")return A.home===undefined||A.home==="yes";return true;}
     function nextAfter(id){for(var i=ORDER.indexOf(id)+1;i<ORDER.length;i++){if(needed(ORDER[i]))return ORDER[i];}return "";}
     function answer(id,val,more){A[id]=val;if(more){for(var k in more)A[k]=more[k];}
       if(HIST[HIST.length-1]!==id)HIST.push(id);
-      step(SID[id]);save();
+      step(SID[id]);saveDraft(id);save();
       var nx=nextAfter(id);
       if(nx==="dob"){var cd=false;try{cd=!sessionStorage.getItem("srf_cd");sessionStorage.setItem("srf_cd","1");}catch(e){}if(cd)pixc("CarDetailsDone");}   // part 1 finished
       if(nx)show(nx);else leave(true);}
@@ -476,7 +494,7 @@
       var list=ORDER.filter(planned),k=Math.max(0,list.indexOf(id)),n=list.length+1;
       var two=ORDER.indexOf(id)>=PART2;
       $("qCount").textContent=two?"Part 2 of 2 · about you":"Part 1 of 2 · your car";$("qBar").style.width=Math.max(8,Math.round((k+1)/n*100))+"%";
-      $("qNote").textContent=two?NOTE2:NOTE1;
+      if(two)$("qNote").innerHTML=NOTE2;else $("qNote").textContent=NOTE1;   // fixed wording, nothing the visitor typed
       $("qBack").style.visibility="visible";try{window.scrollTo(0,0);}catch(e){}}
     function opts(cls,items,onpick){var box=$("qOpts");box.className="opts"+(cls?" "+cls:"");box.innerHTML="";
       items.forEach(function(it){var b=document.createElement("button");b.type="button";b.textContent=it.t;if(it.c)b.className=it.c;
@@ -584,7 +602,7 @@
       if(LOCK)return;var last=HIST.pop();
       if(last){show(last);return;}
       // back from the first question: the age buttons again
-      document.documentElement.className=document.documentElement.className.replace(/\s*\bqz\b/g,"");AGE="";ageButtons(false);
+      clearQz();AGE="";ageButtons(false);
     });
     // the visitor's own answers, under the names the partner's form reads from the link; nothing is answered for them
     function enc2(v){return encodeURIComponent(String(v));}   // car names are decoded twice by the partner's form and the link hops turn %20 into "+", so they go encoded once more
@@ -608,8 +626,9 @@
       return x;}
     /* full = the whole form was finished here. Otherwise the visitor chose to finish on the partner's page. */
     function leave(full){
-      A.done=true;save();step(30);
+      A.done=true;step(30);
       if(!IC){var c0=newCid();IC=icOnce(c0);IC.cid=c0;}
+      saveDraft("sent to partner");save();
       var first=IC.first&&OUTS===0,cid=first?IC.cid:newCid(),eid=IC.eid;OUTS++;
       if(full){var once=false;try{once=!sessionStorage.getItem("srf_cr");sessionStorage.setItem("srf_cr","1");}catch(e){}
         if(once)pix("CompleteRegistration",{content_name:"compare_form_done",age_range:AGE},"cr_"+eid);}
@@ -625,15 +644,18 @@
       setTimeout(function(){hand.className="hand slow";},8000);
     }
     $("handGo").addEventListener("click",function(){if(window.SRF_LAST)location.assign(window.SRF_LAST);});
-    // back from the partner in the same tab: answers are kept, one tap goes on
+    // back in the same tab (from the partner, from the Privacy Policy, or after a reload): answers are kept
+    function clearQz(){document.documentElement.className=document.documentElement.className.replace(/\s*\bqz\b/g,"");}
     try{var saved=JSON.parse(sessionStorage.getItem("srf_fl")||"null");
-      if(saved&&saved.done&&saved.age&&saved.year&&saved.make){whenLink(function(){
+      if(saved&&saved.age&&saved.year&&saved.make){whenLink(function(){
         if(!fastLane()||AGE)return;
         A=saved;AGE=saved.age;ageButtons(true);document.documentElement.className+=" qz";
+        var next="";HIST=[];
+        if(!saved.done){for(var i=0;i<ORDER.length;i++){var id=ORDER[i];if(!needed(id))continue;if(A[id]===undefined){next=id;break;}HIST.push(id);}}
         CUR="back";$("qTitle").textContent="Welcome back";$("qHint").textContent="Your answers are saved: "+saved.year+" "+(saved.makeT||saved.make)+(saved.model?" "+saved.model:"")+".";
-        $("qCount").textContent="Saved";$("qBar").style.width="100%";$("qBack").style.visibility="hidden";
-        opts("c1 big",[{t:"Continue to my rates",v:"go"},{t:"Start over",c:"soft",fn:function(){try{sessionStorage.removeItem("srf_fl");}catch(e){}
-          document.documentElement.className=document.documentElement.className.replace(/\s*\bqz\b/g,"");A={};HIST=[];AGE="";ageButtons(false);}}],function(){leave(!!saved.phone);});
+        $("qCount").textContent="Saved";$("qBar").style.width=saved.done?"100%":"50%";$("qBack").style.visibility="hidden";$("qNote").textContent="";
+        opts("c1 big",[{t:saved.done||!next?"Continue to my rates":"Continue where I left off",v:"go"},{t:"Start over",c:"soft",fn:function(){try{sessionStorage.removeItem("srf_fl");}catch(e){}
+          clearQz();A={};HIST=[];AGE="";ageButtons(false);}}],function(){if(!IC){var c1=newCid();IC=icOnce(c1);IC.cid=c1;}if(saved.done||!next)leave(!!saved.phone);else show(next);});
       });}
     }catch(e){}
     // coming back with the browser's back button: buttons work again

@@ -53,6 +53,15 @@ export const QUESTIONS = {
   "home-improvement": { project: ["roofing", "windows", "siding", "other"], owner: ["yes", "no"] },
 };
 export const LEAD_VERTICALS = ["auto-insurance", ...Object.keys(QUESTIONS)];
+/* What the car rates ad page (/compare-auto-insurance) saves with its partial form, besides the contact columns
+   (owner, 2026-12-05: "you can enable storing data in the server", with the network's written OK): the visitor's own
+   answers, answer key -> what a value must look like. Anything else is dropped. */
+export const AUTO_ANSWERS = {
+  age: /^(18-34|35-44|45-54|55-64|65\+)$/, car_year: /^(19|20)\d{2}$/, car_make: /^[\w .&'\/-]{1,40}$/, car_model: /^[\w .,&'()+\/-]{1,40}$/,
+  cars: /^(1|2 or more)$/, provider: /^[\w .&'\/-]{1,40}$/, with_provider: /^[\w +-]{1,20}$/, own_home: /^(yes|no)$/, home_and_car: /^(yes|no)$/,
+  birth_date: /^\d{2}-\d{2}-\d{4}$/, gender: /^(male|female)$/, married: /^(yes|no)$/, at_fault_3y: /^(yes|no)$/, dui_3y: /^(yes|no)$/,
+  military: /^(yes|no)$/, finished: /^(all|on partner)$/,
+};
 
 // The industries this browser has completed the form for (cookie srf_ok, set on a successful lead).
 export function completedVerticals(req) {
@@ -176,6 +185,8 @@ export function createLeads({ db, isAuthed, send, config }) {
       const now = new Date().toISOString(), f = b.fields || {};
       const answers = {};
       if (QUESTIONS[vertical]) for (const [k, allowed] of Object.entries(QUESTIONS[vertical])) if (allowed.includes(f.answers && f.answers[k])) answers[k] = f.answers[k];
+      if (vertical === "auto-insurance" && f.answers && typeof f.answers === "object")
+        for (const [k, re] of Object.entries(AUTO_ANSWERS)) { const v = clip(f.answers[k], 40); if (v && re.test(v)) answers[k] = v; }
       const row = {
         draft_id: id, now, vertical, last_step: clip(b.step, 30), steps_done: Math.max(0, Math.min(20, parseInt(b.steps_done, 10) || 0)),
         session_id: clip(b.sid, 80), click_id: clip(b.cid, 80),
@@ -406,7 +417,7 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
     <div class="sf" id="sf" style="margin-top:12px"></div></section>
   <section class="card"><h2>Form funnel by industry · 30 days</h2><div class="tbl"><table id="funnel"></table></div></section>
   <section class="card"><h2>Partial forms (not finished) <a href="/api/admin/drafts.csv">Download CSV</a></h2>
-    <p class="hint">Saved step by step as people fill the forms. <b>No consent was given</b>: use these for email follow-up only, never calls or texts. Opted-out visitors are never saved.</p>
+    <p class="hint">Saved step by step as people fill the forms. <b>No consent was given</b>: use these for email follow-up only, never calls or texts. Opted-out visitors are never saved. Forms from the car rates ad page are here too: step &ldquo;sent to partner&rdquo; means they went on to the partner with their answers, and &ldquo;finished: all&rdquo; that they filled in everything first.</p>
     <div class="tbl"><table id="drafts"></table></div></section>
   <section class="card"><h2>Completed leads <a href="/api/admin/leads.csv">Download CSV</a></h2>
     <p class="hint" id="ret"></p><div class="tbl"><table id="leads"></table></div></section>
