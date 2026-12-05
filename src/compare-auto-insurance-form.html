@@ -503,8 +503,10 @@
     function nextAfter(id){for(var i=ORDER.indexOf(id)+1;i<ORDER.length;i++){if(needed(ORDER[i]))return ORDER[i];}return "";}
     function answer(id,val,more){A[id]=val;if(more){for(var k in more)A[k]=more[k];}
       if(HIST[HIST.length-1]!==id)HIST.push(id);
-      step(SID[id]);saveDraft(id);save();
+      step(SID[id]);
       var nx=nextAfter(id);
+      if(nx)saveDraft(id);   // the last answer is saved by leave() in one request, so it cannot arrive after the "sent to partner" note
+      save();
       if(nx==="dob"){var cd=false;try{cd=!sessionStorage.getItem("srf_cd");sessionStorage.setItem("srf_cd","1");}catch(e){}if(cd)pixc("CarDetailsDone");}   // part 1 finished
       if(nx)show(nx);else leave(true);}
     function head(id,title,hint){CUR=id;$("qTitle").textContent=title;$("qHint").textContent=hint||"";
