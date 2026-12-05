@@ -10470,6 +10470,7 @@ const PAGES = {
   "/compare-car-rates-offer": "compare-car-rates-offer.html",
   // stored variation (owner, 2026-12-04): the compare page in the green look it had while the partner was FastInsureRates
   "/compare-auto-insurance-green": "compare-auto-insurance-green.html",
+  "/compare-auto-insurance-form": "compare-auto-insurance-form.html",   // full-form version of the ad page (owner, 2026-12-05)
   // the navy page that ran Nov 27 - Dec 4 (owner, 2026-12-04: "save the compare page as purple")
   "/compare-auto-insurance-purple": "compare-auto-insurance-purple.html",
   // last step for people who already chatted with us on WhatsApp (one button -> Compare.com via /go/compare)
@@ -33943,6 +33944,7 @@ function renderPagesList(){
     {path:"/compare-auto-insurance-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version of the compare page, not in ads. Site Meta pixel"},
     {path:"/compare-car-rates-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version, own Meta pixel, not in ads"},
     {path:"/compare-auto-insurance-green",label:"Variation (Dec 4): the green FastInsureRates-era look of the compare page, same partner link, not in ads. Site Meta pixel"},
+    {path:"/compare-auto-insurance-form",label:"Full form (Dec 5): car, plan, home and personal questions on our page, answers passed to FastInsureRates, own partner link (tag f1). Site Meta pixel"},
     {path:"/your-quotes",label:"WhatsApp last step: one button to the partner"},
     {path:"/your-request",label:"WhatsApp template link: request details, age buttons to the partner"},
     {path:"/auto-insurance",label:"Car rates form: ZIP code, quick questions, then offers"},
