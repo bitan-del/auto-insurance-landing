@@ -10,6 +10,16 @@
        when 12 of 28 phone taps became sales): dark teal hero with a green glow, raised green age buttons, and the
        company band FastInsureRates' own page shows. Main ad page since 2026-12-04 (owner: "on the main auto insurance page run the green one"); its own
        partner link (Partner links card, page-cai) = FastInsureRates. The navy version is /compare-auto-insurance-purple. -->
+  <!-- Quick-tap questions (owner, 2026-12-05: "make it work ... form fills from today"). FastInsureRates pays only for a
+       finished form of about 20 screens, and after our age tap it first showed a second landing page. Its form reads
+       answers from the link and skips the screens already answered (checked in a phone browser from US home IPs, through
+       the real tracked link). So while this page's partner link ends at FastInsureRates, the age tap opens its car, plan
+       and home questions right here as one-tap buttons (car list = the partner's own public list), and the answers ride
+       on the partner link: the visitor lands on "Your Quotes are Almost Ready!" and starts at 64% with the questions
+       about themselves. Only what the visitor tapped is sent, nothing is answered for them. With any other partner link
+       the page works as before (age tap goes straight out). Meta: InitiateCheckout still fires on the age tap (same
+       event id as the server copy sent when they leave for the partner), CompleteRegistration when they leave.
+       The one-tap version of this page is still at /compare-auto-insurance-green. -->
   <title>Compare Car Rates in Your Area · SmartRateFind</title>
   <meta name="description" content="Tap your age range and compare car rates in your area. Free, no obligation.">
   <link rel="icon" href="/assets/brand/favicon.ico?v=5" sizes="any">
@@ -48,7 +58,7 @@
     var FB={f:"",t:0};try{var fq=new URLSearchParams(location.search).get("fbclid"),fs=JSON.parse(localStorage.getItem("srf_fbclid")||"{}")||{};
       if(fq&&/^[\w-]{8,500}$/.test(fq)&&fq!==fs.f){fs={f:fq,t:Date.now()};localStorage.setItem("srf_fbclid",JSON.stringify(fs));}
       if(fs.f&&Date.now()-fs.t<7*864e5)FB=fs;}catch(e){}
-    return function(params){
+    return function(params,extra){   // extra: the visitor's own answers for the partner's form (quick-tap questions)
       if(WA){try{params.set("ch","wa");}catch(e){}}
       var qs=params.toString();
       if(/(?:^|;\s*)trg_optout=1/.test(document.cookie)){location.assign("/quotes-unavailable");return;}
@@ -62,11 +72,13 @@
           if(!/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc)){var f=params.get("fbclid")||FB.f;if(/^[\w-]{8,500}$/.test(f||""))fbc="fb.1."+(f===FB.f&&FB.t?FB.t:Date.now())+"."+f;}
           if(/^fb\.\d\.\d+\.[\w.-]{1,300}$/.test(fbp))x.searchParams.set("fbp",fbp);
           if(/^fb\.\d\.\d+\.[\w.-]{1,600}$/.test(fbc))x.searchParams.set("fbc",fbc);u=x.toString();}catch(e){}}
+        if(extra){try{var z=new URL(u);Object.keys(extra).forEach(function(k){if(extra[k]!==""&&extra[k]!=null)z.searchParams.set(k,String(extra[k]));});u=z.toString();}catch(e){}}
       }
       // the record of the tap carries the exact link sent to the partner (pl), shown in admin Meta > Deep ledger
       var bq="/go/compare?beacon=1&"+qs+(L.internal?"":"&pl="+encodeURIComponent(u));
       var sent=false;try{sent=navigator.sendBeacon&&navigator.sendBeacon(bq);}catch(e){}
       if(!sent){try{fetch(bq,{method:"POST",keepalive:true}).catch(function(){});}catch(e){}}
+      window.SRF_LAST=u;
       location.assign(u);
     };
   })();</script>
@@ -171,7 +183,47 @@
     }
     @media (prefers-reduced-motion:reduce){ .crun{animation:none;width:auto;justify-content:center} .cset{flex-wrap:wrap;justify-content:center;padding:0} .cset[aria-hidden]{display:none} .cbelt{-webkit-mask-image:none;mask-image:none} }
 
+    /* ---------- quick-tap questions (shown in the card after the age tap) ---------- */
+    #qz{display:none}
+    html.qz #qAge{display:none} html.qz #qz{display:block}
+    html.qz .date,html.qz h1,html.qz .deal,html.qz .wa-chip{display:none}
+    html.qz .ask{margin-top:8px}
+    .qtop{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:32px;margin-bottom:6px}
+    .qback{appearance:none;border:0;background:none;font:inherit;font-weight:700;font-size:15px;color:var(--muted);padding:6px 10px 6px 0;cursor:pointer}
+    .qcount{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--lav-d)}
+    .qbar{height:10px;border-radius:99px;background:#E6EFEA;overflow:hidden;margin-bottom:14px}
+    .qbar i{display:block;height:100%;width:12%;border-radius:99px;background:linear-gradient(90deg,#4CCB7C,var(--go));transition:width .3s}
+    #qz h2{margin:0 0 2px} #qz .hint{margin:0 0 14px;min-height:22px}
+    .opts{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+    .opts.c1{grid-template-columns:1fr} .opts.c3{grid-template-columns:repeat(3,1fr)} .opts.c5{grid-template-columns:repeat(5,1fr);gap:8px}
+    .opts button{appearance:none;font:inherit;cursor:pointer;border-radius:14px;border:2px solid #C9DFD3;background:#fff;color:var(--ink);font-weight:800;font-size:17px;
+      min-height:54px;padding:8px 6px;line-height:1.15;overflow-wrap:anywhere;transition:transform .08s,background .08s,color .08s;-webkit-tap-highlight-color:transparent}
+    .opts button:active,.opts button.on{background:var(--go);border-color:var(--go-d);color:#fff;transform:translateY(1px)}
+    .opts.big button{min-height:66px;font-size:19px;color:#fff;border:0;background:linear-gradient(180deg,#4CCB7C,var(--go));box-shadow:0 4px 0 var(--go-d),0 10px 20px rgba(60,185,108,.25)}
+    .opts.big button:active,.opts.big button.on{transform:translateY(3px);box-shadow:0 1px 0 var(--go-d)}
+    .opts.c5 button{min-height:46px;font-size:16px;padding:4px 0;border-radius:12px;white-space:nowrap;overflow-wrap:normal}
+    @media (max-width:360px){ .opts.c5{gap:6px} .opts.c5 button{font-size:14.5px;letter-spacing:-.02em} }
+    .opts button.wide{grid-column:1/-1}
+    .opts button.soft{border-style:dashed;color:var(--muted);font-weight:700;font-size:15px;min-height:48px}
+    .qload{grid-column:1/-1;padding:22px 0;color:var(--muted);font-weight:700;font-size:15px}
+    .qnote{margin:14px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted)}
+    /* leaving for the partner: what the next two screens are, shown while the partner link opens */
+    .hand{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:22px;text-align:center;color:#fff;
+      background:linear-gradient(180deg,var(--navy) 0%,var(--navy-2) 100%)}
+    .hand[hidden]{display:none}
+    .hand .hbox{max-width:420px}
+    .hand .spin{width:44px;height:44px;margin:0 auto 16px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#6EE7A0;animation:hspin .8s linear infinite}
+    @keyframes hspin{to{transform:rotate(360deg)}}
+    .hand h3{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+    .hand p{margin:8px 0 0;font-size:16px;color:#DDEBE4}
+    .hand ol{margin:18px auto 0;padding:14px 16px 14px 36px;text-align:left;font-size:16px;font-weight:700;line-height:1.5;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+    .hand ol li+li{margin-top:6px}
+    .hand .hgo{display:none;margin:18px auto 0;appearance:none;border:0;font:inherit;font-weight:800;font-size:18px;color:#fff;border-radius:14px;padding:14px 22px;background:linear-gradient(180deg,#4CCB7C,var(--go));box-shadow:0 4px 0 var(--go-d)}
+    .hand.slow .hgo{display:inline-block}
+    @media (prefers-reduced-motion:reduce){ .hand .spin{animation:none} .qbar i{transition:none} }
+
     @media (max-width:700px){
+      .opts button{font-size:16.5px}
       .wrap{padding:0 16px}
       .top{padding:14px 0} .top img{height:20px}
       .date{margin-top:6px;font-size:12px}
@@ -213,7 +265,8 @@
       </div>
 
       <div class="ask" id="ask">
-        <span class="step">Only 1 question here</span>
+       <div id="qAge">
+        <span class="step">Quick taps &middot; no typing here</span>
         <h2>Tap your age to see your rates</h2>
         <p class="hint">See if you can pay less in your area.</p>
         <div class="ages" role="group" aria-label="Age range">
@@ -229,9 +282,34 @@
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>About 2 minutes</li>
         </ul>
         <p class="must">New car or old, anyone can compare</p>
+       </div>
+       <!-- quick-tap questions: filled in by the script at the bottom of the page -->
+       <div id="qz" aria-live="polite">
+        <div class="qtop"><button type="button" class="qback" id="qBack">&lsaquo; Back</button><span class="qcount" id="qCount"></span></div>
+        <div class="qbar" aria-hidden="true"><i id="qBar"></i></div>
+        <h2 id="qTitle"></h2>
+        <p class="hint" id="qHint"></p>
+        <div class="opts" id="qOpts"></div>
+        <p class="qnote">Quick taps, no typing. Your answers go with you to our partner, so you don't have to repeat them there.</p>
+       </div>
       </div>
     </div>
   </section>
+
+  <!-- shown while the partner's page opens after the last question -->
+  <div class="hand" id="hand" hidden role="status">
+    <div class="hbox">
+      <div class="spin" aria-hidden="true"></div>
+      <h3>Great, your answers are saved</h3>
+      <p><span id="handHalf">You're past the halfway mark. </span>Opening our partner's page now.</p>
+      <ol>
+        <li>Tap the big green button there</li>
+        <li>Then tap <span style="white-space:nowrap">&ldquo;Continue&rdquo;</span></li>
+        <li>Add a few details about you and see your rates</li>
+      </ol>
+      <button type="button" class="hgo" id="handGo">Open my rates</button>
+    </div>
+  </div>
 
   <!-- the companies FastInsureRates' page shows (logos cut from it, "Insurance" lines left out as with the Liberty Mutual wordmark) -->
   <section class="cband" aria-label="Companies our partner compares">
@@ -244,8 +322,8 @@
       <h2>How it works</h2>
       <div class="steps">
         <div><b>Tap your age</b><span>Pick yours at the top of this page.</span></div>
-        <div><b>Answer a few more</b><span>About your car and driving, on our partner's site.</span></div>
-        <div><b>Compare and decide</b><span>See your rates side by side and pick the best one.</span></div>
+        <div><b>A few quick taps about your car</b><span>Right here, no typing. We pass your answers on so you don't repeat them.</span></div>
+        <div><b>Finish and compare</b><span>Our partner asks a few details about you, then shows your rates side by side.</span></div>
       </div>
     </div>
   </section>
@@ -256,8 +334,8 @@
         <img src="/assets/brand/logo-reverse-green.svg?v=1" alt="SmartRateFind" width="200" height="22">
         <nav aria-label="Footer"><a href="/">Home</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/do-not-sell?now=1">Do Not Sell or Share My Personal Information</a><a href="/data-privacy">Data Privacy and Do Not Call Requests</a><a href="/partners">Our partners</a><a href="/contact">Contact</a></nav>
       </div>
-      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. Choosing an age range takes you to our partner, where you answer the rest of the questions and see your rates. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
-      <p>Lemonade, Allied, Liberty Mutual, Nationwide and The General names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state.</p>
+      <p>Sponsored. The $189 to $59 example is an illustration, not a typical result: savings depend on your driver profile, and not every driver saves. After your age and a few quick questions about your car on this page, you go to our partner, where you answer the rest and see your rates. The answers you tap here are passed to that partner so you do not have to repeat them. SmartRateFind is an independent comparison service and does not sell anything itself. We may earn a fee when you visit a partner. Rates are provided by our partners. For US residents aged 18 or older.</p>
+      <p>Lemonade, Allied, Liberty Mutual, Nationwide and The General names and logos are trademarks of their owners, shown as examples of companies our partner may compare. They are not affiliated with SmartRateFind and do not endorse it. Not every company is available in every state. Other company names shown in the questions are trademarks of their owners too, listed only so you can tell us who you are with now.</p>
       <p>&copy; <span id="yr">2026</span> SmartRateFind &middot; 1445 Woodmont Ln NW #3578, Atlanta, GA 30318 &middot; <a href="tel:+17742786408">(774) 278-6408</a></p>
     </div>
   </footer>
@@ -272,7 +350,8 @@
     var q=new URLSearchParams(location.search),maxScroll=0;
     function os(){var h=document.documentElement,d=(h.scrollHeight-h.clientHeight)||1,p=Math.round(((window.scrollY||h.scrollTop||0)/d)*100);if(p>maxScroll)maxScroll=Math.min(100,p);}
     window.addEventListener("scroll",os,{passive:true});os();
-    function send(ev,b){var body=JSON.stringify({sessionId:sid,event:ev,scroll:maxScroll,page:location.pathname,referrer:document.referrer||"",ua:navigator.userAgent,screen:{w:screen.width,h:screen.height,dpr:window.devicePixelRatio||1},utm_source:q.get("utm_source")||"",utm_medium:q.get("utm_medium")||"",utm_campaign:q.get("utm_campaign")||"",utm_term:q.get("utm_term")||"",utm_content:q.get("utm_content")||"",fbclid:q.get("fbclid")||"",gclid:q.get("gclid")||"",msclkid:q.get("msclkid")||""});
+    window.SRF_PING=function(){try{send("heartbeat");}catch(e){}};   // quick-tap questions: saves how far the visitor got (step)
+    function send(ev,b){var body=JSON.stringify({sessionId:sid,event:ev,step:window.SRF_STEP||0,scroll:maxScroll,page:location.pathname,referrer:document.referrer||"",ua:navigator.userAgent,screen:{w:screen.width,h:screen.height,dpr:window.devicePixelRatio||1},utm_source:q.get("utm_source")||"",utm_medium:q.get("utm_medium")||"",utm_campaign:q.get("utm_campaign")||"",utm_term:q.get("utm_term")||"",utm_content:q.get("utm_content")||"",fbclid:q.get("fbclid")||"",gclid:q.get("gclid")||"",msclkid:q.get("msclkid")||""});
       try{if(b&&navigator.sendBeacon)navigator.sendBeacon("/api/track",new Blob([body],{type:"application/json"}));else fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:body,keepalive:true}).catch(function(){});}catch(e){}}
     send("pageview");
     setInterval(function(){if(document.visibilityState==="visible")send("heartbeat");},25000);
@@ -288,7 +367,7 @@
     if(window.SRF_WA){
       document.querySelector("h1").innerHTML='Welcome back! Your rates are <span class="new">one tap away</span>.';
       var ask=document.getElementById("ask");
-      ask.querySelector(".step").textContent="Last step";
+      ask.querySelector(".step").textContent="Almost there";
       ask.querySelector("h2").textContent="Tap your age to compare rates";
       ask.querySelector(".hint").textContent="Thanks for chatting with us. Pick your age range to see your rates.";
     }
@@ -300,17 +379,152 @@
       if(/^[\w-]{1,80}$/.test(p))return{eid:p,first:false};
       try{sessionStorage.setItem("srf_ic_eid",cid);}catch(e){}
       return{eid:cid,first:true};}
+    function newCid(){return "cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+    function $(id){return document.getElementById(id);}
+    // Meta pixel event, never for opted-out, test or team visitors
+    function pix(name,data,id){try{if(window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&(window.SRF_LINK.internal||window.SRF_LINK.quiet)))fbq("track",name,data||{},id?{eventID:id}:undefined);}catch(e){}}
+    // record the tap and open the partner link; extra = the visitor's answers for the partner's form
+    function goOut(age,cid,eid,extra){
+      var u=new URLSearchParams({age:age,cid:cid,eid:eid,sid:window.NH_SID||"",lp:"/compare-auto-insurance"});
+      KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
+      window.SRF_GO(u,extra);
+    }
+    /* Quick-tap questions run only while this page's partner link ends at the partner whose form takes answers from
+       the link (FastInsureRates). With any other link the age tap goes straight to the partner, as before. */
+    function fastLane(){var L=window.SRF_LINK;if(!L||L.internal)return false;
+      return (L.warm||[]).some(function(h){return /(^|\.)fastinsurerates\.com$/i.test(String(h).replace(/:\d+$/,""));});}
+    function whenLink(fn){var t0=Date.now();(function w(){if(!window.SRF_LINK&&Date.now()-t0<1500)return setTimeout(w,100);fn();})();}
+
+    var AGE="",IC=null,OUTS=0,A={},HIST=[],CUR="",LOCK=false;
+    function ageButtons(off){Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(x){x.disabled=off;});}
     Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(b){
+      var s=b.querySelector("span"),label=s?s.innerHTML:"";
       b.addEventListener("click",function(){
-        var age=b.getAttribute("data-age"),cid="cc_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),ic=icOnce(cid);
-        Array.prototype.forEach.call(document.querySelectorAll("[data-age]"),function(x){x.disabled=true;});
-        var s=b.querySelector("span");if(s)s.textContent="Loading your rates…";
-        var u=new URLSearchParams({age:age,cid:cid,eid:ic.eid,sid:window.NH_SID||"",lp:"/compare-auto-insurance"});
-        KEYS.forEach(function(k){if(q.get(k))u.set(k,q.get(k));});
-        try{if(ic.first&&window.fbq&&!fbOptedOut()&&!(window.SRF_LINK&&(window.SRF_LINK.internal||window.SRF_LINK.quiet)))fbq("track","InitiateCheckout",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:age},{eventID:ic.eid});}catch(e){}
-        window.SRF_GO(u);   // no waiting: the pixel call above is already queued
+        if(AGE)return;
+        AGE=b.getAttribute("data-age");
+        var cid=newCid();IC=icOnce(cid);IC.cid=cid;
+        ageButtons(true);
+        if(s&&!window.SRF_LINK)s.textContent="One moment…";
+        whenLink(function(){
+          if(IC.first)pix("InitiateCheckout",{content_name:window.SRF_WA?"whatsapp_compare_clickout":"compare_age_clickout",age_range:AGE},IC.eid);
+          if(fastLane()){if(s)s.innerHTML=label;startQuiz();}
+          else{if(s)s.textContent="Loading your rates…";goOut(AGE,cid,IC.eid);}   // no waiting: the pixel call above is already queued
+        });
       });
     });
+
+    /* ---------- quick-tap questions ---------- */
+    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10};   // saved as the visit's step (20 = left for the partner)
+    var ORDER=["year","make","model","cars","plan","prov","since","home","bundle"];
+    var YEAR0=now.getFullYear()+1;   // the partner's form lists next year down to 38 years back
+    // shown name, the partner form's own name for it
+    var PROV=[["State Farm","State Farm"],["Geico","Geico"],["Progressive","Progressive"],["Allstate","Allstate"],["USAA","USAA"],["Liberty Mutual","Liberty Mutual"],["Farmers","Farmers"],["Nationwide","Nationwide"],["Travelers","Travelers"],["American Family","American Family"],["AAA","AAA Insurance Co."],["The Hartford","The Hartford"],["Mercury","Mercury"],["Other","Other"]];
+    var SINCE=[["Less than a year","6"],["1 to 2 years","24"],["2 to 3 years","36"],["3 to 5 years","60"],["More than 5 years","72"]];
+    var MAKES0=["Chevrolet","Ford","Toyota","Nissan","Honda","Dodge","Hyundai","Kia","Chrysler","Jeep","Gmc","Bmw","Buick","Subaru","Volkswagen","Mazda","Lexus","Cadillac","Lincoln","Mercedes-Benz","Acura","Audi","Infiniti","Mitsubishi","Volvo","Ram"];
+    var API="https://api2.smartfinancial.com/api/v1/vehicle/";   // the partner form's own public car list, so names match its form exactly
+    function nice(n){return n==="Gmc"?"GMC":n==="Bmw"?"BMW":n;}
+    function jsonp(url,cb){var nm="srfcb"+Date.now().toString(36)+Math.floor(Math.random()*1e4),sc=document.createElement("script"),done=false;
+      function fin(d){if(done)return;done=true;clearTimeout(t);try{delete window[nm];}catch(e){window[nm]=undefined;}if(sc.parentNode)sc.parentNode.removeChild(sc);cb(d);}
+      var t=setTimeout(function(){fin(null);},3500);
+      window[nm]=function(d){fin(d||null);};sc.onerror=function(){fin(null);};
+      sc.src=url+(url.indexOf("?")<0?"?":"&")+"callback="+nm;document.head.appendChild(sc);}
+    var MK={y:0,list:null,wait:null},MD={k:"",list:null,wait:null};
+    function loadMakes(y){MK={y:y,list:null,wait:null};jsonp(API+"makes?year="+y,function(d){if(MK.y!==y)return;var l=d&&d.makes;
+      MK.list=(l&&l.length)?l.map(function(m){return{n:String(m.name||""),c:String(m.code||"")};}).filter(function(m){return m.n;}):MAKES0.map(function(n){return{n:n,c:""};});
+      if(MK.wait){var w=MK.wait;MK.wait=null;w();}});}
+    function loadModels(y,code){var k=y+"|"+code;MD={k:k,list:null,wait:null};jsonp(API+"models?year="+y+"&make="+encodeURIComponent(code),function(d){if(MD.k!==k)return;var l=d&&d.models;
+      MD.list=(l&&l.length)?l.map(function(m){return String(m.name||"");}).filter(Boolean):[];
+      if(MD.wait){var w=MD.wait;MD.wait=null;w();}});}
+    function save(){try{A.age=AGE;sessionStorage.setItem("srf_fl",JSON.stringify(A));}catch(e){}}
+    function step(n){window.SRF_STEP=Math.max(window.SRF_STEP||0,n);if(window.SRF_PING)window.SRF_PING();}
+    function needed(id){if(id==="model")return !!A.makeCode&&A.noModels!==true;if(id==="prov"||id==="since")return A.plan==="yes";if(id==="bundle")return A.home==="yes";return true;}
+    function planned(id){if(id==="model")return A.noModels!==true&&(A.make===undefined||!!A.makeCode);if(id==="prov"||id==="since")return A.plan===undefined||A.plan==="yes";if(id==="bundle")return A.home===undefined||A.home==="yes";return true;}
+    function nextAfter(id){for(var i=ORDER.indexOf(id)+1;i<ORDER.length;i++){if(needed(ORDER[i]))return ORDER[i];}return "";}
+    function answer(id,val,more){A[id]=val;if(more){for(var k in more)A[k]=more[k];}
+      if(HIST[HIST.length-1]!==id)HIST.push(id);
+      step(SID[id]);save();
+      var nx=nextAfter(id);if(nx)show(nx);else leave();}
+    function head(id,title,hint){CUR=id;$("qTitle").textContent=title;$("qHint").textContent=hint||"";
+      var list=ORDER.filter(planned),k=Math.max(0,list.indexOf(id)),n=list.length+1;
+      $("qCount").textContent="Step "+(k+2)+" of "+n;$("qBar").style.width=Math.max(12,Math.round((k+1)/n*100))+"%";
+      $("qBack").style.visibility="visible";try{window.scrollTo(0,0);}catch(e){}}
+    function opts(cls,items,onpick){var box=$("qOpts");box.className="opts"+(cls?" "+cls:"");box.innerHTML="";
+      items.forEach(function(it){var b=document.createElement("button");b.type="button";b.textContent=it.t;if(it.c)b.className=it.c;
+        b.addEventListener("click",function(){if(LOCK)return;if(it.fn){it.fn();return;}LOCK=true;b.className+=" on";setTimeout(function(){LOCK=false;onpick(it);},130);});
+        box.appendChild(b);});}
+    function loading(){var box=$("qOpts");box.className="opts";box.innerHTML='<div class="qload">Loading…</div>';}
+    function show(id){
+      if(id==="year"){head(id,"What year is your car?","The one you drive most.");
+        var ys=[],older=[],i;for(i=0;i<25;i++)ys.push({t:String(YEAR0-i),v:YEAR0-i});for(i=25;i<40;i++)older.push({t:String(YEAR0-i),v:YEAR0-i});
+        var pick=function(it){delete A.make;delete A.makeCode;delete A.model;delete A.noModels;loadMakes(it.v);answer("year",it.v);};
+        opts("c5",ys.concat([{t:(YEAR0-25)+" or older",c:"wide soft",fn:function(){opts("c5",ys.concat(older),pick);}}]),pick);return;}
+      if(id==="make"){head(id,"Who makes it?","Your "+A.year+" car.");
+        if(!MK.list||MK.y!==A.year){loading();if(MK.y!==A.year)loadMakes(A.year);MK.wait=function(){if(CUR==="make")show("make");};return;}
+        var all=MK.list.map(function(m){return{t:nice(m.n),v:m.n,code:m.c};}),top=all.slice(0,12),rest=all.slice(12).sort(function(a,b){return a.t.localeCompare(b.t);});
+        var pk=function(it){delete A.model;delete A.noModels;if(it.code)loadModels(A.year,it.code);answer("make",it.v,{makeCode:it.code||"",makeT:it.t});};
+        var popular=function(){opts("c3",top.concat(rest.length?[{t:"Other make",c:"wide soft",fn:function(){opts("",[{t:"‹ Popular makes",c:"wide soft",fn:popular}].concat(rest),pk);}}]:[]),pk);};
+        popular();return;}
+      if(id==="model"){head(id,"Which model?",A.year+" "+(A.makeT||A.make)+".");
+        var key=A.year+"|"+A.makeCode;
+        if(MD.k!==key||MD.list===null){loading();if(MD.k!==key)loadModels(A.year,A.makeCode);MD.wait=function(){if(CUR==="model")show("model");};return;}
+        if(!MD.list.length){A.noModels=true;delete A.model;var nx=nextAfter("model");if(nx)show(nx);else leave();return;}   // list did not load: the partner asks the model itself
+        var ms=MD.list.slice().sort(function(a,b){var da=/^\d/.test(a),db=/^\d/.test(b);return da===db?a.localeCompare(b):(da?1:-1);}).map(function(n){return{t:n,v:n};});
+        opts("",ms.concat([{t:"Not listed / not sure",v:"",c:"wide soft"}]),function(it){answer("model",it.v);});return;}
+      if(id==="cars"){head(id,"How many cars at home?","Count the ones you drive.");
+        opts("big",[{t:"Just this one",v:"1"},{t:"2 or more",v:"2"}],function(it){answer("cars",it.v);});return;}
+      if(id==="plan"){head(id,"Do you have a car plan right now?","With State Farm, Geico, Progressive or anyone else.");
+        opts("big",[{t:"Yes",v:"yes"},{t:"No",v:"no"}],function(it){if(it.v==="no"){delete A.prov;delete A.provT;delete A.since;}answer("plan",it.v);});return;}
+      if(id==="prov"){head(id,"Who are you with now?","Tap the name.");
+        opts("",PROV.map(function(p){return{t:p[0],v:p[1]};}),function(it){answer("prov",it.v,{provT:it.t});});return;}
+      if(id==="since"){head(id,"How long have you been with "+(A.provT&&A.provT!=="Other"?A.provT:"them")+"?","A rough answer is fine.");
+        opts("c1",SINCE.map(function(p){return{t:p[0],v:p[1]};}),function(it){answer("since",it.v);});return;}
+      if(id==="home"){head(id,"Do you own your home?","Either answer is fine.");
+        opts("big",[{t:"Yes, I own it",v:"yes"},{t:"No",v:"no"}],function(it){if(it.v==="no")delete A.bundle;answer("home",it.v);});return;}
+      if(id==="bundle"){head(id,"See home and car rates together too?","Some providers charge less for both together.");
+        opts("big",[{t:"Yes, show both",v:"yes"},{t:"No, just the car",v:"no"}],function(it){answer("bundle",it.v);});return;}
+    }
+    function startQuiz(){
+      try{var l=document.createElement("link");l.rel="preconnect";l.href="https://api2.smartfinancial.com";document.head.appendChild(l);}catch(e){}
+      A={};HIST=[];step(SID.age);
+      document.documentElement.className+=" qz";
+      show("year");
+    }
+    $("qBack").addEventListener("click",function(){
+      if(LOCK)return;var last=HIST.pop();
+      if(last){show(last);return;}
+      // back from the first question: the age buttons again
+      document.documentElement.className=document.documentElement.className.replace(/\s*\bqz\b/g,"");AGE="";ageButtons(false);
+    });
+    // the visitor's own answers, under the names the partner's form reads from the link; nothing is answered for them
+    function enc2(v){return encodeURIComponent(String(v));}   // car names are decoded twice by the partner's form and the link hops turn %20 into "+", so they go encoded once more
+    function partnerAnswers(){var x={};
+      if(A.year&&A.make){x.num_vehicles=A.cars==="2"?"2":"1";x.year_1=String(A.year);x.make_1=enc2(A.make);if(A.model)x.model_1=enc2(A.model);}
+      if(A.plan){x.currently_insured=A.plan;if(A.plan==="yes"){if(A.prov)x.current_carrier=A.prov;if(A.since)x.continuous_coverage=A.since;}}
+      if(A.home){x.homeowner=A.home;if(A.home==="yes"&&A.bundle)x.include_bundle=A.bundle;}
+      return x;}
+    function leave(){
+      A.done=true;save();step(20);
+      if(!IC){var c0=newCid();IC=icOnce(c0);IC.cid=c0;}
+      var first=IC.first&&OUTS===0,cid=first?IC.cid:newCid(),eid=IC.eid;OUTS++;
+      var once=false;try{once=!sessionStorage.getItem("srf_cr");sessionStorage.setItem("srf_cr","1");}catch(e){}
+      if(once)pix("CompleteRegistration",{content_name:"compare_questions_done",age_range:AGE},"cr_"+eid);
+      var hand=$("hand");$("handHalf").style.display=(A.year&&A.make&&A.model)?"":"none";hand.hidden=false;   // the partner's own bar shows 64% when the whole car is filled in
+      var ex=partnerAnswers();
+      setTimeout(function(){goOut(AGE,cid,eid,ex);},600);   // the partner link takes a few seconds; this screen says what comes next
+      setTimeout(function(){hand.className="hand slow";},8000);
+    }
+    $("handGo").addEventListener("click",function(){if(window.SRF_LAST)location.assign(window.SRF_LAST);});
+    // back from the partner in the same tab: answers are kept, one tap goes on
+    try{var saved=JSON.parse(sessionStorage.getItem("srf_fl")||"null");
+      if(saved&&saved.done&&saved.age&&saved.year&&saved.make){whenLink(function(){
+        if(!fastLane()||AGE)return;
+        A=saved;AGE=saved.age;ageButtons(true);document.documentElement.className+=" qz";
+        CUR="back";$("qTitle").textContent="Welcome back";$("qHint").textContent="Your answers are saved: "+saved.year+" "+(saved.makeT||saved.make)+(saved.model?" "+saved.model:"")+".";
+        $("qCount").textContent="Saved";$("qBar").style.width="100%";$("qBack").style.visibility="hidden";
+        opts("c1 big",[{t:"Continue to my rates",v:"go"},{t:"Start over",c:"soft",fn:function(){try{sessionStorage.removeItem("srf_fl");}catch(e){}
+          document.documentElement.className=document.documentElement.className.replace(/\s*\bqz\b/g,"");A={};HIST=[];AGE="";ageButtons(false);}}],function(){leave();});
+      });}
+    }catch(e){}
     // coming back with the browser's back button: buttons work again
     window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});
   })();</script>
