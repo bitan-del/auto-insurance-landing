@@ -10471,6 +10471,7 @@ const PAGES = {
   // stored variation (owner, 2026-12-04): the compare page in the green look it had while the partner was FastInsureRates
   "/compare-auto-insurance-green": "compare-auto-insurance-green.html",
   "/compare-auto-insurance-form": "compare-auto-insurance-form.html",   // full-form version of the ad page (owner, 2026-12-05)
+  "/compare-auto-insurance-cheap": "compare-auto-insurance-cheap.html",   // the form page on CheapInsureRates (owner, 2026-12-06)
   // the navy page that ran Nov 27 - Dec 4 (owner, 2026-12-04: "save the compare page as purple")
   "/compare-auto-insurance-purple": "compare-auto-insurance-purple.html",
   // last step for people who already chatted with us on WhatsApp (one button -> Compare.com via /go/compare)
@@ -33944,7 +33945,8 @@ function renderPagesList(){
     {path:"/compare-auto-insurance-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version of the compare page, not in ads. Site Meta pixel"},
     {path:"/compare-car-rates-offer",label:"Variation (Dec 3): exclusive 30\u201340% offer version, own Meta pixel, not in ads"},
     {path:"/compare-auto-insurance-green",label:"Variation (Dec 4): the green FastInsureRates-era look of the compare page, same partner link, not in ads. Site Meta pixel"},
-    {path:"/compare-auto-insurance-form",label:"Full form (Dec 5): car, plan, home and personal questions on our page, answers passed to FastInsureRates, own partner link (tag f1). Site Meta pixel"},
+    {path:"/compare-auto-insurance-form",pass:true,label:"Full form (Dec 5): car, plan, home and personal questions on our page, answers passed to FastInsureRates, own partner link (tag f1). Site Meta pixel"},
+    {path:"/compare-auto-insurance-cheap",pass:true,label:"Full form on CheapInsureRates (Dec 6): the same form page, answers passed to CheapInsureRates (offer 1278), own partner link (tag ch1), not in ads. Site Meta pixel"},
     {path:"/your-quotes",label:"WhatsApp last step: one button to the partner"},
     {path:"/your-request",label:"WhatsApp template link: request details, age buttons to the partner"},
     {path:"/auto-insurance",label:"Car rates form: ZIP code, quick questions, then offers"},
@@ -33965,9 +33967,10 @@ function renderPagesList(){
     {path:"/quotes-unavailable",label:"Shown instead of the partner to visitors who opted out (made by the server)",noClone:true}
   ];
   var siteHtml='<div class="submini" style="margin-top:20px">Site pages <span style="text-transform:none;letter-spacing:0;font-weight:400">(code-managed via GitHub — clone to edit a copy in the builder)</span></div>'+
+    '<div style="margin:6px 0 2px;font-size:.78rem;color:var(--muted)"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1faa55;margin-right:6px;vertical-align:middle"></span>Green dot: the answers filled in on this page are passed on to the partner, so its form opens pre-filled.</div>'+
     '<table class="vtable"><tbody>'+SITE.map(function(s){
       if(s.group) return '<tr><td colspan="3" style="padding-top:12px;font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)">'+esc(s.group)+'</td></tr>';
-      return '<tr><td><b>'+esc(s.path)+'</b></td><td>'+esc(s.label)+'</td>'+
+      return '<tr><td>'+(s.pass?'<span title="Answers are passed on to the partner" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1faa55;margin-right:7px;vertical-align:middle"></span>':'')+'<b>'+esc(s.path)+'</b></td><td>'+esc(s.label)+'</td>'+
         '<td class="pgact"><a href="'+esc(s.url||s.path)+'" target="_blank" rel="noopener">open&nbsp;↗</a>'+
         (s.noClone?'':'<a onclick="cloneSite(&quot;'+esc(s.clone||s.path)+'&quot;)">clone to builder ✎</a>')+'</td></tr>';
     }).join("")+'</tbody></table>';

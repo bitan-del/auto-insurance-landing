@@ -46,7 +46,7 @@ const LANDING_OFFER = "fastinsurerates";
 /* WhatsApp visitors go out on the WhatsApp shortlink (b), everyone else on the Facebook one (a), so Spunkstats
    reports each channel separately (utm_content a / b). WhatsApp = ch=wa from the page, from=whatsapp (/your-quotes)
    or utm_source=whatsapp. */
-const LANDING_PATHS = new Set(["/compare-car-rates", "/your-request", "/compare-auto-insurance-green", "/compare-auto-insurance-purple", "/compare-auto-insurance-form"]);
+const LANDING_PATHS = new Set(["/compare-car-rates", "/your-request", "/compare-auto-insurance-green", "/compare-auto-insurance-purple", "/compare-auto-insurance-form", "/compare-auto-insurance-cheap"]);
 /* Landing pages with their own Meta pixel (owner, 2026-11-21). The page loads that pixel in the browser
    (src/compare-car-rates.html, keep the id in sync); here the server sends the same events to it:
    InitiateCheckout on the tap (same event_id as the browser's, so Meta counts it once) and Lead when the tap
@@ -202,14 +202,15 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
   // page-green (owner, 2026-12-04): the green FastInsureRates-era copy of the compare page goes out on its own link
   // page-cai (owner, 2026-12-04): the main ad page runs the green design on FastInsureRates; the navy copy (-purple) follows the main link
   // page-form (owner, 2026-12-05): the full-form version of the ad page at its own address, own link (FastInsureRates) and tag f1
-  const PAGE_LINKS = { "page-ccr": "/compare-car-rates", "page-green": "/compare-auto-insurance-green", "page-cai": "/compare-auto-insurance", "page-form": "/compare-auto-insurance-form" };
+  const PAGE_LINKS = { "page-ccr": "/compare-car-rates", "page-green": "/compare-auto-insurance-green", "page-cai": "/compare-auto-insurance", "page-form": "/compare-auto-insurance-form",
+    "page-cheap": "/compare-auto-insurance-cheap" };   // page-cheap (owner, 2026-12-06): the form page on CheapInsureRates (offer 1278), tag ch1
   const PAGE_ID = Object.fromEntries(Object.entries(PAGE_LINKS).map(([k, v]) => [v, k]));
   const isPageId = (id) => Object.prototype.hasOwnProperty.call(PAGE_LINKS, id);
   const isLinkId = (id) => isPageId(id) || !!offerById(id);
   /* Spunkstats utm_content per landing page (owner, 2026-11-21: "c1 to track this page"). Every tap from the page goes
      out with utm_content=<tag> (only on Spunkstats links) and is saved with partner_link = <tag>, so Spunkstats reports
      and the admin Spunkstats table show that page on its own next to a (Facebook) and b (WhatsApp). */
-  const PAGE_TAG = { "/compare-car-rates": "c1", "/compare-auto-insurance-green": "g1", "/compare-auto-insurance-form": "f1" };
+  const PAGE_TAG = { "/compare-car-rates": "c1", "/compare-auto-insurance-green": "g1", "/compare-auto-insurance-form": "f1", "/compare-auto-insurance-cheap": "ch1" };
   const withPageTag = (u, lp) => {
     const tag = PAGE_TAG[String(lp || "")];
     if (!tag) return u;
