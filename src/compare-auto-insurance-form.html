@@ -639,6 +639,8 @@
         form([[{k:"emailT",l:"Email",n:"email",t:"email",im:"email",ac:"email",max:100,ph:"name@example.com"}]],
           function(v){return /^[^\s@&=#%]+@[^\s@&=#%]+\.[A-Za-z]{2,}$/.test(v.emailT)?"":"Please check your email address.";},
           function(v){answer("email",v.emailT,{emailT:v.emailT});});return;}
+      if(id==="email"||id==="phone"){   // look up the partner's hosts ahead of the hand-over, so its pages start loading sooner
+        try{if(!window.SRF_WARMED){window.SRF_WARMED=1;["fbt.smartratefind.com","wetlandaerowillow.com","no2ci5lis.com","www.fastinsurerates.com","d1knh3b6uo8q16.cloudfront.net","rapidfireform.s3.amazonaws.com","code.jquery.com","maxcdn.bootstrapcdn.com","forms.smartfinancial.com"].forEach(function(h){["dns-prefetch","preconnect"].forEach(function(r){var l=document.createElement("link");l.rel=r;l.href="https://"+h;document.head.appendChild(l);});});}}catch(e){}}
       if(id==="phone"){head(id,"Last one: your phone number","Providers use it to reach you with your rates. You give the go-ahead on our partner's last screen.");
         var dig=function(x){x=String(x||"").replace(/\D/g,"");if(x.length===11&&x.charAt(0)==="1")x=x.slice(1);return x;};
         form([[{k:"phoneT",l:"Mobile or home phone",n:"phone",t:"tel",im:"tel",ac:"tel-national",max:16,ph:"(555) 555-5555",c:"ctr"}]],
@@ -697,7 +699,7 @@
       hand.hidden=false;
       var ex=partnerAnswers();
       ex.lead_type="auto";ex.form_id="1";   // what the partner's own ZIP page adds; needed once the link lands on the form itself
-      setTimeout(function(){goOut(AGE,cid,eid,ex,{keys:PRIV,tag:full?"sent":"partly"},"/car-coverage?continue=1");},600);   // the partner link takes a few seconds; this screen says what comes next
+      setTimeout(function(){goOut(AGE,cid,eid,ex,{keys:PRIV,tag:full?"sent":"partly"},"/car-coverage?continue=1");},120);   // was 600 ms (owner, 2026-12-06: "can that be made faster"); the screen stays up while the partner link opens
       setTimeout(function(){hand.className="hand slow";},8000);
     }
     $("handGo").addEventListener("click",function(){if(window.SRF_LAST)location.assign(window.SRF_LAST);});
