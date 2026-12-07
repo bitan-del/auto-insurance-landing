@@ -3807,6 +3807,7 @@ function isAllowedTrackOrigin(origin) {
 const IP_CACHE_MAX = 20000;
 const ipCachePut = (map, k, v) => { if (map.size > IP_CACHE_MAX) map.clear(); map.set(k, v); };
 const geoIpCache = new Map(); // ip -> { city, region, country }
+const usAddrHits = new Map(), usAddrCache = new Map();   // /api/addr/*: per-IP count per 10 min, suggestion cache
 const ipTypeCache = new Map(); // ip -> { type, isp, org }
 const deviceFromUa = (ua) => {
   const s = String(ua || "").toLowerCase();
@@ -5522,9 +5523,9 @@ async function geoForIp(ip) {
   let g = geoIpCache.get(clean);
   if (g) return g;
   try {
-    const r = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}?fields=success,city,region,country`);
+    const r = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}?fields=success,city,region,country,latitude,longitude`);
     const j = await r.json().catch(() => ({}));
-    if (j && j.success) { g = { city: j.city || "", region: j.region || "", country: j.country || "" }; ipCachePut(geoIpCache, clean, g); return g; }
+    if (j && j.success) { g = { city: j.city || "", region: j.region || "", country: j.country || "", lat: Number(j.latitude), lon: Number(j.longitude) }; ipCachePut(geoIpCache, clean, g); return g; }
   } catch { /* best-effort */ }
   return null;
 }
@@ -12005,9 +12006,64 @@ const handleRequest = async (req, res) => {
   /* The visitor's US state from their IP, for /your-request's greeting ("Compare car rates in Florida"; owner, 2026-11-29).
      Returns the state name only, and "" outside the US or when the lookup fails. Cached in the browser for an hour. */
   if (method === "GET" && url.split("?")[0] === "/api/geo-state") {
-    let st = "";
-    try { const g = await geoForIp(ip); if (g && /^(united states|us)$/i.test(g.country || "")) st = String(g.region || "").slice(0, 40); } catch {}
-    return send(res, 200, { state: st }, { "Cache-Control": "private, max-age=3600" });
+    let st = "", lat = null, lon = null;
+    try { const g = await geoForIp(ip); if (g && /^(united states|us)$/i.test(g.country || "")) { st = String(g.region || "").slice(0, 40);
+      if (isFinite(g.lat) && isFinite(g.lon) && (g.lat || g.lon)) { lat = Math.round(g.lat * 100) / 100; lon = Math.round(g.lon * 100) / 100; } } } catch {}
+    return send(res, 200, { state: st, lat, lon }, { "Cache-Control": "private, max-age=3600" });
+  }
+  /* US address suggestions for the form pages' address step (owner, 2026-12-07: "make the location suggestion proper, it
+     comes very late" + "add the google address system from any of the google cloud that we have"). Google Places (New):
+     autocomplete as they type, then one details call on the pick for the house number, street, city, state and ZIP. Same
+     session token for both, so Google bills the pick and not every keystroke. Key = US_PLACES_KEY in .env (its own name,
+     so the older India address routes in this file stay on their free paths). No key or any error = { ok:false } and the
+     page falls back to its open map search. Per-IP cap and a small cache keep a bot from running up the bill. */
+  if (method === "GET" && (url.startsWith("/api/addr/suggest") || url.startsWith("/api/addr/detail"))) {
+    const key = process.env.US_PLACES_KEY || "";
+    if (!key) return send(res, 200, { ok: false, results: [] });
+    const qp = new URL(url, "http://x").searchParams;
+    const tok = String(qp.get("s") || "").replace(/[^A-Za-z0-9-]/g, "").slice(0, 64);
+    const now = Date.now(), who = String(ip || "?");
+    const lim = usAddrHits.get(who);
+    if (lim && now - lim.t < 600000) { if (++lim.n > 150) return send(res, 200, { ok: false, results: [], why: "busy" }); }
+    else { usAddrHits.set(who, { n: 1, t: now }); if (usAddrHits.size > 5000) usAddrHits.clear(); }
+    try {
+      if (url.startsWith("/api/addr/suggest")) {
+        const input = String(qp.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 100);
+        if (input.length < 3) return send(res, 200, { ok: true, results: [] });
+        const lat = parseFloat(qp.get("lat")), lon = parseFloat(qp.get("lon"));
+        const near = isFinite(lat) && isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+        const ck = input.toLowerCase() + (near ? "|" + lat.toFixed(1) + "," + lon.toFixed(1) : "");
+        const hit = usAddrCache.get(ck);
+        if (hit && now - hit.t < 1800000) return send(res, 200, hit.v, { "Cache-Control": "private, max-age=300" });
+        const body = { input, includedRegionCodes: ["us"], languageCode: "en", includedPrimaryTypes: ["street_address", "premise", "subpremise", "route"],
+          ...(tok ? { sessionToken: tok } : {}),
+          ...(near ? { locationBias: { circle: { center: { latitude: lat, longitude: lon }, radius: 50000 } }, origin: { latitude: lat, longitude: lon } } : {}) };
+        const r = await fetch("https://places.googleapis.com/v1/places:autocomplete", { method: "POST",
+          headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key }, body: JSON.stringify(body), signal: AbortSignal.timeout(4000) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { console.warn("[addr] autocomplete", r.status, (j.error && j.error.message) || ""); return send(res, 200, { ok: false, results: [] }); }
+        const results = (j.suggestions || []).map((x) => x.placePrediction).filter(Boolean).slice(0, 5).map((pp) => ({
+          id: pp.placeId,
+          main: (pp.structuredFormat && pp.structuredFormat.mainText && pp.structuredFormat.mainText.text) || (pp.text && pp.text.text) || "",
+          sub: ((pp.structuredFormat && pp.structuredFormat.secondaryText && pp.structuredFormat.secondaryText.text) || "").replace(/,\s*USA$/, ""),
+        })).filter((x) => x.id && x.main);
+        const v = { ok: true, results };
+        usAddrCache.set(ck, { t: now, v }); if (usAddrCache.size > 3000) usAddrCache.clear();
+        return send(res, 200, v, { "Cache-Control": "private, max-age=300" });
+      }
+      const id = String(qp.get("id") || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 300);
+      if (!id) return send(res, 200, { ok: false });
+      const r = await fetch(`https://places.googleapis.com/v1/places/${id}?languageCode=en${tok ? "&sessionToken=" + tok : ""}`,
+        { headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "addressComponents" }, signal: AbortSignal.timeout(4000) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { console.warn("[addr] details", r.status, (j.error && j.error.message) || ""); return send(res, 200, { ok: false }); }
+      const c = {};
+      (j.addressComponents || []).forEach((a) => (a.types || []).forEach((t) => { if (!c[t]) c[t] = a; }));
+      const sh = (t) => (c[t] && (c[t].shortText || c[t].longText)) || "";
+      const street = [sh("street_number"), sh("route")].filter(Boolean).join(" ");
+      return send(res, 200, { ok: true, num: sh("street_number"), street, city: (c.locality && c.locality.longText) || (c.sublocality && c.sublocality.longText) || (c.postal_town && c.postal_town.longText) || (c.administrative_area_level_3 && c.administrative_area_level_3.longText) || "",
+        st: sh("administrative_area_level_1"), zip: sh("postal_code").slice(0, 5) }, { "Cache-Control": "private, max-age=300" });
+    } catch (e) { console.warn("[addr]", e.message); return send(res, 200, { ok: false, results: [] }); }
   }
   if (method === "GET" && url.startsWith("/api/geo-tier")) {
     const qp = new URL(url, "http://x").searchParams;

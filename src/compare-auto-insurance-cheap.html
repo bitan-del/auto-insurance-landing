@@ -252,6 +252,14 @@
     .sugi b{display:block;font-size:17px;font-weight:800;color:var(--ink);line-height:1.2}
     .sugi span{display:block;margin-top:2px;font-size:14px;font-weight:600;color:var(--muted)}
     .sugc{margin:0;padding:5px 12px 6px;font-size:11px;text-align:right;color:#8A9B97}
+    .sugw{padding:16px 14px;font-size:15px;font-weight:700;color:var(--muted)}
+    /* search box over the long tap lists (make, model, current provider) */
+    .opts input.qsrch{grid-column:1/-1;width:100%;height:54px;margin:0 0 2px;padding:0 14px 0 46px;border:2px solid #C9DFD3;border-radius:14px;font:inherit;font-size:17px;font-weight:700;color:var(--ink);
+      background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%2378918A' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='8.5' cy='8.5' r='6'/%3E%3Cpath d='m13 13 5 5'/%3E%3C/svg%3E") no-repeat 16px 50%;-webkit-appearance:none;appearance:none}
+    .opts input.qsrch:focus{outline:0;border-color:var(--go);box-shadow:0 0 0 4px rgba(60,185,108,.2)}
+    .opts input.qsrch::placeholder{color:#A9B9B5;font-weight:600}
+    .opts input.qsrch::-webkit-search-cancel-button{-webkit-appearance:none}
+    .opts .qnone{grid-column:1/-1;margin:4px 2px;font-size:15px;font-weight:600;color:var(--muted)}
     .qerr{margin:0 0 8px;min-height:20px;text-align:center;font-size:14.5px;font-weight:700;color:#B42318}
     .qload{grid-column:1/-1;padding:22px 0;color:var(--muted);font-weight:700;font-size:15px}
     .qnote{margin:14px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted)}
@@ -519,10 +527,30 @@
       $("qCount").textContent=two?"Part 2 of 2 · about you":"Part 1 of 2 · your car";$("qBar").style.width=Math.max(8,Math.round((k+1)/n*100))+"%";
       if(two)$("qNote").innerHTML=NOTE2;else $("qNote").textContent=NOTE1;   // fixed wording, nothing the visitor typed
       $("qBack").style.visibility="visible";try{window.scrollTo(0,0);}catch(e){}}
-    function opts(cls,items,onpick){var box=$("qOpts");box.className="opts"+(cls?" "+cls:"");box.innerHTML="";
-      items.forEach(function(it){var b=document.createElement("button");b.type="button";b.textContent=it.t;if(it.c)b.className=it.c;
+    /* srch (optional) = {ph, all, none}: a search box over a long list (owner, 2026-12-07: "add search where typing might be
+       difficult"). Typing filters to names that start with (then contain) what they typed, across srch.all when given (all
+       makes, not just the popular ones); items marked keep (Other, Not sure) always stay; Enter picks the first match. */
+    function opts(cls,items,onpick,srch){var box=$("qOpts");box.className="opts"+(cls?" "+cls:"");box.innerHTML="";
+      function btn(it){var b=document.createElement("button");b.type="button";b.textContent=it.t;if(it.c)b.className=it.c;
         b.addEventListener("click",function(){if(LOCK)return;if(it.fn){it.fn();return;}LOCK=true;b.className+=" on";setTimeout(function(){LOCK=false;onpick(it);},130);});
-        box.appendChild(b);});}
+        box.appendChild(b);return b;}
+      if(!srch){items.forEach(btn);return;}
+      var s=document.createElement("input");s.type="search";s.className="qsrch";s.placeholder=srch.ph;s.setAttribute("aria-label",srch.ph);
+      s.setAttribute("autocomplete","off");s.setAttribute("autocorrect","off");s.setAttribute("autocapitalize","off");s.setAttribute("enterkeyhint","search");s.spellcheck=false;
+      box.appendChild(s);
+      var shown=[],first=null;
+      function norm(x){return String(x).toLowerCase().replace(/[^a-z0-9]/g,"");}
+      function draw(){var q=norm(s.value),list;box.className="opts"+(cls&&!q?" "+cls:"");   /* results in two roomy columns while searching */shown.forEach(function(e){if(e.parentNode)e.parentNode.removeChild(e);});shown=[];first=null;
+        if(!q)list=items;
+        else{var a=[],b=[];(srch.all||items).forEach(function(it){if(it.fn||it.keep)return;var n=norm(it.t);
+            if(n.indexOf(q)===0||String(it.t).toLowerCase().split(/[^a-z0-9]+/).some(function(w){return w&&w.indexOf(q)===0;}))a.push(it);else if(n.indexOf(q)>0)b.push(it);});
+          list=a.concat(b);first=list[0]||null;
+          if(!list.length){var p=document.createElement("p");p.className="qnone";p.textContent=srch.none;box.appendChild(p);shown.push(p);}
+          list=list.concat(items.filter(function(it){return it.keep;}));}
+        list.forEach(function(it){shown.push(btn(it));});}
+      s.addEventListener("input",draw);
+      s.addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();if(first&&!LOCK){var f=first;try{s.blur();}catch(e){}LOCK=true;setTimeout(function(){LOCK=false;onpick(f);},60);}}});
+      draw();}
     /* a typing screen: rows of fields, one Continue button; check(values) returns "" or what to fix */
     function form(rows,check,done,setup){var box=$("qOpts");box.className="opts frm";box.innerHTML="";var ins={},order=[];
       rows.forEach(function(r){var row=document.createElement("div");row.className="row";
@@ -549,15 +577,37 @@
     /* Address suggestions while they type: an open address search (Photon, OpenStreetMap data, no key), leaning towards the
        visitor's state. Picking one fills the street and the ZIP. Slow or down = the field is plain typing, as before. */
     var ST={"Alabama":["AL",32.8,-86.8],"Alaska":["AK",64.2,-152.5],"Arizona":["AZ",34.2,-111.7],"Arkansas":["AR",34.9,-92.4],"California":["CA",37.2,-119.4],"Colorado":["CO",39,-105.5],"Connecticut":["CT",41.6,-72.7],"Delaware":["DE",39,-75.5],"District of Columbia":["DC",38.9,-77],"Florida":["FL",28.6,-82.4],"Georgia":["GA",32.7,-83.4],"Hawaii":["HI",20.8,-156.3],"Idaho":["ID",44.4,-114.6],"Illinois":["IL",40,-89.2],"Indiana":["IN",39.9,-86.3],"Iowa":["IA",42.1,-93.5],"Kansas":["KS",38.5,-98.4],"Kentucky":["KY",37.5,-85.3],"Louisiana":["LA",31.1,-92],"Maine":["ME",45.4,-69.2],"Maryland":["MD",39,-76.8],"Massachusetts":["MA",42.3,-71.8],"Michigan":["MI",44.3,-85.4],"Minnesota":["MN",46.3,-94.3],"Mississippi":["MS",32.7,-89.7],"Missouri":["MO",38.4,-92.5],"Montana":["MT",47,-109.6],"Nebraska":["NE",41.5,-99.8],"Nevada":["NV",39.3,-116.6],"New Hampshire":["NH",43.7,-71.6],"New Jersey":["NJ",40.2,-74.7],"New Mexico":["NM",34.4,-106.1],"New York":["NY",42.9,-75.5],"North Carolina":["NC",35.6,-79.4],"North Dakota":["ND",47.5,-100.5],"Ohio":["OH",40.3,-82.8],"Oklahoma":["OK",35.6,-97.5],"Oregon":["OR",43.9,-120.6],"Pennsylvania":["PA",40.9,-77.8],"Rhode Island":["RI",41.7,-71.5],"South Carolina":["SC",33.9,-80.9],"South Dakota":["SD",44.4,-100.2],"Tennessee":["TN",35.9,-86.4],"Texas":["TX",31.5,-99.3],"Utah":["UT",39.3,-111.7],"Vermont":["VT",44.1,-72.7],"Virginia":["VA",37.5,-78.9],"Washington":["WA",47.4,-120.5],"West Virginia":["WV",38.6,-80.6],"Wisconsin":["WI",44.6,-89.9],"Wyoming":["WY",43,-107.5]};
-    var GEO={st:""},PICK={zip:"",city:"",st:""};
-    try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(d){if(d&&ST[d.state])GEO.st=d.state;}).catch(function(){});}catch(e){}
+    var GEO={st:"",lat:null,lon:null},PICK={zip:"",city:"",st:""},GADDR=true;   // GADDR false = Google lookups off for this visit (not set up / failing)
+    try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(d){if(d&&ST[d.state])GEO.st=d.state;
+      if(d&&typeof d.lat==="number"&&typeof d.lon==="number"){GEO.lat=d.lat;GEO.lon=d.lon;}}).catch(function(){});}catch(e){}
+    /* Address suggestions (owner, 2026-12-07: "make the location suggestion proper, it comes very late" + "add the google
+       address system"): Google Places through our server (/api/addr/*, key stays on the server), ranked near the visitor's
+       city from their IP; picking one fills the house number, street and ZIP. The open map search below is the backup when
+       the Google route is off or fails. A "Looking up" row shows at once so the box never sits silent. */
     function addrSuggest(ins){
       var box=document.createElement("div");box.className="sug";box.hidden=true;
       var row=ins.street.parentNode.parentNode;row.parentNode.insertBefore(box,row.nextSibling);
-      var seq=0,timer=null,last=ins.street.value;
+      var seq=0,timer=null,last=ins.street.value,tok="";
+      function newTok(){try{tok=crypto.randomUUID();}catch(e){tok=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12);}}
+      newTok();
       function close(){box.hidden=true;box.innerHTML="";}
+      function wait(){if(!box.hidden)return;box.innerHTML="";var w=document.createElement("p");w.className="sugw";w.textContent="Looking up addresses…";box.appendChild(w);box.hidden=false;}
       function pick(r){ins.street.value=r.line;last=r.line;if(r.zip)ins.zip.value=r.zip;PICK={zip:r.zip||"",city:r.city,st:r.st};close();
         try{if(r.zip)ins.street.blur();else ins.zip.focus();}catch(e){}}
+      function gpick(r,num){var line=r.main;ins.street.value=line;last=line;close();var z0=ins.zip.placeholder;ins.zip.placeholder="…";
+        var t=tok;newTok();   // the pick ends this Google session; the next search starts a new one
+        fetch("/api/addr/detail?id="+encodeURIComponent(r.id)+"&s="+encodeURIComponent(t)).then(function(x){return x.json();}).then(function(d){ins.zip.placeholder=z0;
+          if(!d||!d.ok){try{ins.zip.focus();}catch(e){}return;}
+          var st=d.street||line;if(!d.num&&num)st=num+" "+st;   // they picked a street without a number: keep the number they typed
+          if(ins.street.value===line){ins.street.value=st;last=st;}
+          if(/^\d{5}$/.test(d.zip||"")&&!ins.zip.value)ins.zip.value=d.zip;else if(/^\d{5}$/.test(d.zip||""))ins.zip.value=d.zip;
+          PICK={zip:d.zip||"",city:d.city||"",st:d.st||""};
+          try{if(d.zip)ins.street.blur();else ins.zip.focus();}catch(e){}}).catch(function(){ins.zip.placeholder=z0;try{ins.zip.focus();}catch(e){}});}
+      function grender(list,num){box.innerHTML="";if(!list.length){box.hidden=true;return;}
+        list.forEach(function(r){var b=document.createElement("button");b.type="button";b.className="sugi";
+          var t=document.createElement("b");t.textContent=r.main;var d=document.createElement("span");d.textContent=r.sub||"";
+          b.appendChild(t);b.appendChild(d);b.addEventListener("click",function(){gpick(r,num);});box.appendChild(b);});
+        var c=document.createElement("p");c.className="sugc";c.textContent="Address suggestions by Google";box.appendChild(c);box.hidden=false;}
       function render(list){box.innerHTML="";if(!list.length){box.hidden=true;return;}
         list.forEach(function(r){var b=document.createElement("button");b.type="button";b.className="sugi";
           var t=document.createElement("b");t.textContent=r.line;var d=document.createElement("span");d.textContent=[r.city,r.st].filter(Boolean).join(", ")+(r.zip?" "+r.zip:"");
@@ -565,9 +615,18 @@
         var c=document.createElement("p");c.className="sugc";c.textContent="Suggestions © OpenStreetMap contributors";box.appendChild(c);box.hidden=false;}
       function look(){var v=ins.street.value.replace(/\s+/g," ").trim();if(v===last)return;last=v;
         var num=(v.match(/^\d+[A-Za-z]?(?=\s)/)||[""])[0],words=v.slice(num.length).toLowerCase().split(/[^a-z0-9]+/).filter(function(w){return w.length>=3;});
+        if(GADDR){var gw=v.slice(num.length).replace(/[^A-Za-z]/g,"");
+          if(gw.length<2){seq++;close();return;}
+          var gm=++seq;wait();
+          fetch("/api/addr/suggest?q="+encodeURIComponent(v)+"&s="+encodeURIComponent(tok)+(GEO.lat!==null?"&lat="+GEO.lat+"&lon="+GEO.lon:""))
+            .then(function(x){return x.json();}).then(function(d){if(gm!==seq||CUR!=="addr")return;
+              if(!d||!d.ok){GADDR=false;last="";close();look();return;}   // Google route off or failing: use the open map search from here on
+              grender(d.results||[],num);})
+            .catch(function(){if(gm!==seq)return;GADDR=false;last="";close();look();});
+          return;}
         if(!words.length){seq++;close();return;}
-        var my=++seq,g=GEO.st&&ST[GEO.st];
-        var u="https://photon.komoot.io/api/?limit=10&lang=en&bbox=-125,24,-66,50&q="+encodeURIComponent(v+(GEO.st?", "+GEO.st:""))+(g?"&lat="+g[1]+"&lon="+g[2]+"&zoom=6&location_bias_scale=0.4":"");
+        var my=++seq,g=GEO.st&&ST[GEO.st];wait();
+        var u="https://photon.komoot.io/api/?limit=10&lang=en&bbox=-125,24,-66,50&q="+encodeURIComponent(v+(GEO.st?", "+GEO.st:""))+(GEO.lat!==null?"&lat="+GEO.lat+"&lon="+GEO.lon+"&zoom=11&location_bias_scale=0.2":g?"&lat="+g[1]+"&lon="+g[2]+"&zoom=6&location_bias_scale=0.4":"");
         fetch(u).then(function(r){return r.json();}).then(function(d){if(my!==seq||CUR!=="addr")return;
           var out=[],seen={};
           (d.features||[]).forEach(function(f){var p=f.properties||{};
@@ -578,8 +637,8 @@
             var line=((num||p.housenumber)?(num||p.housenumber)+" ":"")+street,st=(ST[p.state]||[""])[0],city=p.city||p.town||p.village||p.county||"";
             var key=(line+"|"+city+"|"+st).toLowerCase();if(seen[key])return;seen[key]=1;
             out.push({line:line,city:city,st:st,zip:/^\d{5}/.test(p.postcode||"")?String(p.postcode).slice(0,5):"",same:GEO.st&&p.state===GEO.st?1:0,house:(p.type==="house"&&(!num||String(p.housenumber||"").toLowerCase()===num.toLowerCase()))?1:0});});
-          out.sort(function(a,b){return (b.same-a.same)||(b.house-a.house)||((b.zip?1:0)-(a.zip?1:0));});render(out.slice(0,4));}).catch(function(){});}
-      ins.street.addEventListener("input",function(){clearTimeout(timer);timer=setTimeout(look,280);});
+          out.sort(function(a,b){return (b.same-a.same)||(b.house-a.house)||((b.zip?1:0)-(a.zip?1:0));});render(out.slice(0,4));}).catch(function(){if(my===seq)close();});}
+      ins.street.addEventListener("input",function(){clearTimeout(timer);timer=setTimeout(look,GADDR?150:220);});
     }
     function yesNo(id,title,hint){head(id,title,hint);opts("big",[{t:"Yes",v:"yes"},{t:"No",v:"no"}],function(it){answer(id,it.v);});}
     function loading(){var box=$("qOpts");box.className="opts";box.innerHTML='<div class="qload">Loading…</div>';}
@@ -592,20 +651,23 @@
         if(!MK.list||MK.y!==A.year){loading();if(MK.y!==A.year)loadMakes(A.year);MK.wait=function(){if(CUR==="make")show("make");};return;}
         var all=MK.list.map(function(m){return{t:nice(m.n),v:m.n,code:m.c};}),top=all.slice(0,12),rest=all.slice(12).sort(function(a,b){return a.t.localeCompare(b.t);});
         var pk=function(it){delete A.model;delete A.noModels;if(it.code)loadModels(A.year,it.code);answer("make",it.v,{makeCode:it.code||"",makeT:it.t});};
-        var popular=function(){opts("c3",top.concat(rest.length?[{t:"Other make",c:"wide soft",fn:function(){opts("",[{t:"‹ Popular makes",c:"wide soft",fn:popular}].concat(rest),pk);}}]:[]),pk);};
+        var mks={ph:"Search makes, e.g. Toyota",all:all,none:"No make matches that. Check the spelling."};
+        var popular=function(){opts("c3",top.concat(rest.length?[{t:"Other make",c:"wide soft",fn:function(){opts("",[{t:"‹ Popular makes",c:"wide soft",fn:popular}].concat(rest),pk,mks);}}]:[]),pk,mks);};
         popular();return;}
       if(id==="model"){head(id,"Which model?",A.year+" "+(A.makeT||A.make)+".");
         var key=A.year+"|"+A.makeCode;
         if(MD.k!==key||MD.list===null){loading();if(MD.k!==key)loadModels(A.year,A.makeCode);MD.wait=function(){if(CUR==="model")show("model");};return;}
         if(!MD.list.length){A.noModels=true;delete A.model;show(nextAfter("model"));return;}   // list did not load: the partner asks the model itself
         var ms=MD.list.slice().sort(function(a,b){var da=/^\d/.test(a),db=/^\d/.test(b);return da===db?a.localeCompare(b):(da?1:-1);}).map(function(n){return{t:n,v:n};});
-        opts("",ms.concat([{t:"Not listed / not sure",v:"",c:"wide soft"}]),function(it){answer("model",it.v);});return;}
+        opts("",ms.concat([{t:"Not listed / not sure",v:"",c:"wide soft",keep:true}]),function(it){answer("model",it.v);},
+          ms.length>8?{ph:"Search models, e.g. "+ms[0].t,none:"No model matches that. Pick “Not listed / not sure” below."}:null);return;}
       if(id==="cars"){head(id,"How many cars at home?","Count the ones you drive.");
         opts("big",[{t:"Just this one",v:"1"},{t:"2 or more",v:"2"}],function(it){answer("cars",it.v);});return;}
       if(id==="plan"){head(id,"Do you have a car plan right now?","With State Farm, Geico, Progressive or anyone else.");
         opts("big",[{t:"Yes",v:"yes"},{t:"No",v:"no"}],function(it){if(it.v==="no"){delete A.prov;delete A.provT;delete A.since;}answer("plan",it.v);});return;}
       if(id==="prov"){head(id,"Who are you with now?","Tap the name.");
-        opts("",PROV.map(function(p){return{t:p[0],v:p[1]};}),function(it){answer("prov",it.v,{provT:it.t});});return;}
+        opts("",PROV.map(function(p){return{t:p[0],v:p[1],keep:p[0]==="Other"};}),function(it){answer("prov",it.v,{provT:it.t});},
+          {ph:"Search, e.g. Geico",none:"Not in the list. Tap “Other”."});return;}
       if(id==="since"){head(id,"How long have you been with "+(A.provT&&A.provT!=="Other"?A.provT:"them")+"?","A rough answer is fine.");
         opts("c1",SINCE.map(function(p){return{t:p[0],v:p[1]};}),function(it){answer("since",it.v);});return;}
       if(id==="home"){head(id,"Do you own your home?","Either answer is fine.");
