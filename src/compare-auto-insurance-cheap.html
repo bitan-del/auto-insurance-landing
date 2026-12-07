@@ -495,15 +495,17 @@
     });
 
     /* ---------- quick-tap questions ---------- */
-    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20,quick:17,contact:2};   // saved as the visit's step (30 = left for the partner)
+    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20,quick:17,contact:6};   // saved as the visit's step (30 = left for the partner)
     /* Shorter flow (owner, 2026-12-07: "make our own form ... less effort to complete"): 19 screens became 11. "Do you have a
        plan" is the provider list with "I don't have one"; home and bundle are one question; gender, married, accidents, DUI
        and military are one screen of No/Yes rows; name, email and phone are one screen, so a phone's autofill fills them
        in one tap. Same answers under the same names, so what the partner receives is unchanged. */
-    /* Name, email and phone come first, right after the age tap (owner, 2026-12-07: "add personal details 1st ... right after
-       age", so the people who go on are the ones happy to share them). */
-    var ORDER=["contact","year","make","model","cars","prov","since","home","dob","quick","addr"];
-    var PART2=ORDER.indexOf("dob");   // part 1 = the car, plan and home taps; part 2 = about the person
+    /* Car first, then name, email and phone, then the rest (owner, 2026-12-08: "after making the change no one is filling it" ->
+       5 of 6 left at the contact screen when it came first). The home address stays as the last screen with the ZIP filled in
+       from the visitor's location (owner: "I need the address, just put the zip code there"). */
+    var ORDER=["year","make","model","cars","contact","prov","since","home","dob","quick","addr"];
+    function knownZip(){var z=A.zip||"";if(!/^\d{5}$/.test(z)){var u=new URLSearchParams(location.search).get("zip")||"";z=/^\d{5}$/.test(u)?u:(/^\d{5}$/.test(GEO.zip)?GEO.zip:"");}return z;}
+    var PART2=ORDER.indexOf("contact");   // part 1 = the car, plan and home taps; part 2 = about the person
     var NOTE1="Quick taps first. We save your answers as you go and pass them to our partner, so you don't repeat them there.";
     var NOTE2='We save these details as you go and pass them to our partner, so you don&rsquo;t type them twice. You review and confirm on their page. <a href="/privacy">Privacy Policy</a>';
     // never recorded on our server: these go only into the link the partner receives
@@ -558,7 +560,7 @@
     function head(id,title,hint){CUR=id;$("qTitle").textContent=title;$("qHint").textContent=hint||"";
       var list=ORDER.filter(planned),k=Math.max(0,list.indexOf(id)),n=list.length+1;
       var two=ORDER.indexOf(id)>=PART2;
-      $("qCount").textContent=id==="contact"?"Part 1 of 3 · about you":two?"Part 3 of 3 · about you":"Part 2 of 3 · your car";$("qBar").style.width=Math.max(8,Math.round((k+1)/n*100))+"%";
+      $("qCount").textContent=two?"Part 2 of 2 · about you":"Part 1 of 2 · your car";$("qBar").style.width=Math.max(8,Math.round((k+1)/n*100))+"%";
       if(two||id==="contact")$("qNote").innerHTML=NOTE2;else $("qNote").textContent=NOTE1;   // fixed wording, nothing the visitor typed
       $("qBack").style.visibility="visible";try{window.scrollTo(0,0);}catch(e){}}
     /* srch (optional) = {ph, all, none}: a search box over a long list (owner, 2026-12-07: "add search where typing might be
@@ -590,7 +592,7 @@
     var TI={lock:"M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z",
       ok:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4z",
       tel:"M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"};
-    function trustBox(anyInput,items){try{var fm=anyInput.form,t=document.createElement("ul");t.className="trust";
+    function trustBox(anyInput,items){try{var fm=anyInput.form||anyInput,t=document.createElement("ul");t.className="trust";
       items.forEach(function(x){var li=document.createElement("li");li.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+TI[x[0]]+'"/></svg>';li.appendChild(document.createTextNode(x[1]));t.appendChild(li);});
       fm.insertBefore(t,fm.querySelector(".qerr"));}catch(e){}}
     /* a typing screen: rows of fields, one Continue button; check(values) returns "" or what to fix */
@@ -608,7 +610,7 @@
           d.appendChild(l);d.appendChild(i);row.appendChild(d);ins[f.k]=i;order.push(f.k);});
         fm.appendChild(row);});
       var err=document.createElement("p");err.className="qerr";err.setAttribute("role","alert");fm.appendChild(err);
-      var go=document.createElement("button");go.type="button";go.className="go";go.textContent=CUR===ORDER[ORDER.length-1]?"Click here and get rates":"Continue";fm.appendChild(go);   // last screen (owner, 2026-12-07)
+      var go=document.createElement("button");go.type="button";go.className="go";go.textContent=nextAfter(CUR)===""?"Click here and get rates":"Continue";fm.appendChild(go);   // last screen (owner, 2026-12-07)
       function submit(){if(LOCK)return;var v={};order.forEach(function(k){v[k]=String(ins[k].value||"").replace(/\s+/g," ").trim();});
         var e=check(v);if(e){err.textContent=e;return;}
         err.textContent="";LOCK=true;go.className+=" on";try{document.activeElement&&document.activeElement.blur();}catch(x){}setTimeout(function(){LOCK=false;done(v);},130);}
@@ -742,7 +744,8 @@
           ["fault","At-fault accident in the last 3 years?",[["No","no"],["Yes","yes"]]],["dui","DUI in the last 3 years?",[["No","no"],["Yes","yes"]]],
           ["military","You or your spouse in the military or a veteran?",[["No","no"],["Yes","yes"]]]];
         var box=$("qOpts");box.className="opts qk";box.innerHTML="";var got={},tmr=null;
-        var go=document.createElement("button");go.type="button";go.className="go";go.textContent="Continue";
+        var LASTQ=nextAfter("quick")==="";
+        var go=document.createElement("button");go.type="button";go.className="go";go.textContent=LASTQ?"Click here and get rates":"Continue";
         var err=document.createElement("p");err.className="qerr";err.setAttribute("role","alert");
         function fin(){if(LOCK)return;var miss=QS.filter(function(r){return !got[r[0]];});
           if(miss.length){err.textContent="Please answer: "+miss[0][1];return;}
@@ -752,11 +755,13 @@
           if(A[r[0]])got[r[0]]=A[r[0]];
           r[2].forEach(function(o){var b=document.createElement("button");b.type="button";b.textContent=o[0];if(got[r[0]]===o[1])b.className="on";
             b.addEventListener("click",function(){if(LOCK)return;got[r[0]]=o[1];err.textContent="";[].forEach.call(seg.children,function(x){x.className="";});b.className="on";
-              clearTimeout(tmr);if(QS.every(function(z){return got[z[0]];}))tmr=setTimeout(fin,450);});   // all answered: on to the next screen by itself
+              clearTimeout(tmr);if(!LASTQ&&QS.every(function(z){return got[z[0]];}))tmr=setTimeout(fin,450);});   // all answered: on to the next screen by itself
             seg.appendChild(b);});
           row.appendChild(seg);box.appendChild(row);});
-        box.appendChild(err);go.addEventListener("click",fin);box.appendChild(go);return;}
-      if(id==="contact"){head(id,"Who should we find rates for?","Just the basics, so your rates can reach you.");
+        box.appendChild(err);go.addEventListener("click",fin);box.appendChild(go);
+        if(LASTQ)trustBox(box,[["ok","Most of your answers are already filled in on the next page"],["ok","Add your street address there, confirm, and see your rates"],["tel","Keep your phone close: providers may call or text with your rates"],["lock","We respect your privacy"]]);return;}
+      if(id==="contact"){var car=A.year&&A.make?A.year+" "+(A.makeT||A.make)+(A.model?" "+A.model:""):"";
+        head(id,car?"Where should we send rates for your "+car+"?":"Who should we find rates for?","Just the basics, so your rates can reach you.");
         var dig=function(x){x=String(x||"").replace(/\D/g,"");if(x.length===11&&x.charAt(0)==="1")x=x.slice(1);return x;};
         var fmt=function(d){d=dig(d).slice(0,10);return d.length>6?"("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6):d.length>3?"("+d.slice(0,3)+") "+d.slice(3):d;};
         form([[{k:"first",l:"First name",n:"fname",ac:"given-name",cap:"words",max:40},{k:"last",l:"Last name",n:"lname",ac:"family-name",cap:"words",max:40}],
@@ -833,13 +838,14 @@
       if(A.first&&A.last){var nm=function(v){return enc2(String(v).replace(/-/g," ").replace(/[^A-Za-z ]/g,"").replace(/\s+/g," ").trim());};x.first_name_1=nm(A.first);x.last_name_1=nm(A.last);drv=true;}   // the partner's form keeps letters and spaces only
       if(drv)x.num_drivers="1";
       if(A.military)x.military_affiliation=A.military;
-      if(A.street&&A.zip){x.address=A.street;x.zip=A.zip;}
+      if(A.zip)x.zip=A.zip;if(A.street&&A.zip)x.address=A.street;
       if(A.email)x.email=A.email;
       if(A.phone)x.phone=A.phone;
       return x;}
     /* full = the whole form was finished here. Otherwise the visitor chose to finish on the partner's page. */
     function leave(full){
       A.done=true;step(30);
+      if(!A.zip){var kz=knownZip();if(kz){A.zip=kz;if(kz===GEO.zip){A.city=A.city||GEO.city;A.state=A.state||(ST[GEO.st]||[""])[0];}}}
       if(!IC){var c0=newCid();IC=icOnce(c0);IC.cid=c0;}
       var first=IC.first&&OUTS===0,cid=first?IC.cid:newCid(),eid=IC.eid;OUTS++;
       IC.out=cid;   // the click id this tap carries to the partner: saved with the form, so a sale can be shown next to the person
@@ -849,7 +855,7 @@
           pix("CompleteRegistration",{content_name:"compare_form_done",age_range:AGE},"cr_"+eid);}}
       var hand=$("hand"),L=$("handL"),li=function(t){var e=document.createElement("li");e.textContent=t;L.appendChild(e);};L.innerHTML="";
       if(full){$("handT").textContent="Great, everything is saved";$("handP").textContent="You're almost done. Opening our partner's page now.";
-        li("Tap the big button there");li("Tap “Continue” on the next two screens");li("Check your phone number, then tap the last button to see your rates");}
+        li("Tap the big button there");if(A.street)li("Tap “Continue” on the next two screens");else li("Add your street address and tap “Continue”");li("Check your phone number, then tap the last button to see your rates");}
       else{$("handT").textContent="Great, your answers are saved";
         $("handP").textContent=((A.year&&A.make&&A.model)?"You're past the halfway mark. ":"")+"Opening our partner's page now.";   // the partner's own bar shows 64% or more once the whole car is filled in
         li("Tap the big button there");li("Then tap “Continue”");li("Add the details it still needs and see your rates");}
