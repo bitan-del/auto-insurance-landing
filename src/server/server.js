@@ -666,6 +666,8 @@ try { db.exec("ALTER TABLE heat_clicks ADD COLUMN pinned INTEGER DEFAULT 0"); } 
 // section they were on, and how many times they bailed to WhatsApp.
 try { db.exec("ALTER TABLE visits ADD COLUMN sections TEXT"); } catch { /* already exists */ }
 try { db.exec("ALTER TABLE visits ADD COLUMN last_section TEXT"); } catch { /* already exists */ }
+try { db.exec("ALTER TABLE visits ADD COLUMN ip_v4 TEXT"); } catch { /* already exists */ }   // /api/ip-pair (owner, 2026-12-07)
+try { db.exec("ALTER TABLE visits ADD COLUMN ip_v6 TEXT"); } catch { /* already exists */ }
 try { db.exec("ALTER TABLE visits ADD COLUMN wa_clicks INTEGER DEFAULT 0"); } catch { /* already exists */ }
 // IP category (datacenter/mobile/residential/corporate) + the ISP/org behind it
 try { db.exec("ALTER TABLE visits ADD COLUMN ip_type TEXT"); } catch { /* already exists */ }
@@ -11435,6 +11437,21 @@ const handleRequest = async (req, res) => {
     return send(res, 200, { ok: true });
   }
 
+  /* IPv4 + IPv6 of the visitor's device (owner, 2026-12-07: "in deep ledger i need the ip address of the device used to fill
+     the form or click, both ipv4 and ipv6"). A phone reaches us over one of the two, so the ad pages ask an IPv4-only and an
+     IPv6-only address echo (ipify) and post both here. Kept only when one of them is the address this request came from (a
+     made-up pair is dropped), on that visit's row. The pages skip it for visitors who opted out (GPC / do-not-sell). */
+  if (method === "POST" && url.split("?")[0] === "/api/ip-pair") {
+    let b = {}; try { b = await readBody(req, 2000); } catch {}
+    const sid = String((b && b.sid) || ""), v4 = String((b && b.v4) || "").trim(), v6 = String((b && b.v6) || "").trim().toLowerCase();
+    const okV4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(v4) && v4.split(".").every((n) => +n <= 255);
+    const okV6 = /^[0-9a-f:]{2,39}$/.test(v6) && v6.includes(":");
+    const seen = String(ip || "").replace(/^::ffff:/i, "").toLowerCase();
+    if (/^nh_[a-z0-9]{6,40}$/.test(sid) && ((okV4 && v4 === seen) || (okV6 && v6 === seen))) {
+      try { db.prepare("UPDATE visits SET ip_v4 = COALESCE(NULLIF(?, ''), ip_v4), ip_v6 = COALESCE(NULLIF(?, ''), ip_v6) WHERE session_id = ?").run(okV4 ? v4 : "", okV6 ? v6 : "", sid); } catch {}
+    }
+    res.writeHead(204, { "Cache-Control": "no-store" }); return res.end();
+  }
   if (url.split("?")[0] === "/api/track") {
     const origin = req.headers.origin || "";
     const allowed = isAllowedTrackOrigin(origin);

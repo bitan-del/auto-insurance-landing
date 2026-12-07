@@ -1113,7 +1113,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
     const clicks = db.prepare(`SELECT c.id, c.created_at, c.offer_id, c.click_id, c.session_id, c.utm_source, c.utm_campaign, c.utm_content, c.ip, c.ua,
         c.detail, c.source, c.capi_status, c.partner_link, c.partner_url, c.partner_link_sent, c.landing, c.pixel, c.fbp, c.fbc,
         v.first_seen, v.page vpage, v.referrer, v.fbclid, v.utm_source vsrc, v.utm_medium vmed, v.utm_campaign vcamp, v.utm_content vcontent, v.utm_term vterm,
-        v.geo_city, v.geo_region, v.geo_country, v.ip_type, v.isp, v.ip_org, v.os, v.brand, v.model, v.browser, v.screen, v.device, v.pageviews, v.max_scroll
+        v.geo_city, v.geo_region, v.geo_country, v.ip_type, v.isp, v.ip_org, v.ip_v4, v.ip_v6, v.os, v.brand, v.model, v.browser, v.screen, v.device, v.pageviews, v.max_scroll
       FROM ins_offer_clicks c LEFT JOIN visits v ON v.session_id = c.session_id
       WHERE c.created_at >= ? AND c.created_at < ? ORDER BY c.created_at DESC LIMIT 5000`).all(lo, hi);
     const isTeam = (r) => /india/i.test(String(r.geo_country || "")) || String(r.geo_country || "").toUpperCase() === "IN" || /test$/i.test(String(r.utm_source || r.vsrc || ""));
@@ -1153,7 +1153,7 @@ export function createMetaManage({ db, isAuthed, send, getSetting, setSetting, c
         fbclidParts: decodeFbclid(r.fbclid),
         fbclid: r.fbclid || "", fbc: r.fbc || fbcBuilt, fbcFrom: r.fbc && r.partner_link_sent ? "sent on the partner link" : r.fbc ? "browser cookie (stored)" : fbcBuilt ? "rebuilt from fbclid + landing time" : "",
         fbp: r.fbp || "", pixel: r.pixel || "", checkoutToMeta: r.capi_status || "",
-        place: [r.geo_city, r.geo_region].filter(Boolean).join(", "), country: r.geo_country || "", ip: r.ip || "", ipType: r.ip_type || "", isp: r.isp || "", ipOrg: r.ip_org || "",
+        place: [r.geo_city, r.geo_region].filter(Boolean).join(", "), country: r.geo_country || "", ip: r.ip || "", ip4: r.ip_v4 || (/^\d+\.\d+\.\d+\.\d+$/.test(r.ip || "") ? r.ip : ""), ip6: r.ip_v6 || (String(r.ip || "").includes(":") ? r.ip : ""), ipType: r.ip_type || "", isp: r.isp || "", ipOrg: r.ip_org || "",
         device: r.device || "", os: r.os || "", brand: [r.brand, r.model].filter(Boolean).join(" "), browser: r.browser || "", screen: r.screen || "", ua: r.ua || "",
         inApp: /FBAN|FBAV|FB_IAB|Instagram/i.test(String(r.ua || "")) ? (/Instagram/i.test(String(r.ua)) ? "Instagram app" : "Facebook app") : "",
         pageviews: r.pageviews || 0, scroll: r.max_scroll || 0,

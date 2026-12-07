@@ -91,7 +91,7 @@ function shown(){
   return DATA.items.filter(function(x){
     if(sold && !x.sales.length) return false;
     if(!q) return true;
-    return [x.clickId,x.sessionId,x.fbclid,(x.fbclidParts||{}).brid,x.fbc,x.fbp,x.ip,x.place,x.isp,x.adId,x.adName,x.campaignId,x.campaignName,x.ua].concat(x.sales.map(function(s){return s.partnerClickToken+" "+s.partnerConversionId;})).join(" ").toLowerCase().indexOf(q)>=0;
+    return [x.clickId,x.sessionId,x.fbclid,(x.fbclidParts||{}).brid,x.fbc,x.fbp,x.ip,x.ip4,x.ip6,x.place,x.isp,x.adId,x.adName,x.campaignId,x.campaignName,x.ua].concat(x.sales.map(function(s){return s.partnerClickToken+" "+s.partnerConversionId;})).join(" ").toLowerCase().indexOf(q)>=0;
   });
 }
 function saleCell(x){
@@ -112,7 +112,7 @@ function detail(x){
   h+='<h3>Visit and tap</h3>'+kv("Landed (IST)",ist(x.landedAt))+kv("Tapped (IST)",ist(x.at))+kv("Tapped (US Eastern)",x.atEt)+kv("Seconds from landing to tap",x.secsToTap)+
     kv("Landing page",x.landingPage)+kv("Age picked",x.age||x.detail)+kv("Pages viewed / scroll",x.pageviews+" / "+x.scroll+"%")+kv("Partner link (a = FB, b = WhatsApp)",x.partnerLinkTag)+kv(x.partnerLinkSaved?"Partner link sent, exactly as it left the page (s1/sub1/subid = our click id)":"Partner link (rebuilt, taps before 2 Dec 2026 evening: fbp/fbc not known)",x.partnerLink,1);
   if(x.samePerson&&x.samePerson.length) h+='<h3>Same person</h3>'+kv("Same ad click (fbclid) also seen as",x.samePerson.map(function(p){return (p.place||"?")+", first seen "+ist(p.firstSeen)+" ("+p.sessionId+")";}).join(" · "))+'<div class="muted small">Counted as one person: they may be travelling or on another device.</div>';
-  h+='<h3>Location and network</h3>'+kv("Place",x.place)+kv("Country",x.country)+kv("IP address",x.ip,1)+kv("Network type",x.ipType)+kv("ISP / organisation",[x.isp,x.ipOrg].filter(Boolean).join(" · "));
+  h+='<h3>Location and network</h3>'+kv("Place",x.place)+kv("Country",x.country)+kv("IPv4",x.ip4,1)+kv("IPv6",x.ip6,1)+kv("IP the tap came from",x.ip,1)+kv("Network type",x.ipType)+kv("ISP / organisation",[x.isp,x.ipOrg].filter(Boolean).join(" · "));
   h+='<h3>Device</h3>'+kv("Device",x.device)+kv("OS",x.os)+kv("Phone",x.brand)+kv("Browser",x.browser+(x.inApp?" ("+x.inApp+")":""))+kv("Screen",x.screen)+kv("User agent",x.ua,1);
   x.sales.forEach(function(s,i){ var m=META[s.meta];
     h+='<h3>Sale'+(x.sales.length>1?" "+(i+1):"")+'</h3>'+kv("Sale time (IST)",ist(s.at))+kv("Status / payout",s.status+" · $"+s.payout+" "+s.currency)+kv("Offer",s.offer)+
@@ -155,7 +155,7 @@ $("q").oninput=function(){ if(DATA) render(); }; $("sold").onchange=function(){ 
 $("csv").onclick=function(){
   var list=shown(); if(!list.length) return;
   var cols=[["tap_utc","at"],["tap_us_eastern","atEt"],["landed_utc","landedAt"],["secs_to_tap","secsToTap"],["click_id","clickId"],["visitor_id","sessionId"],["fbclid","fbclid"],["fbc","fbc"],["fbc_from","fbcFrom"],["landing_link","landingLink"],["fbclid_brid","_brid"],["fbclid_ad_id","_adid"],["fbclid_app_id","_appid"],["fbp","fbp"],
-    ["checkout_to_meta","checkoutToMeta"],["campaign_id","campaignId"],["campaign","campaignName"],["ad_id","adId"],["ad","adName"],["age","age"],["landing_page","landingPage"],["place","place"],["country","country"],["ip","ip"],["network","ipType"],["isp","isp"],
+    ["checkout_to_meta","checkoutToMeta"],["campaign_id","campaignId"],["campaign","campaignName"],["ad_id","adId"],["ad","adName"],["age","age"],["landing_page","landingPage"],["place","place"],["country","country"],["ip","ip"],["ipv4","ip4"],["ipv6","ip6"],["network","ipType"],["isp","isp"],
     ["device","device"],["os","os"],["phone","brand"],["browser","browser"],["in_app","inApp"],["user_agent","ua"],["partner_link","partnerLink"]];
   var head=cols.map(function(c){return c[0];}).concat(["sale_at","sale_status","payout","partner_click_token","partner_conversion_id","meta"]);
   var q=function(v){ v=v==null?"":String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
