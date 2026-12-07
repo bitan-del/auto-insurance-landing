@@ -484,12 +484,14 @@
     });
 
     /* ---------- quick-tap questions ---------- */
-    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20,quick:17,contact:20};   // saved as the visit's step (30 = left for the partner)
+    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20,quick:17,contact:2};   // saved as the visit's step (30 = left for the partner)
     /* Shorter flow (owner, 2026-12-07: "make our own form ... less effort to complete"): 19 screens became 11. "Do you have a
        plan" is the provider list with "I don't have one"; home and bundle are one question; gender, married, accidents, DUI
        and military are one screen of No/Yes rows; name, email and phone are one screen, so a phone's autofill fills them
        in one tap. Same answers under the same names, so what the partner receives is unchanged. */
-    var ORDER=["year","make","model","cars","prov","since","home","dob","quick","addr","contact"];
+    /* Name, email and phone come first, right after the age tap (owner, 2026-12-07: "add personal details 1st ... right after
+       age", so the people who go on are the ones happy to share them). */
+    var ORDER=["contact","year","make","model","cars","prov","since","home","dob","quick","addr"];
     var PART2=ORDER.indexOf("dob");   // part 1 = the car, plan and home taps; part 2 = about the person
     var NOTE1="Quick taps first. We save your answers as you go and pass them to our partner, so you don't repeat them there.";
     var NOTE2='We save these details as you go and pass them to our partner, so you don&rsquo;t type them twice. You review and confirm on their page. <a href="/privacy">Privacy Policy</a>';
@@ -545,8 +547,8 @@
     function head(id,title,hint){CUR=id;$("qTitle").textContent=title;$("qHint").textContent=hint||"";
       var list=ORDER.filter(planned),k=Math.max(0,list.indexOf(id)),n=list.length+1;
       var two=ORDER.indexOf(id)>=PART2;
-      $("qCount").textContent=two?"Part 2 of 2 · about you":"Part 1 of 2 · your car";$("qBar").style.width=Math.max(8,Math.round((k+1)/n*100))+"%";
-      if(two)$("qNote").innerHTML=NOTE2;else $("qNote").textContent=NOTE1;   // fixed wording, nothing the visitor typed
+      $("qCount").textContent=id==="contact"?"Part 1 of 3 · about you":two?"Part 3 of 3 · about you":"Part 2 of 3 · your car";$("qBar").style.width=Math.max(8,Math.round((k+1)/n*100))+"%";
+      if(two||id==="contact")$("qNote").innerHTML=NOTE2;else $("qNote").textContent=NOTE1;   // fixed wording, nothing the visitor typed
       $("qBack").style.visibility="visible";try{window.scrollTo(0,0);}catch(e){}}
     /* srch (optional) = {ph, all, none}: a search box over a long list (owner, 2026-12-07: "add search where typing might be
        difficult"). Typing filters to names that start with (then contain) what they typed, across srch.all when given (all
@@ -737,7 +739,7 @@
             seg.appendChild(b);});
           row.appendChild(seg);box.appendChild(row);});
         box.appendChild(err);go.addEventListener("click",fin);box.appendChild(go);return;}
-      if(id==="contact"){head(id,"Last step: where should we send your rates?","Providers use your phone and email to reach you with rates. You give the go-ahead on our partner's last screen.");
+      if(id==="contact"){head(id,"First, where should we send your rates?","Providers use your phone and email to reach you with rates. You give the go-ahead on our partner's last screen.");
         var dig=function(x){x=String(x||"").replace(/\D/g,"");if(x.length===11&&x.charAt(0)==="1")x=x.slice(1);return x;};
         var fmt=function(d){d=dig(d).slice(0,10);return d.length>6?"("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6):d.length>3?"("+d.slice(0,3)+") "+d.slice(3):d;};
         form([[{k:"first",l:"First name",n:"fname",ac:"given-name",cap:"words",max:40},{k:"last",l:"Last name",n:"lname",ac:"family-name",cap:"words",max:40}],
@@ -787,7 +789,7 @@
       try{var l=document.createElement("link");l.rel="preconnect";l.href="https://api2.smartfinancial.com";document.head.appendChild(l);}catch(e){}
       A={};HIST=[];step(SID.age);
       document.documentElement.className+=" qz";
-      show("year");
+      show(ORDER[0]);
     }
     $("qBack").addEventListener("click",function(){
       if(LOCK)return;var last=HIST.pop();
