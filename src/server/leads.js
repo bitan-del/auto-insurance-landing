@@ -545,7 +545,7 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   var LBL={"auto-insurance":"Car rates","credit-cards":"Credit cards","debt-relief":"Debt relief","auto-warranty":"Auto warranty","home-improvement":"Home improvement"};
   var STEP={year:"car year",make:"car make",model:"car model",cars:"number of cars",plan:"current plan",prov:"provider",since:"time with provider",home:"home",bundle:"home and car",
-    dob:"birth date",gender:"gender",married:"married",fault:"accidents",dui:"DUI",name:"name",military:"military",addr:"address",email:"email",phone:"phone"};
+    dob:"birth date",gender:"gender",married:"married",fault:"accidents",dui:"DUI",name:"name",military:"military",addr:"address",email:"email",phone:"phone",quick:"quick questions",contact:"name, email and phone"};
   var FACT=[["age","Age range"],["cars","Cars at home"],["insured","Has a plan now"],["provider","Current provider"],["with_provider","With them for"],["own_home","Owns home"],["home_and_car","Wants home and car"],
     ["birth_date","Birth date"],["gender","Gender"],["married","Married"],["at_fault_3y","At-fault accident, 3 yrs"],["dui_3y","DUI, 3 yrs"],["military","Military or veteran"]];
   var SRC={whatsapp:"WhatsApp",meta:"Meta ads",other:"Other"};

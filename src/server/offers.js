@@ -609,6 +609,7 @@ export function createOffers({ db, isAuthed, send, config = {}, getSetting = () 
           const mark = (st) => { try { db.prepare("UPDATE ins_offer_clicks SET capi_status = ? WHERE click_id = ? AND offer_id = ?").run(st, cid, o.id); } catch {} };
           if (isOwnSite(linkFor(o, isWaQ(q)).url)) mark("internal");   // holding page on this site: no partner click for Meta
           else if (quiet) { mark("test"); console.log("[offers] test tap, nothing sent to Meta:", cid, quiet); }   // test / team visitor
+          else if (q.get("ic") === "0") mark("partial");   // form page hand-off before the form was finished: no checkout to Meta (owner, 2026-12-07: pixel for sales, not clicks)
           else if (repeat) mark("repeat");   // same visitor tapped again: Meta already has this checkout
           else if (isOptedOut(req)) mark("skipped");   // Global Privacy Control: nothing goes to Meta
           else {
