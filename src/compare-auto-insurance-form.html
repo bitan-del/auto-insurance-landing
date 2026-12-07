@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- "finish your form" link: the token rides after "#r=" and is taken out of the address before anything else loads -->
+  <script>try{var m=/^#r=([A-Za-z0-9_-]{20,40})$/.exec(location.hash);if(m){window.SRF_R=m[1];history.replaceState(null,"",location.pathname+location.search);}}catch(e){}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- Full-form version of the ad landing page, at its own address /compare-auto-insurance-form (owner, 2026-12-05:
        "in the live page of ads keep it as how it was ... and give me a different url for this one will make this live in
@@ -856,17 +858,23 @@
     $("handGo").addEventListener("click",function(){if(window.SRF_LAST)location.assign(window.SRF_LAST);});
     // back in the same tab (from the partner, from the Privacy Policy, or after a reload): answers are kept
     function clearQz(){document.documentElement.className=document.documentElement.className.replace(/\s*\bqz\b/g,"");}
-    try{var saved=JSON.parse(sessionStorage.getItem("srf_fl")||"null");
-      if(saved&&saved.age&&saved.year&&saved.make){whenLink(function(){
+    /* Welcome back: answers kept in this tab, or a "finish your form" link sent by email (owner, 2026-12-07), whose answers
+       come from our server for that one token. */
+    function resume(saved){
+      if(saved&&saved.age&&((saved.year&&saved.make)||saved.contact)){whenLink(function(){
         if(!fastLane()||AGE)return;
         A=saved;AGE=saved.age;ageButtons(true);document.documentElement.className+=" qz";
         var next="";HIST=[];
         if(!saved.done){for(var i=0;i<ORDER.length;i++){var id=ORDER[i];if(!needed(id))continue;if(A[id]===undefined){next=id;break;}HIST.push(id);}}
-        CUR="back";$("qTitle").textContent="Welcome back";$("qHint").textContent="Your answers are saved: "+saved.year+" "+(saved.makeT||saved.make)+(saved.model?" "+saved.model:"")+".";
+        CUR="back";$("qTitle").textContent="Welcome back";$("qHint").textContent=saved.year&&saved.make?"Your answers are saved: "+saved.year+" "+(saved.makeT||saved.make)+(saved.model?" "+saved.model:"")+".":"Your answers are saved.";
         $("qCount").textContent="Saved";$("qBar").style.width=saved.done?"100%":"50%";$("qBack").style.visibility="hidden";$("qNote").textContent="";
         opts("c1 big",[{t:saved.done||!next?"Continue to my rates":"Continue where I left off",v:"go"},{t:"Start over",c:"soft",fn:function(){try{sessionStorage.removeItem("srf_fl");}catch(e){}
           clearQz();A={};HIST=[];AGE="";ageButtons(false);}}],function(){if(!IC){var c1=newCid();IC=icOnce(c1);IC.cid=c1;}if(saved.done||!next)leave(!!saved.phone);else show(next);});
       });}
+    }
+    try{if(window.SRF_R){fetch("/api/leads/resume",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({r:window.SRF_R}),cache:"no-store"})
+        .then(function(x){return x.ok?x.json():null;}).then(function(d){if(d&&d.state){try{sessionStorage.setItem("srf_fl",JSON.stringify(d.state));}catch(e){}resume(d.state);}}).catch(function(){});}
+      else resume(JSON.parse(sessionStorage.getItem("srf_fl")||"null"));
     }catch(e){}
     // coming back with the browser's back button: buttons work again
     window.addEventListener("pageshow",function(e){if(e.persisted)location.reload();});

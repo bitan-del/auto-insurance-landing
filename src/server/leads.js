@@ -106,6 +106,10 @@ export function createLeads({ db, isAuthed, send, config }) {
     insured TEXT, start_when TEXT, answers TEXT, utm_source TEXT, utm_campaign TEXT, utm_content TEXT, ip TEXT, ua TEXT)`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_insdrafts_upd ON ins_lead_drafts(updated_at)");
   try { db.exec("ALTER TABLE ins_lead_drafts ADD COLUMN source TEXT"); } catch {}   // whatsapp | meta | other (lead-source.js)
+  // "finish your form" links (owner, 2026-12-07: "add a link in the back end so we can send the user the half filled link and
+  // they could complete it later ... we will send it via email"): a random token per draft, valid 14 days
+  for (const col of ["resume_token TEXT", "resume_exp TEXT"]) { try { db.exec("ALTER TABLE ins_lead_drafts ADD COLUMN " + col); } catch {} }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_insdrafts_resume ON ins_lead_drafts(resume_token)");
   db.exec(`CREATE TABLE IF NOT EXISTS ins_privacy_requests (
     id TEXT PRIMARY KEY, created_at TEXT NOT NULL, types TEXT, last_name TEXT, email TEXT, phone TEXT,
     matched INTEGER DEFAULT 0, ip TEXT, ua TEXT, status TEXT DEFAULT 'received')`);
@@ -172,8 +176,74 @@ export function createLeads({ db, isAuthed, send, config }) {
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
   };
 
+  /* A saved draft back in the shape the form pages keep their answers in (sessionStorage "srf_fl"), so a "finish your form"
+     link opens the page at the first question still open. Built from the saved columns, so older drafts work too. */
+  const RESUME_PAGES = ["/compare-auto-insurance-form", "/compare-auto-insurance-cheap"];
+  const SINCE_V = { "under 1 year": "6", "1-2 years": "24", "2-3 years": "36", "3-5 years": "60", "5+ years": "72" };
+  function resumeState(r) {
+    let a = {}; try { a = JSON.parse(r.answers || "{}") || {}; } catch {}
+    const S = { dr: r.draft_id, age: AUTO_ANSWERS.age.test(a.age || "") ? a.age : "35-44" };
+    if (a.car_year) S.year = Number(a.car_year);
+    if (a.car_make) { S.make = a.car_make; S.makeT = a.car_make; }
+    if (a.car_model) S.model = a.car_model;
+    if (a.cars) S.cars = a.cars === "1" ? "1" : "2";
+    if (r.insured === "no") { S.plan = "no"; S.prov = ""; S.provT = ""; }
+    else if (a.provider) { S.plan = "yes"; S.provT = a.provider; S.prov = a.provider === "AAA" ? "AAA Insurance Co." : a.provider;
+      if (SINCE_V[a.with_provider]) S.since = SINCE_V[a.with_provider]; }
+    if (a.own_home) { S.home = a.own_home; if (a.own_home === "yes" && a.home_and_car) S.bundle = a.home_and_car; }
+    if (a.birth_date) { S.dob = a.birth_date; const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(a.birth_date); if (m) { S.dobM = m[1]; S.dobD = m[2]; S.dobY = m[3]; } }
+    const qk = { gender: a.gender, married: a.married, fault: a.at_fault_3y, dui: a.dui_3y, military: a.military };
+    for (const [k, v] of Object.entries(qk)) if (v) S[k] = v;
+    if (Object.values(qk).every(Boolean)) S.quick = "1";
+    if (r.first_name) S.first = r.first_name; if (r.last_name) S.last = r.last_name;
+    if (r.email) { S.email = r.email; S.emailT = r.email; }
+    if (r.phone) { const d = String(r.phone).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); S.phone = d;
+      S.phoneT = d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d; }
+    if (S.first && S.last && S.email && S.phone) { S.name = "1"; S.contact = "1"; }
+    if (r.zip) S.zip = r.zip;
+    if (r.address1 && r.zip) { S.street = r.address1; S.city = r.city || ""; S.state = r.state || ""; S.addr = "1"; }
+    return S;
+  }
+  function resumePage(r) {
+    let lp = "";
+    try { if (r.click_id) lp = (db.prepare("SELECT landing FROM ins_offer_clicks WHERE click_id = ? LIMIT 1").get(r.click_id) || {}).landing || ""; } catch {}
+    try { if (!lp && r.session_id) lp = (db.prepare("SELECT page FROM visits WHERE session_id = ? LIMIT 1").get(r.session_id) || {}).page || ""; } catch {}
+    lp = String(lp).split("?")[0];
+    return RESUME_PAGES.includes(lp) ? lp : RESUME_PAGES[0];
+  }
+
   async function handle(req, res, method, url, ip) {
     const path = url.split("?")[0];
+
+    // the visitor's side of a "finish your form" link: token in the body (it rides after "#" in the link, so it never reaches logs or pixels)
+    if (method === "POST" && path === "/api/leads/resume") {
+      if (optedOut(req)) { send(res, 403, { ok: false }); return true; }
+      if (limited("r:" + ip, 30)) { send(res, 429, { ok: false }); return true; }
+      const b = await readSmall(req);
+      const tok = b && /^[A-Za-z0-9_-]{20,40}$/.test(b.r || "") ? b.r : "";
+      const r = tok ? db.prepare("SELECT * FROM ins_lead_drafts WHERE resume_token = ?").get(tok) : null;
+      if (!r || !(Date.parse(r.resume_exp) > Date.now())) { send(res, 404, { ok: false }, { "Cache-Control": "no-store" }); return true; }
+      send(res, 200, { ok: true, state: resumeState(r) }, { "Cache-Control": "no-store" });
+      return true;
+    }
+    // admin: make (or reuse) the link for one draft
+    if (method === "POST" && path === "/api/admin/leads/resume-link") {
+      if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
+      const host = String(req.headers.host || "smartratefind.com"), o = req.headers.origin;
+      const local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host), base = (local ? "http://" : "https://") + host;
+      if (o && o !== base) { send(res, 403, { error: "bad_origin" }); return true; }
+      const b = await readSmall(req);
+      const id = b && /^dr_[A-Za-z0-9_-]{8,40}$/.test(b.draft_id || "") ? b.draft_id : "";
+      const r = id ? db.prepare("SELECT draft_id, click_id, session_id, resume_token, resume_exp FROM ins_lead_drafts WHERE draft_id = ?").get(id) : null;
+      if (!r) { send(res, 404, { error: "not_found" }); return true; }
+      let tok = r.resume_token, exp = r.resume_exp;
+      if (!tok || !(Date.parse(exp) > Date.now() + 86400000)) {   // keep a link already sent working; a fresh one when it has under a day left
+        tok = crypto.randomBytes(18).toString("base64url"); exp = new Date(Date.now() + 14 * 86400000).toISOString();
+        db.prepare("UPDATE ins_lead_drafts SET resume_token = ?, resume_exp = ? WHERE draft_id = ?").run(tok, exp, id);
+      }
+      send(res, 200, { ok: true, url: base + resumePage(r) + "?utm_source=email&utm_medium=finish_link#r=" + tok, exp }, { "Cache-Control": "no-store" });
+      return true;
+    }
 
     if (method === "POST" && path === "/api/leads/progress") {
       if (optedOut(req)) { send(res, 204, ""); return true; }
@@ -330,7 +400,7 @@ export function createLeads({ db, isAuthed, send, config }) {
       backfillSources(db, "ins_lead_drafts", "draft_id", ["utm_source", "session_id"]);
       try { backfillSources(db, "ins_offer_clicks", "id", ["utm_source", "session_id", "detail"]); } catch {}
       const requests = db.prepare("SELECT created_at, types, last_name, email, phone, matched, status FROM ins_privacy_requests ORDER BY created_at DESC LIMIT 200").all();
-      const DRAFT_COLS = `created_at, updated_at, vertical, last_step, steps_done, first_name, last_name, email, phone,
+      const DRAFT_COLS = `draft_id, created_at, updated_at, vertical, last_step, steps_done, first_name, last_name, email, phone,
         address1, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, source`;
       // sale: what the partner paid for this person's tap (their click id), null when it has not become a sale
       let drafts;
@@ -458,6 +528,11 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
   .more{display:none;padding:4px 18px 18px 68px}
   .person.open .more{display:block}
   .person.open .row{background:#fafafb}
+  .resume{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+  .resume .rbtn{font:inherit;font-weight:700;font-size:14px;padding:9px 14px;border-radius:10px;border:1px solid #1E7A47;background:#1E9E5A;color:#fff;cursor:pointer}
+  .resume .rbtn:disabled{opacity:.6;cursor:default}
+  .resume .rurl{flex:1 1 320px;min-width:0;font:13px ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#fff}
+  .resume .rnote{flex:1 0 100%;color:#667085;font-size:12.5px}
   .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 18px;padding:16px 18px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
   .facts dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
   .facts dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
@@ -595,7 +670,21 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
     FACT.forEach(function(f){fact(dl,f[1],all[f[0]]);});
     for(var k2 in a){if(!FACT.some(function(f){return f[0]===k2;})&&!/^(car_|finished)/.test(k2))fact(dl,cap(k2.replace(/_/g," ")),a[k2]);}
     fact(dl,"Came from",SRC[srcOf(r)]);fact(dl,"Ad tag",r.utm_source);fact(dl,"Campaign",r.utm_campaign);fact(dl,"First seen",new Date(r.created_at).toLocaleString());
-    more.appendChild(dl);p.appendChild(more);
+    more.appendChild(dl);
+    if(r.draft_id&&r.vertical==="auto-insurance"&&!(a.finished==="all"&&r.sale!=null)){   // "finish your form" link to email them
+      var rs=el("div","resume"),rb=el("button","rbtn","Copy link to finish the form"),ru=el("input","rurl"),rn=el("small","rnote","Opens our form where they stopped, with their answers filled in. Works for 14 days.");
+      rb.type="button";ru.readOnly=true;ru.hidden=true;ru.setAttribute("aria-label","Link to finish the form");
+      ru.onclick=function(ev){ev.stopPropagation();ru.select();};
+      rb.onclick=function(ev){ev.stopPropagation();rb.disabled=true;rb.textContent="Making the link…";
+        fetch("/api/admin/leads/resume-link",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({draft_id:r.draft_id})})
+          .then(function(x){return x.json();}).then(function(d){rb.disabled=false;
+            if(!d||!d.url){rb.textContent=d&&d.error==="opted_out"?"They opted out: no link":"Could not make a link";return;}
+            ru.value=d.url;ru.hidden=false;ru.select();
+            var done=function(){rb.textContent="Copied · works until "+new Date(d.exp).toLocaleDateString();};
+            try{navigator.clipboard.writeText(d.url).then(done,function(){rb.textContent="Link ready: copy it below";});}catch(e){rb.textContent="Link ready: copy it below";}})
+          .catch(function(){rb.disabled=false;rb.textContent="Could not make a link";});};
+      rs.appendChild(rb);rs.appendChild(ru);rs.appendChild(rn);more.appendChild(rs);}
+    p.appendChild(more);
     return p;
   }
 
