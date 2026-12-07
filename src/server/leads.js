@@ -241,7 +241,20 @@ export function createLeads({ db, isAuthed, send, config }) {
         tok = crypto.randomBytes(18).toString("base64url"); exp = new Date(Date.now() + 14 * 86400000).toISOString();
         db.prepare("UPDATE ins_lead_drafts SET resume_token = ?, resume_exp = ? WHERE draft_id = ?").run(tok, exp, id);
       }
-      send(res, 200, { ok: true, url: base + resumePage(r) + "?utm_source=email&utm_medium=finish_link#r=" + tok, exp }, { "Cache-Control": "no-store" });
+      /* the person's own first ad click rides along (owner, 2026-12-07: "I want the link with all the details ... so that when the
+         same user clicks and buys from here it gets attributed to Meta and Meta can train better"): utm_* and fbclid from their
+         first ad visit, in the order Meta writes them. No ad visit on record: plain email tags. */
+      let ad = null;
+      try { if (r.session_id) ad = db.prepare(`SELECT utm_medium, utm_source, utm_content, utm_term, utm_campaign, fbclid FROM touchpoints
+        WHERE session_id = ? AND COALESCE(fbclid, '') <> '' ORDER BY occurred_at LIMIT 1`).get(r.session_id); } catch {}
+      try { if (!ad && r.session_id) ad = db.prepare(`SELECT utm_medium, utm_source, utm_content, utm_term, utm_campaign, fbclid FROM visits
+        WHERE session_id = ? AND COALESCE(fbclid, '') <> '' LIMIT 1`).get(r.session_id); } catch {}
+      const qs = new URLSearchParams();
+      if (ad && /^[\w-]{8,500}$/.test(ad.fbclid || "")) {
+        for (const k of ["utm_medium", "utm_source", "utm_content", "utm_term", "utm_campaign"]) { const v = String(ad[k] || ""); if (v && /^[\w .:|+-]{1,200}$/.test(v)) qs.set(k, v); }
+        qs.set("fbclid", ad.fbclid);
+      } else { qs.set("utm_source", "email"); qs.set("utm_medium", "finish_link"); }
+      send(res, 200, { ok: true, url: base + resumePage(r) + "?" + qs.toString() + "#r=" + tok, exp, ad: !!(ad && ad.fbclid) }, { "Cache-Control": "no-store" });
       return true;
     }
 
@@ -672,7 +685,7 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
     fact(dl,"Came from",SRC[srcOf(r)]);fact(dl,"Ad tag",r.utm_source);fact(dl,"Campaign",r.utm_campaign);fact(dl,"First seen",new Date(r.created_at).toLocaleString());
     more.appendChild(dl);
     if(r.draft_id&&r.vertical==="auto-insurance"&&!(a.finished==="all"&&r.sale!=null)){   // "finish your form" link to email them
-      var rs=el("div","resume"),rb=el("button","rbtn","Copy link to finish the form"),ru=el("input","rurl"),rn=el("small","rnote","Opens our form where they stopped, with their answers filled in. Works for 14 days.");
+      var rs=el("div","resume"),rb=el("button","rbtn","Copy link to finish the form"),ru=el("input","rurl"),rn=el("small","rnote","Opens our form where they stopped, with their answers filled in. Works for 14 days. Carries their first Meta ad click, so a sale from it counts for that ad.");
       rb.type="button";ru.readOnly=true;ru.hidden=true;ru.setAttribute("aria-label","Link to finish the form");
       ru.onclick=function(ev){ev.stopPropagation();ru.select();};
       rb.onclick=function(ev){ev.stopPropagation();rb.disabled=true;rb.textContent="Making the link…";
