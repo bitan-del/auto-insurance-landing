@@ -5508,9 +5508,10 @@ async function geoLookup(sid, ip) {
   try {
     let g = geoIpCache.get(clean);
     if (!g) {
-      const r = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}?fields=success,city,region,country`);
+      // lat/lon/zip too, so a page view's cached entry also serves /api/geo-state (address step: nearby streets, ZIP pre-fill)
+      const r = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}?fields=success,city,region,country,latitude,longitude,postal`);
       const j = await r.json().catch(() => ({}));
-      if (j && j.success) { g = { city: j.city || "", region: j.region || "", country: j.country || "" }; ipCachePut(geoIpCache, clean, g); }
+      if (j && j.success) { g = { city: j.city || "", region: j.region || "", country: j.country || "", lat: Number(j.latitude), lon: Number(j.longitude), zip: String(j.postal || "") }; ipCachePut(geoIpCache, clean, g); }
     }
     if (g) qVisitGeo.run({ city: g.city || null, region: g.region || null, country: g.country || null, sid });
   } catch { /* geo is best-effort */ }
@@ -5521,11 +5522,11 @@ async function geoForIp(ip) {
   const clean = String(ip || "").trim();
   if (!clean || clean === "127.0.0.1" || clean.startsWith("::1") || clean.startsWith("192.168.") || clean.startsWith("10.")) return null;
   let g = geoIpCache.get(clean);
-  if (g) return g;
+  if (g && g.zip !== undefined) return g;
   try {
-    const r = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}?fields=success,city,region,country,latitude,longitude`);
+    const r = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}?fields=success,city,region,country,latitude,longitude,postal`);
     const j = await r.json().catch(() => ({}));
-    if (j && j.success) { g = { city: j.city || "", region: j.region || "", country: j.country || "", lat: Number(j.latitude), lon: Number(j.longitude) }; ipCachePut(geoIpCache, clean, g); return g; }
+    if (j && j.success) { g = { city: j.city || "", region: j.region || "", country: j.country || "", lat: Number(j.latitude), lon: Number(j.longitude), zip: String(j.postal || "") }; ipCachePut(geoIpCache, clean, g); return g; }
   } catch { /* best-effort */ }
   return null;
 }
@@ -12006,10 +12007,12 @@ const handleRequest = async (req, res) => {
   /* The visitor's US state from their IP, for /your-request's greeting ("Compare car rates in Florida"; owner, 2026-11-29).
      Returns the state name only, and "" outside the US or when the lookup fails. Cached in the browser for an hour. */
   if (method === "GET" && url.split("?")[0] === "/api/geo-state") {
-    let st = "", lat = null, lon = null;
+    let st = "", lat = null, lon = null, zip = "", city = "";
     try { const g = await geoForIp(ip); if (g && /^(united states|us)$/i.test(g.country || "")) { st = String(g.region || "").slice(0, 40);
+      if (/^\d{5}$/.test(g.zip || "")) zip = g.zip;   // the form pages fill the ZIP box with this (owner, 2026-12-07: "zip code should be taken automatically")
+      city = String(g.city || "").slice(0, 60);
       if (isFinite(g.lat) && isFinite(g.lon) && (g.lat || g.lon)) { lat = Math.round(g.lat * 100) / 100; lon = Math.round(g.lon * 100) / 100; } } } catch {}
-    return send(res, 200, { state: st, lat, lon }, { "Cache-Control": "private, max-age=3600" });
+    return send(res, 200, { state: st, lat, lon, zip, city }, { "Cache-Control": "private, max-age=3600" });
   }
   /* US address suggestions for the form pages' address step (owner, 2026-12-07: "make the location suggestion proper, it
      comes very late" + "add the google address system from any of the google cloud that we have"). Google Places (New):

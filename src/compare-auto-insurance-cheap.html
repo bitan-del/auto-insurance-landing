@@ -252,6 +252,7 @@
     .sugi b{display:block;font-size:17px;font-weight:800;color:var(--ink);line-height:1.2}
     .sugi span{display:block;margin-top:2px;font-size:14px;font-weight:600;color:var(--muted)}
     .sugc{margin:0;padding:5px 12px 6px;font-size:11px;text-align:right;color:#8A9B97}
+    .zipnote{margin:6px 2px 0;text-align:center;font-size:13px;font-weight:600;color:var(--muted)} .zipnote[hidden]{display:none}
     .sugw{padding:16px 14px;font-size:15px;font-weight:700;color:var(--muted)}
     /* search box over the long tap lists (make, model, current provider) */
     .opts input.qsrch{grid-column:1/-1;width:100%;height:54px;margin:0 0 2px;padding:0 14px 0 46px;border:2px solid #C9DFD3;border-radius:14px;font:inherit;font-size:17px;font-weight:700;color:var(--ink);
@@ -577,9 +578,18 @@
     /* Address suggestions while they type: an open address search (Photon, OpenStreetMap data, no key), leaning towards the
        visitor's state. Picking one fills the street and the ZIP. Slow or down = the field is plain typing, as before. */
     var ST={"Alabama":["AL",32.8,-86.8],"Alaska":["AK",64.2,-152.5],"Arizona":["AZ",34.2,-111.7],"Arkansas":["AR",34.9,-92.4],"California":["CA",37.2,-119.4],"Colorado":["CO",39,-105.5],"Connecticut":["CT",41.6,-72.7],"Delaware":["DE",39,-75.5],"District of Columbia":["DC",38.9,-77],"Florida":["FL",28.6,-82.4],"Georgia":["GA",32.7,-83.4],"Hawaii":["HI",20.8,-156.3],"Idaho":["ID",44.4,-114.6],"Illinois":["IL",40,-89.2],"Indiana":["IN",39.9,-86.3],"Iowa":["IA",42.1,-93.5],"Kansas":["KS",38.5,-98.4],"Kentucky":["KY",37.5,-85.3],"Louisiana":["LA",31.1,-92],"Maine":["ME",45.4,-69.2],"Maryland":["MD",39,-76.8],"Massachusetts":["MA",42.3,-71.8],"Michigan":["MI",44.3,-85.4],"Minnesota":["MN",46.3,-94.3],"Mississippi":["MS",32.7,-89.7],"Missouri":["MO",38.4,-92.5],"Montana":["MT",47,-109.6],"Nebraska":["NE",41.5,-99.8],"Nevada":["NV",39.3,-116.6],"New Hampshire":["NH",43.7,-71.6],"New Jersey":["NJ",40.2,-74.7],"New Mexico":["NM",34.4,-106.1],"New York":["NY",42.9,-75.5],"North Carolina":["NC",35.6,-79.4],"North Dakota":["ND",47.5,-100.5],"Ohio":["OH",40.3,-82.8],"Oklahoma":["OK",35.6,-97.5],"Oregon":["OR",43.9,-120.6],"Pennsylvania":["PA",40.9,-77.8],"Rhode Island":["RI",41.7,-71.5],"South Carolina":["SC",33.9,-80.9],"South Dakota":["SD",44.4,-100.2],"Tennessee":["TN",35.9,-86.4],"Texas":["TX",31.5,-99.3],"Utah":["UT",39.3,-111.7],"Vermont":["VT",44.1,-72.7],"Virginia":["VA",37.5,-78.9],"Washington":["WA",47.4,-120.5],"West Virginia":["WV",38.6,-80.6],"Wisconsin":["WI",44.6,-89.9],"Wyoming":["WY",43,-107.5]};
-    var GEO={st:"",lat:null,lon:null},PICK={zip:"",city:"",st:""},GADDR=true;   // GADDR false = Google lookups off for this visit (not set up / failing)
+    var GEO={st:"",lat:null,lon:null,zip:"",city:"",onzip:null},PICK={zip:"",city:"",st:""},GADDR=true;   // GADDR false = Google lookups off for this visit (not set up / failing)
     try{fetch("/api/geo-state").then(function(r){return r.json();}).then(function(d){if(d&&ST[d.state])GEO.st=d.state;
-      if(d&&typeof d.lat==="number"&&typeof d.lon==="number"){GEO.lat=d.lat;GEO.lon=d.lon;}}).catch(function(){});}catch(e){}
+      if(d&&typeof d.lat==="number"&&typeof d.lon==="number"){GEO.lat=d.lat;GEO.lon=d.lon;}
+      if(d&&/^\d{5}$/.test(d.zip||"")){GEO.zip=d.zip;GEO.city=String(d.city||"");if(GEO.onzip)GEO.onzip();}}).catch(function(){});}catch(e){}
+    /* ZIP from the visitor's location, filled in on the address step like the partner's own page does (owner, 2026-12-07: "zip
+       code should be taken automatically like the main website"). Only into an empty box; picking an address replaces it with
+       that address's exact ZIP; a short note says it can be changed. */
+    function zipAuto(ins){var n=document.createElement("p");n.className="zipnote";n.hidden=true;n.textContent="Filled in from your location. Change it if it isn’t right.";
+      ins.zip.parentNode.appendChild(n);ins.zipNote=n;
+      function put(){if(CUR!=="addr"||ins.zip.value||!/^\d{5}$/.test(GEO.zip))return;ins.zip.value=GEO.zip;n.hidden=false;
+        PICK={zip:GEO.zip,city:GEO.city,st:(ST[GEO.st]||[""])[0]};}
+      put();GEO.onzip=put;ins.zip.addEventListener("input",function(){n.hidden=true;});}
     /* Address suggestions (owner, 2026-12-07: "make the location suggestion proper, it comes very late" + "add the google
        address system"): Google Places through our server (/api/addr/*, key stays on the server), ranked near the visitor's
        city from their IP; picking one fills the house number, street and ZIP. The open map search below is the backup when
@@ -592,7 +602,7 @@
       newTok();
       function close(){box.hidden=true;box.innerHTML="";}
       function wait(){if(!box.hidden)return;box.innerHTML="";var w=document.createElement("p");w.className="sugw";w.textContent="Looking up addresses…";box.appendChild(w);box.hidden=false;}
-      function pick(r){ins.street.value=r.line;last=r.line;if(r.zip)ins.zip.value=r.zip;PICK={zip:r.zip||"",city:r.city,st:r.st};close();
+      function pick(r){ins.street.value=r.line;last=r.line;if(r.zip){ins.zip.value=r.zip;if(ins.zipNote)ins.zipNote.hidden=true;}PICK={zip:r.zip||"",city:r.city,st:r.st};close();
         try{if(r.zip)ins.street.blur();else ins.zip.focus();}catch(e){}}
       function gpick(r,num){var line=r.main;ins.street.value=line;last=line;close();var z0=ins.zip.placeholder;ins.zip.placeholder="…";
         var t=tok;newTok();   // the pick ends this Google session; the next search starts a new one
@@ -600,7 +610,7 @@
           if(!d||!d.ok){try{ins.zip.focus();}catch(e){}return;}
           var st=d.street||line;if(!d.num&&num)st=num+" "+st;   // they picked a street without a number: keep the number they typed
           if(ins.street.value===line){ins.street.value=st;last=st;}
-          if(/^\d{5}$/.test(d.zip||"")&&!ins.zip.value)ins.zip.value=d.zip;else if(/^\d{5}$/.test(d.zip||""))ins.zip.value=d.zip;
+          if(/^\d{5}$/.test(d.zip||"")&&!ins.zip.value)ins.zip.value=d.zip;else if(/^\d{5}$/.test(d.zip||""))ins.zip.value=d.zip;if(d.zip&&ins.zipNote)ins.zipNote.hidden=true;
           PICK={zip:d.zip||"",city:d.city||"",st:d.st||""};
           try{if(d.zip)ins.street.blur();else ins.zip.focus();}catch(e){}}).catch(function(){ins.zip.placeholder=z0;try{ins.zip.focus();}catch(e){}});}
       function grender(list,num){box.innerHTML="";if(!list.length){box.hidden=true;return;}
@@ -700,7 +710,7 @@
             if(st.length<4||!/[A-Za-z]/.test(st))return "Please enter your street address.";
             if(!/^\d{5}$/.test(v.zip))return "Please enter your 5-digit ZIP code.";return "";},
           function(v){answer("addr","1",{street:cleanSt(v.street),zip:v.zip,city:PICK.zip===v.zip?PICK.city:"",state:PICK.zip===v.zip?PICK.st:""});},
-          function(ins){ins.zip.addEventListener("input",function(){var x=ins.zip.value.replace(/\D/g,"").slice(0,5);if(x!==ins.zip.value)ins.zip.value=x;});addrSuggest(ins);});return;}
+          function(ins){ins.zip.addEventListener("input",function(){var x=ins.zip.value.replace(/\D/g,"").slice(0,5);if(x!==ins.zip.value)ins.zip.value=x;});zipAuto(ins);addrSuggest(ins);});return;}
       if(id==="email"){head(id,"What is your email address?","Your rates are sent here.");
         form([[{k:"emailT",l:"Email",n:"email",t:"email",im:"email",ac:"email",max:100,ph:"name@example.com"}]],
           function(v){return /^[^\s@&=#%]+@[^\s@&=#%]+\.[A-Za-z]{2,}$/.test(v.emailT)?"":"Please check your email address.";},
