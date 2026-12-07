@@ -592,15 +592,13 @@
           d.appendChild(l);d.appendChild(i);row.appendChild(d);ins[f.k]=i;order.push(f.k);});
         fm.appendChild(row);});
       var err=document.createElement("p");err.className="qerr";err.setAttribute("role","alert");fm.appendChild(err);
-      var go=document.createElement("button");go.type="button";go.className="go";go.textContent="Continue";fm.appendChild(go);
+      var go=document.createElement("button");go.type="button";go.className="go";go.textContent=CUR===ORDER[ORDER.length-1]?"Click here and get rates":"Continue";fm.appendChild(go);   // last screen (owner, 2026-12-07)
       function submit(){if(LOCK)return;var v={};order.forEach(function(k){v[k]=String(ins[k].value||"").replace(/\s+/g," ").trim();});
         var e=check(v);if(e){err.textContent=e;return;}
         err.textContent="";LOCK=true;go.className+=" on";try{document.activeElement&&document.activeElement.blur();}catch(x){}setTimeout(function(){LOCK=false;done(v);},130);}
       go.addEventListener("click",submit);fm.addEventListener("submit",function(ev){ev.preventDefault();submit();});
       order.forEach(function(k){ins[k].addEventListener("input",function(){if(err.textContent)err.textContent="";});});
       order.forEach(function(k,ix){ins[k].addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();if(ix<order.length-1)ins[order[ix+1]].focus();else submit();}});});
-      var sk=document.createElement("button");sk.type="button";sk.className="qskip";sk.textContent="Finish on our partner's page instead";
-      sk.addEventListener("click",function(){if(!LOCK)leave(false);});fm.appendChild(sk);
       if(setup)setup(ins);
       try{ins[order[0]].focus({preventScroll:true});}catch(e){}}
     /* Address suggestions while they type: an open address search (Photon, OpenStreetMap data, no key), leaning towards the
@@ -787,7 +785,7 @@
           function(v){answer("email",v.emailT,{emailT:v.emailT});});return;}
       if(id==="addr"||id==="contact"){   // look up the partner's hosts ahead of the hand-over, so its pages start loading sooner
         try{if(!window.SRF_WARMED){window.SRF_WARMED=1;["fbt.smartratefind.com","wetlandaerowillow.com","no2ci5lis.com","www.fastinsurerates.com","d1knh3b6uo8q16.cloudfront.net","rapidfireform.s3.amazonaws.com","code.jquery.com","maxcdn.bootstrapcdn.com","forms.smartfinancial.com"].forEach(function(h){["dns-prefetch","preconnect"].forEach(function(r){var l=document.createElement("link");l.rel=r;l.href="https://"+h;document.head.appendChild(l);});});}}catch(e){}}
-      if(id==="phone"){head(id,"Last one: your phone number","Providers use it to reach you with your rates. You give the go-ahead on our partner's last screen.");
+      if(id==="phone"){head(id,"Last one: your phone number","So your rates can reach you.");
         var dig=function(x){x=String(x||"").replace(/\D/g,"");if(x.length===11&&x.charAt(0)==="1")x=x.slice(1);return x;};
         form([[{k:"phoneT",l:"Mobile or home phone",n:"phone",t:"tel",im:"tel",ac:"tel",max:16,ph:"(555) 555-5555",c:"ctr"}]],
           function(v){return /^[2-9]\d{2}[2-9]\d{6}$/.test(dig(v.phoneT))?"":"Please enter your 10-digit phone number.";},
