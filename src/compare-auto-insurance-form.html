@@ -574,6 +574,9 @@
       draw();}
     /* a typing screen: rows of fields, one Continue button; check(values) returns "" or what to fix */
     function form(rows,check,done,setup){var box=$("qOpts");box.className="opts frm";box.innerHTML="";var ins={},order=[];
+      /* A real <form> around the boxes (owner, 2026-12-07: autofill "where possible"): iPhone and Chrome autofill and the Facebook/Instagram
+         in-app browser fill every box of one form in a tap. display:contents keeps the look exactly as before. */
+      var fm=document.createElement("form");fm.setAttribute("autocomplete","on");fm.noValidate=true;fm.style.display="contents";box.appendChild(fm);
       rows.forEach(function(r){var row=document.createElement("div");row.className="row";
         r.forEach(function(f){var d=document.createElement("div");if(f.w)d.style.flex=f.w+" 1 0";
           var l=document.createElement("label");l.textContent=f.l;l.setAttribute("for","f_"+f.k);
@@ -582,17 +585,17 @@
           i.setAttribute("autocapitalize",f.cap||"off");i.setAttribute("autocorrect","off");i.spellcheck=false;
           if(A[f.k]!=null)i.value=A[f.k];
           d.appendChild(l);d.appendChild(i);row.appendChild(d);ins[f.k]=i;order.push(f.k);});
-        box.appendChild(row);});
-      var err=document.createElement("p");err.className="qerr";err.setAttribute("role","alert");box.appendChild(err);
-      var go=document.createElement("button");go.type="button";go.className="go";go.textContent="Continue";box.appendChild(go);
+        fm.appendChild(row);});
+      var err=document.createElement("p");err.className="qerr";err.setAttribute("role","alert");fm.appendChild(err);
+      var go=document.createElement("button");go.type="button";go.className="go";go.textContent="Continue";fm.appendChild(go);
       function submit(){if(LOCK)return;var v={};order.forEach(function(k){v[k]=String(ins[k].value||"").replace(/\s+/g," ").trim();});
         var e=check(v);if(e){err.textContent=e;return;}
         err.textContent="";LOCK=true;go.className+=" on";try{document.activeElement&&document.activeElement.blur();}catch(x){}setTimeout(function(){LOCK=false;done(v);},130);}
-      go.addEventListener("click",submit);
+      go.addEventListener("click",submit);fm.addEventListener("submit",function(ev){ev.preventDefault();submit();});
       order.forEach(function(k){ins[k].addEventListener("input",function(){if(err.textContent)err.textContent="";});});
       order.forEach(function(k,ix){ins[k].addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();if(ix<order.length-1)ins[order[ix+1]].focus();else submit();}});});
       var sk=document.createElement("button");sk.type="button";sk.className="qskip";sk.textContent="Finish on our partner's page instead";
-      sk.addEventListener("click",function(){if(!LOCK)leave(false);});box.appendChild(sk);
+      sk.addEventListener("click",function(){if(!LOCK)leave(false);});fm.appendChild(sk);
       if(setup)setup(ins);
       try{ins[order[0]].focus({preventScroll:true});}catch(e){}}
     /* Address suggestions while they type: an open address search (Photon, OpenStreetMap data, no key), leaning towards the
@@ -739,7 +742,7 @@
         var fmt=function(d){d=dig(d).slice(0,10);return d.length>6?"("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6):d.length>3?"("+d.slice(0,3)+") "+d.slice(3):d;};
         form([[{k:"first",l:"First name",n:"fname",ac:"given-name",cap:"words",max:40},{k:"last",l:"Last name",n:"lname",ac:"family-name",cap:"words",max:40}],
               [{k:"emailT",l:"Email",n:"email",t:"email",im:"email",ac:"email",max:100,ph:"name@example.com"}],
-              [{k:"phoneT",l:"Phone",n:"phone",t:"tel",im:"tel",ac:"tel-national",max:16,ph:"(555) 555-5555"}]],
+              [{k:"phoneT",l:"Phone",n:"phone",t:"tel",im:"tel",ac:"tel",max:16,ph:"(555) 555-5555"}]],
           function(v){var ok=function(x){return /^[A-Za-z][A-Za-z '.-]*$/.test(x)&&x.replace(/[^A-Za-z]/g,"").length>=2;};
             if(!ok(v.first)||!ok(v.last))return "Please enter your first and last name.";
             if(!/^[^\s@&=#%]+@[^\s@&=#%]+\.[A-Za-z]{2,}$/.test(v.emailT))return "Please check your email address.";
@@ -774,7 +777,7 @@
         try{if(!window.SRF_WARMED){window.SRF_WARMED=1;["fbt.smartratefind.com","wetlandaerowillow.com","no2ci5lis.com","www.fastinsurerates.com","d1knh3b6uo8q16.cloudfront.net","rapidfireform.s3.amazonaws.com","code.jquery.com","maxcdn.bootstrapcdn.com","forms.smartfinancial.com"].forEach(function(h){["dns-prefetch","preconnect"].forEach(function(r){var l=document.createElement("link");l.rel=r;l.href="https://"+h;document.head.appendChild(l);});});}}catch(e){}}
       if(id==="phone"){head(id,"Last one: your phone number","Providers use it to reach you with your rates. You give the go-ahead on our partner's last screen.");
         var dig=function(x){x=String(x||"").replace(/\D/g,"");if(x.length===11&&x.charAt(0)==="1")x=x.slice(1);return x;};
-        form([[{k:"phoneT",l:"Mobile or home phone",n:"phone",t:"tel",im:"tel",ac:"tel-national",max:16,ph:"(555) 555-5555",c:"ctr"}]],
+        form([[{k:"phoneT",l:"Mobile or home phone",n:"phone",t:"tel",im:"tel",ac:"tel",max:16,ph:"(555) 555-5555",c:"ctr"}]],
           function(v){return /^[2-9]\d{2}[2-9]\d{6}$/.test(dig(v.phoneT))?"":"Please enter your 10-digit phone number.";},
           function(v){answer("phone",dig(v.phoneT),{phoneT:v.phoneT});},
           function(ins){var i=ins.phoneT;i.addEventListener("input",function(){if(i.selectionStart!==i.value.length)return;var d=dig(i.value).slice(0,10);
