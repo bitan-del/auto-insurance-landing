@@ -495,14 +495,17 @@
     });
 
     /* ---------- quick-tap questions ---------- */
-    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20,quick:17,contact:20};   // saved as the visit's step (30 = left for the partner)
+    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20,quick:17,contact:20,hello:2};   // saved as the visit's step (30 = left for the partner)
     /* Shorter flow (owner, 2026-12-07: "make our own form ... less effort to complete"): 19 screens became 11. "Do you have a
        plan" is the provider list with "I don't have one"; home and bundle are one question; gender, married, accidents, DUI
        and military are one screen of No/Yes rows; name, email and phone are one screen, so a phone's autofill fills them
        in one tap. Same answers under the same names, so what the partner receives is unchanged. */
     /* Name, email and phone back on the last screen, after the address with its ZIP filled in (owner, 2026-12-08: "its still not
        working, put the name field at the end how it was earlier"). Contact first (Dec 7) and after the car (Dec 8) both lost people. */
-    var ORDER=["year","make","model","cars","prov","since","home","dob","quick","addr","contact"];
+    /* First name and email right after the age tap, asked lightly; last name and phone stay on the last screen after the
+       address (owner, 2026-12-08: "after selecting the age it should ask for the name and email in a very non intrusive way ...
+       collect the address and phone number at the end; after receiving name and email fire the add to cart event"). */
+    var ORDER=["hello","year","make","model","cars","prov","since","home","dob","quick","addr","contact"];
     function knownZip(){var z=A.zip||"";if(!/^\d{5}$/.test(z)){var u=new URLSearchParams(location.search).get("zip")||"";z=/^\d{5}$/.test(u)?u:(/^\d{5}$/.test(GEO.zip)?GEO.zip:"");}return z;}
     var PART2=ORDER.indexOf("dob");   // part 1 = the car, plan and home taps; part 2 = about the person
     var NOTE1="Quick taps first. We save your answers as you go and pass them to our partner, so you don't repeat them there.";
@@ -559,8 +562,8 @@
     function head(id,title,hint){CUR=id;$("qTitle").textContent=title;$("qHint").textContent=hint||"";
       var list=ORDER.filter(planned),k=Math.max(0,list.indexOf(id)),n=list.length+1;
       var two=ORDER.indexOf(id)>=PART2;
-      $("qCount").textContent=two?"Part 2 of 2 · about you":"Part 1 of 2 · your car";$("qBar").style.width=Math.max(8,Math.round((k+1)/n*100))+"%";
-      if(two||id==="contact")$("qNote").innerHTML=NOTE2;else $("qNote").textContent=NOTE1;   // fixed wording, nothing the visitor typed
+      $("qCount").textContent=id==="hello"?"Getting started":two?"Part 2 of 2 · about you":"Part 1 of 2 · your car";$("qBar").style.width=Math.max(8,Math.round((k+1)/n*100))+"%";
+      if(two||id==="contact"||id==="hello")$("qNote").innerHTML=NOTE2;else $("qNote").textContent=NOTE1;   // fixed wording, nothing the visitor typed
       $("qBack").style.visibility="visible";try{window.scrollTo(0,0);}catch(e){}}
     /* srch (optional) = {ph, all, none}: a search box over a long list (owner, 2026-12-07: "add search where typing might be
        difficult"). Typing filters to names that start with (then contain) what they typed, across srch.all when given (all
@@ -759,20 +762,34 @@
           row.appendChild(seg);box.appendChild(row);});
         box.appendChild(err);go.addEventListener("click",fin);box.appendChild(go);
         if(LASTQ)trustBox(box,[["ok","Most of your answers are already filled in on the next page"],["ok","Add your street address there, confirm, and see your rates"],["tel","Keep your phone close: providers may call or text with your rates"],["lock","We respect your privacy"]]);return;}
+      if(id==="hello"){head(id,"First, what should we call you?","Just your first name and email, so we can save your answers as you go.");
+        var okn=function(x){return /^[A-Za-z][A-Za-z '.-]*$/.test(x)&&x.replace(/[^A-Za-z]/g,"").length>=2;};
+        form([[{k:"first",l:"First name",n:"fname",ac:"given-name",cap:"words",max:40}],
+              [{k:"emailT",l:"Email",n:"email",t:"email",im:"email",ac:"email",max:100,ph:"name@example.com"}]],
+          function(v){if(!okn(v.first))return "Please enter your first name.";
+            if(!/^[^\s@&=#%]+@[^\s@&=#%]+\.[A-Za-z]{2,}$/.test(v.emailT))return "Please check your email address.";return "";},
+          function(v){answer("hello","1",{first:v.first,email:v.emailT,emailT:v.emailT});
+            var once=false;try{once=!sessionStorage.getItem("srf_atc");sessionStorage.setItem("srf_atc","1");}catch(e){}
+            if(once)pix("AddToCart",{content_name:"name_email",age_range:AGE});},   // owner, 2026-12-08: AddToCart once name and email are in
+          function(ins){trustBox(ins.first,[["lock","Secure page. We respect your privacy"],["ok","No phone number needed for this step"],["ok","Free to compare, no obligation"]]);});return;}
       if(id==="contact"){var car=A.year&&A.make?A.year+" "+(A.makeT||A.make)+(A.model?" "+A.model:""):"";
-        head(id,car?"Where should we send rates for your "+car+"?":"Who should we find rates for?","Just the basics, so your rates can reach you.");
+        head(id,"Last step"+(A.first?", "+A.first:"")+"!","Your last name and phone, so providers can reach you with rates"+(car?" for your "+car:"")+".");
         var dig=function(x){x=String(x||"").replace(/\D/g,"");if(x.length===11&&x.charAt(0)==="1")x=x.slice(1);return x;};
         var fmt=function(d){d=dig(d).slice(0,10);return d.length>6?"("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6):d.length>3?"("+d.slice(0,3)+") "+d.slice(3):d;};
-        form([[{k:"first",l:"First name",n:"fname",ac:"given-name",cap:"words",max:40},{k:"last",l:"Last name",n:"lname",ac:"family-name",cap:"words",max:40}],
-              [{k:"emailT",l:"Email",n:"email",t:"email",im:"email",ac:"email",max:100,ph:"name@example.com"}],
-              [{k:"phoneT",l:"Phone",n:"phone",t:"tel",im:"tel",ac:"tel",max:16,ph:"(555) 555-5555"}]],
-          function(v){var ok=function(x){return /^[A-Za-z][A-Za-z '.-]*$/.test(x)&&x.replace(/[^A-Za-z]/g,"").length>=2;};
-            if(!ok(v.first)||!ok(v.last))return "Please enter your first and last name.";
-            if(!/^[^\s@&=#%]+@[^\s@&=#%]+\.[A-Za-z]{2,}$/.test(v.emailT))return "Please check your email address.";
+        var needF=!A.first,needE=!A.email,rows=[];   // first name and email come from the first screen; asked here only if missing
+        rows.push(needF?[{k:"first",l:"First name",n:"fname",ac:"given-name",cap:"words",max:40},{k:"last",l:"Last name",n:"lname",ac:"family-name",cap:"words",max:40}]
+                       :[{k:"last",l:"Last name",n:"lname",ac:"family-name",cap:"words",max:40}]);
+        if(needE)rows.push([{k:"emailT",l:"Email",n:"email",t:"email",im:"email",ac:"email",max:100,ph:"name@example.com"}]);
+        rows.push([{k:"phoneT",l:"Phone",n:"phone",t:"tel",im:"tel",ac:"tel",max:16,ph:"(555) 555-5555"}]);
+        form(rows,
+          function(v){var ok=function(x){return /^[A-Za-z][A-Za-z '.-]*$/.test(x||"")&&String(x).replace(/[^A-Za-z]/g,"").length>=2;};
+            var f=needF?v.first:A.first,e=needE?v.emailT:A.email;
+            if(!ok(f)||!ok(v.last))return needF?"Please enter your first and last name.":"Please enter your last name.";
+            if(!/^[^\s@&=#%]+@[^\s@&=#%]+\.[A-Za-z]{2,}$/.test(e||""))return "Please check your email address.";
             if(!/^[2-9]\d{2}[2-9]\d{6}$/.test(dig(v.phoneT)))return "Please enter your 10-digit phone number.";return "";},
-          function(v){answer("contact","1",{first:v.first,last:v.last,name:"1",email:v.emailT,emailT:v.emailT,phone:dig(v.phoneT),phoneT:v.phoneT});},
+          function(v){var f=needF?v.first:A.first,e=needE?v.emailT:A.email;
+            answer("contact","1",{first:f,last:v.last,name:"1",email:e,emailT:e,phone:dig(v.phoneT),phoneT:v.phoneT});},
           function(ins){var i=ins.phoneT;if(i.value)i.value=fmt(i.value);
-            /* friendly, calm reassurance above the button (owner, 2026-12-07: "make the name page friendly and non invasive, not dangerous") */
             trustBox(i,[["lock","Secure page. We respect your privacy"],["ok","Providers reach out only after you say yes on the last screen"],["ok","Free to compare, no obligation"]]);
             i.addEventListener("input",function(){if(i.selectionStart!==i.value.length)return;i.value=fmt(i.value);});   // autofill's "+1 555..." is tidied too
             i.addEventListener("change",function(){i.value=fmt(i.value);});});return;}

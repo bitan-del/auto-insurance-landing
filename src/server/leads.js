@@ -199,6 +199,7 @@ export function createLeads({ db, isAuthed, send, config }) {
     if (r.email) { S.email = r.email; S.emailT = r.email; }
     if (r.phone) { const d = String(r.phone).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); S.phone = d;
       S.phoneT = d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d; }
+    if (S.first && S.email) S.hello = "1";   // the first-name-and-email screen (2026-12-08)
     if (S.first && S.last && S.email && S.phone) { S.name = "1"; S.contact = "1"; }
     if (r.zip) S.zip = r.zip;
     if (r.address1 && r.zip) { S.street = r.address1; S.city = r.city || ""; S.state = r.state || ""; S.addr = "1"; }
@@ -633,7 +634,7 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
   var LBL={"auto-insurance":"Car rates","credit-cards":"Credit cards","debt-relief":"Debt relief","auto-warranty":"Auto warranty","home-improvement":"Home improvement"};
   var STEP={year:"car year",make:"car make",model:"car model",cars:"number of cars",plan:"current plan",prov:"provider",since:"time with provider",home:"home",bundle:"home and car",
-    dob:"birth date",gender:"gender",married:"married",fault:"accidents",dui:"DUI",name:"name",military:"military",addr:"address",email:"email",phone:"phone",quick:"quick questions",contact:"name, email and phone"};
+    dob:"birth date",gender:"gender",married:"married",fault:"accidents",dui:"DUI",name:"name",military:"military",addr:"address",email:"email",phone:"phone",quick:"quick questions",hello:"first name and email",contact:"name, email and phone"};
   var FACT=[["age","Age range"],["cars","Cars at home"],["insured","Has a plan now"],["provider","Current provider"],["with_provider","With them for"],["own_home","Owns home"],["home_and_car","Wants home and car"],
     ["birth_date","Birth date"],["gender","Gender"],["married","Married"],["at_fault_3y","At-fault accident, 3 yrs"],["dui_3y","DUI, 3 yrs"],["military","Military or veteran"]];
   var SRC={whatsapp:"WhatsApp",meta:"Meta ads",other:"Other"};
