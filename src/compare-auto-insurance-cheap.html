@@ -3,7 +3,14 @@
 <head>
   <meta charset="utf-8">
   <!-- "finish your form" link: the token rides after "#r=" and is taken out of the address before anything else loads -->
-  <script>try{var m=/^#r=([A-Za-z0-9_-]{20,40})$/.exec(location.hash);if(m){window.SRF_R=m[1];history.replaceState(null,"",location.pathname+location.search);}}catch(e){}</script>
+  <!-- email campaigns (owner, 2026-12-09): "#fn=..&ln=..&em=.." from the email's merge tags fills first name, last name and email,
+       only when the link is tagged as email; also taken out of the address before anything else loads -->
+  <script>try{var m=/^#r=([A-Za-z0-9_-]{20,40})$/.exec(location.hash);if(m){window.SRF_R=m[1];history.replaceState(null,"",location.pathname+location.search);}
+    else if(/^#(fn|ln|em)=/.test(location.hash)){var h=new URLSearchParams(location.hash.slice(1)),u=new URLSearchParams(location.search);
+      if(/email/i.test((u.get("utm_source")||"")+" "+(u.get("utm_medium")||""))){var nm=function(x){x=String(x||"").trim();return /^[A-Za-z][A-Za-z '.-]{0,39}$/.test(x)?x:"";},
+        em=String(h.get("em")||"").trim().replace(/ /g,"+").toLowerCase();if(!/^[^\s@&=#%]+@[^\s@&=#%]+\.[a-z]{2,}$/.test(em)||em.length>100)em="";
+        var pf={fn:nm(h.get("fn")),ln:nm(h.get("ln")),em:em};if(pf.fn||pf.em)window.SRF_PF=pf;}
+      history.replaceState(null,"",location.pathname+location.search);}}catch(e){}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- CheapInsureRates copy of the full-form page, at /compare-auto-insurance-cheap (owner, 2026-12-06: "make one for
        cheapinsure as well and hold in landing pages section"). Spunkstats offer 1278 lands on cheapinsurerates.com, a sister
@@ -762,7 +769,8 @@
           row.appendChild(seg);box.appendChild(row);});
         box.appendChild(err);go.addEventListener("click",fin);box.appendChild(go);
         if(LASTQ)trustBox(box,[["ok","Most of your answers are already filled in on the next page"],["ok","Add your street address there, confirm, and see your rates"],["tel","Keep your phone close: providers may call or text with your rates"],["lock","We respect your privacy"]]);return;}
-      if(id==="hello"){head(id,"First, what should we call you?","Just your first name and email, so we can save your answers as you go.");
+      if(id==="hello"){if(A.pf&&A.first&&A.email)head(id,"Hi "+A.first+"! Is this you?","We filled this in from our email. Change anything that isn\u2019t right.");
+        else head(id,"First, what should we call you?","Just your first name and email, so we can save your answers as you go.");
         var okn=function(x){return /^[A-Za-z][A-Za-z '.-]*$/.test(x)&&x.replace(/[^A-Za-z]/g,"").length>=2;};
         form([[{k:"first",l:"First name",n:"fname",ac:"given-name",cap:"words",max:40}],
               [{k:"emailT",l:"Email",n:"email",t:"email",im:"email",ac:"email",max:100,ph:"name@example.com"}]],
@@ -829,6 +837,7 @@
     function startQuiz(){
       try{var l=document.createElement("link");l.rel="preconnect";l.href="https://api2.smartfinancial.com";document.head.appendChild(l);}catch(e){}
       A={};HIST=[];step(SID.age);
+      var PF=window.SRF_PF;if(PF){if(PF.fn)A.first=PF.fn;if(PF.ln)A.last=PF.ln;if(PF.em){A.email=PF.em;A.emailT=PF.em;}A.pf=1;}   // email campaign: our best guess, they can change it
       document.documentElement.className+=" qz";
       show(ORDER[0]);
     }
