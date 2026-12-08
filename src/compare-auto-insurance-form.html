@@ -491,17 +491,16 @@
     });
 
     /* ---------- quick-tap questions ---------- */
-    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20,quick:17,contact:6};   // saved as the visit's step (30 = left for the partner)
+    var SID={age:1,year:2,make:3,model:4,cars:5,plan:6,prov:7,since:8,home:9,bundle:10,dob:11,gender:12,married:13,fault:14,dui:15,name:16,military:17,addr:18,email:19,phone:20,quick:17,contact:20};   // saved as the visit's step (30 = left for the partner)
     /* Shorter flow (owner, 2026-12-07: "make our own form ... less effort to complete"): 19 screens became 11. "Do you have a
        plan" is the provider list with "I don't have one"; home and bundle are one question; gender, married, accidents, DUI
        and military are one screen of No/Yes rows; name, email and phone are one screen, so a phone's autofill fills them
        in one tap. Same answers under the same names, so what the partner receives is unchanged. */
-    /* Car first, then name, email and phone, then the rest (owner, 2026-12-08: "after making the change no one is filling it" ->
-       5 of 6 left at the contact screen when it came first). The home address stays as the last screen with the ZIP filled in
-       from the visitor's location (owner: "I need the address, just put the zip code there"). */
-    var ORDER=["year","make","model","cars","contact","prov","since","home","dob","quick","addr"];
+    /* Name, email and phone back on the last screen, after the address with its ZIP filled in (owner, 2026-12-08: "its still not
+       working, put the name field at the end how it was earlier"). Contact first (Dec 7) and after the car (Dec 8) both lost people. */
+    var ORDER=["year","make","model","cars","prov","since","home","dob","quick","addr","contact"];
     function knownZip(){var z=A.zip||"";if(!/^\d{5}$/.test(z)){var u=new URLSearchParams(location.search).get("zip")||"";z=/^\d{5}$/.test(u)?u:(/^\d{5}$/.test(GEO.zip)?GEO.zip:"");}return z;}
-    var PART2=ORDER.indexOf("contact");   // part 1 = the car, plan and home taps; part 2 = about the person
+    var PART2=ORDER.indexOf("dob");   // part 1 = the car, plan and home taps; part 2 = about the person
     var NOTE1="Quick taps first. We save your answers as you go and pass them to our partner, so you don't repeat them there.";
     var NOTE2='We save these details as you go and pass them to our partner, so you don&rsquo;t type them twice. You review and confirm on their page. <a href="/privacy">Privacy Policy</a>';
     // never recorded on our server: these go only into the link the partner receives
