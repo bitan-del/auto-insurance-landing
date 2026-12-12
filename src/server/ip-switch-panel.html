@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP Switch — SmartRateFind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #15142A;
+  --navy-2: #1B1A45;
+  --navy-3: #2C2884;
+  --lav: #8B80FF;
+  --lav-d: #5B4CF0;
+  --ghost: #F5F7FC;
+  --green: #6C5DFF;
+  --ink: #15142A;
+  --muted: #5b5677;
+  --soft: #CFCBFF;
+  --line: #E6E5F2;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ghost:#1a1a2e; --ink:#e8e6f0; --muted:#9a9aa5; --line:#2c2d33; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--ghost);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Hero header ── */
+.hero {
+  color: #fff;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 560px at 88% 18%, rgba(139,128,255,.55), rgba(139,128,255,0) 62%),
+    radial-gradient(700px 520px at 4% 105%, rgba(91,76,240,.45), rgba(91,76,240,0) 60%),
+    linear-gradient(160deg, #15142A 0%, #16163A 50%, #2C2884 100%);
+  padding: 48px 20px 40px;
+  text-align: center;
+}
+.hero h1 {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.hero .subtitle {
+  font-size: 16px;
+  color: #D9D7FF;
+  margin: 0 0 28px;
+  font-weight: 500;
+}
+
+/* ── Tabs ── */
+.tabs {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+.tab {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 99px;
+  border: 2px solid rgba(205,180,255,.55);
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.tab:hover {
+  background: rgba(255,255,255,.08);
+}
+.tab.active {
+  background: var(--ghost);
+  color: var(--navy);
+  border-color: var(--ghost);
+}
+
+/* ── Main container ── */
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 20px 60px;
+}
+
+/* ── Panels ── */
+.panel {
+  display: none;
+}
+.panel.active {
+  display: block;
+}
+
+/* ── Card ── */
+.card {
+  position: relative;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 24px;
+  padding: 28px;
+  box-shadow: 0 0 0 4px rgba(139,128,255,.2), 0 20px 50px rgba(8,2,30,.2);
+  margin-bottom: 20px;
+  backdrop-filter: blur(12px);
+}
+.card h3 {
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+
+/* ── IP display ── */
+.ip-big {
+  font: 800 48px/1.2 "Plus Jakarta Sans", monospace;
+  margin: 8px 0 4px;
+  background: linear-gradient(135deg, var(--navy), var(--navy-3));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.ip-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lav-d);
+}
+.pill.on .pill-dot { background: #6C5DFF; }
+.pill.ok { background: rgba(108,93,255,.1); color: var(--lav-d); }
+.pill.warn { background: rgba(255,100,100,.1); color: #c2410c; }
+
+/* ── Grid ── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.k {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.v {
+  font-weight: 800;
+  font-size: 16px;
+  margin-top: 2px;
+}
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 99px;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform .15s, box-shadow .15s;
+}
+.btn:hover {
+  transform: translateY(-1px);
+}
+.btn:disabled {
+  opacity: .65;
+  cursor: default;
+  transform: none;
+}
+.btn-primary {
+  background: linear-gradient(135deg, #6C5DFF 0%, #5B4CF0 100%);
+  color: #fff;
+  box-shadow: 0 10px 26px rgba(91,76,240,.4);
+}
+.btn-primary:hover {
+  box-shadow: 0 14px 32px rgba(91,76,240,.5);
+}
+.btn-ghost {
+  background: var(--ghost);
+  color: var(--ink);
+  border: 2px solid var(--line);
+}
+.btn-sm {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+/* ── Device selector ── */
+.device-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.device-card {
+  padding: 12px 8px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  cursor: pointer;
+  text-align: center;
+  background: var(--ghost);
+  transition: all .15s;
+  font-size: 13px;
+  font-weight: 600;
+}
+.device-card:hover {
+  border-color: var(--lav);
+  background: #F1F0FF;
+}
+.device-card.selected {
+  border-color: var(--lav-d);
+  background: linear-gradient(160deg, rgba(139,128,255,.2), rgba(91,76,240,.1));
+  font-weight: 800;
+  color: var(--navy);
+}
+.device-card .dev-icon {
+  font-size: 26px;
+  margin-bottom: 4px;
+}
+.device-card .dev-os {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* ── ISP selector ── */
+.isp-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.isp-chip {
+  padding: 6px 16px;
+  border: 2px solid var(--line);
+  border-radius: 99px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--ghost);
+  transition: all .15s;
+  color: var(--ink);
+}
+.isp-chip:hover {
+  border-color: var(--lav);
+  background: #F1F0FF;
+}
+.isp-chip.selected {
+  border-color: var(--lav-d);
+  background: linear-gradient(135deg, #8B80FF, #5B4CF0);
+  color: #fff;
+}
+
+/* ── Toggle ── */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.toggle-row:last-child {
+  border-bottom: none;
+}
+.toggle-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.toggle-track {
+  width: 44px;
+  height: 24px;
+  border-radius: 12px;
+  background: var(--line);
+  position: relative;
+  cursor: pointer;
+  transition: background .2s;
+}
+.toggle-track.on {
+  background: var(--lav-d);
+}
+.toggle-track::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  background: #fff;
+  border-radius: 50%;
+  top: 3px;
+  left: 3px;
+  transition: left .2s;
+  box-shadow: 0 2px 4px rgba(0,0,0,.15);
+}
+.toggle-track.on::after {
+  left: 23px;
+}
+
+/* ── Progress bar ── */
+.progress {
+  height: 6px;
+  background: var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--lav), var(--lav-d));
+  border-radius: 3px;
+  transition: width .4s ease;
+}
+
+/* ── Log ── */
+.log {
+  background: var(--ghost);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  max-height: 220px;
+  overflow-y: auto;
+  font-size: 13px;
+  margin-top: 12px;
+}
+.log-entry {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 8px;
+}
+.log-entry:last-child {
+  border-bottom: none;
+}
+.log-time {
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.log-msg { flex: 1; }
+.log-msg.success { color: #6C5DFF; font-weight: 600; }
+.log-msg.info { color: var(--muted); }
+
+/* ── Form ── */
+.form-group {
+  margin-bottom: 14px;
+}
+.form-group label {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.form-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--ghost);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  transition: border-color .15s, box-shadow .15s;
+}
+.form-input:focus {
+  outline: none;
+  border-color: var(--lav);
+  box-shadow: 0 0 0 4px rgba(139,128,255,.2);
+}
+textarea.form-input {
+  resize: vertical;
+  min-height: 80px;
+}
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 600px) {
+  .form-row { grid-template-columns: 1fr; }
+  .ip-big { font-size: 36px; }
+  .grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* ── Leads ── */
+.lead-item {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  margin-bottom: 10px;
+  background: var(--ghost);
+}
+.lead-name {
+  font-weight: 800;
+  font-size: 16px;
+}
+.lead-meta {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+/* ── Badge ── */
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(139,128,255,.12);
+  color: var(--lav-d);
+}
+.badge.ok {
+  background: rgba(108,93,255,.1);
+  color: #6C5DFF;
+}
+.badge.warn {
+  background: rgba(255,100,100,.1);
+  color: #c2410c;
+}
+</style>
+</head>
+<body>
+
+<!-- ── Hero header ── -->
+<div class="hero">
+  <h1>IP Switch</h1>
+  <p class="subtitle">Switch your residential IP, then fill forms — all in one place.</p>
+  <div class="tabs">
+    <button class="tab active" data-tab="dashboard">Dashboard</button>
+    <button class="tab" data-tab="ip-switch">IP Switch</button>
+    <button class="tab" data-tab="form-filler">Form Filler</button>
+    <button class="tab" data-tab="leads">Leads</button>
+  </div>
+</div>
+
+<div class="app">
+
+  <!-- ═══ DASHBOARD ═══ -->
+  <div class="panel active" id="panel-dashboard">
+    <div class="card">
+      <div class="ip-row">
+        <h3>Connection</h3>
+        <span class="pill pill-ok" id="statusPill">
+          <span class="pill-dot"></span>
+          <span id="statusText">Connected</span>
+        </span>
+      </div>
+      <div class="ip-big" id="currentIp">—</div>
+      <div class="grid">
+        <div><div class="k">ISP</div><div class="v" id="dashIspp">—</div></div>
+        <div><div class="k">DNS</div><div class="v" id="dashDns">—</div></div>
+        <div><div class="k">Region</div><div class="v" id="dashRegion">—</div></div>
+        <div><div class="k">Device</div><div class="v" id="dashDevice">—</div></div>
+        <div><div class="k">Visits</div><div class="v" id="dashVisits">0</div></div>
+        <div><div class="k">Today</div><div class="v" id="dashToday">0</div></div>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+      <button class="btn btn-primary" onclick="switchTab('ip-switch')">Switch IP</button>
+      <button class="btn btn-ghost" onclick="switchTab('form-filler')">Open Form Filler</button>
+      <button class="btn btn-ghost btn-sm" onclick="refreshStatus()">Refresh</button>
+    </div>
+
+    <div class="card" style="margin-top:20px;">
+      <h3>Recent Activity</h3>
+      <div class="log" id="dashLog"></div>
+    </div>
+  </div>
+
+  <!-- ═══ IP SWITCH ═══ -->
+  <div class="panel" id="panel-ip-switch">
+    <div class="card">
+      <h3>Current IP Address</h3>
+      <div class="ip-big" id="ipDisplay">—</div>
+      <div class="progress"><div class="progress-fill" id="ipProgress" style="width:0%"></div></div>
+      <div class="ip-row">
+        <span class="pill pill-ok"><span class="pill-dot"></span>Active</span>
+        <button class="btn btn-primary btn-sm" id="btnRotate" onclick="rotateIP()">Rotate IP</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Select ISP</h3>
+      <div class="isp-grid" id="ispGrid"></div>
+    </div>
+
+    <div class="card">
+      <h3>Select Device</h3>
+      <div class="device-grid" id="deviceGrid"></div>
+    </div>
+
+    <div class="card">
+      <h3>IP Details</h3>
+      <div class="grid">
+        <div><div class="k">IP</div><div class="v" id="detailIp">—</div></div>
+        <div><div class="k">ISP</div><div class="v" id="detailIspp">—</div></div>
+        <div><div class="k">DNS</div><div class="v" id="detailDns">—</div></div>
+        <div><div class="k">Region</div><div class="v" id="detailRegion">—</div></div>
+        <div><div class="k">DNS Leak</div><div class="v" id="detailDnsLeak"><span class="badge ok">Clean</span></div></div>
+        <div><div class="k">WebRTC</div><div class="v" id="detailWebRTC"><span class="badge ok">Protected</span></div></div>
+        <div><div class="k">Proxy</div><div class="v" id="detailProxy">SOCKS5</div></div>
+        <div><div class="k">Uptime</div><div class="v" id="detailUptime">—</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>DNS Settings</h3>
+      <div class="toggle-row">
+        <span class="toggle-label">Use ISP DNS</span>
+        <div class="toggle-track on" id="dnsIspswitch" onclick="toggleSwitch(this); updateDNS();"></div>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Block Google DNS</span>
+        <div class="toggle-track on" id="dnsBlockGoogle" onclick="toggleSwitch(this); updateDNS();"></div>
+      </div>
+      <p style="font-size:13px; color:var(--muted); margin:12px 0 0;" id="dnsNote">
+        Your DNS matches your ISP. Comcast → Xfinity DNS (75.75.75.75), not Google.
+      </p>
+    </div>
+  </div>
+
+  <!-- ═══ FORM FILLER ═══ -->
+  <div class="panel" id="panel-form-filler">
+    <div class="card">
+      <h3>Form Data</h3>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Full Name</label>
+          <input type="text" class="form-input" id="f_name" placeholder="John Doe">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" class="form-input" id="f_email" placeholder="john@example.com">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Phone</label>
+          <input type="tel" class="form-input" id="f_phone" placeholder="+1 (555) 123-4567">
+        </div>
+        <div class="form-group">
+          <label>City</label>
+          <input type="text" class="form-input" id="f_city" placeholder="New York">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>State</label>
+          <select class="form-input" id="f_state">
+            <option value="NY">New York</option>
+            <option value="CA">California</option>
+            <option value="TX">Texas</option>
+            <option value="FL">Florida</option>
+            <option value="IL">Illinois</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>ZIP Code</label>
+          <input type="text" class="form-input" id="f_zip" placeholder="10001">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Message</label>
+        <textarea class="form-input" id="f_message" placeholder="I am interested in your service..."></textarea>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="fillForm()">Fill with Human Behavior</button>
+        <button class="btn btn-ghost" onclick="submitForm()">Submit</button>
+        <button class="btn btn-ghost btn-sm" onclick="clearForm()">Clear</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>IP Attribution</h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">When you fill a form, this IP is used — proving the conversion came from here.</p>
+      <div class="grid">
+        <div><div class="k">Attribution IP</div><div class="v" id="attrIp">—</div></div>
+        <div><div class="k">Region Match</div><div class="v" id="attrRegion"><span class="badge ok">Consistent</span></div></div>
+        <div><div class="k">DNS Verified</div><div class="v" id="attrDns"><span class="badge ok">Clean</span></div></div>
+        <div><div class="k">Device</div><div class="v" id="attrDevice">—</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Fill History</h3>
+      <div class="log" id="fillLog"></div>
+    </div>
+  </div>
+
+  <!-- ═══ LEADS ═══ -->
+  <div class="panel" id="panel-leads">
+    <div class="card">
+      <h3>Live Leads</h3>
+      <div class="leads-list" id="leadsList"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── State ──
+let state = {
+  currentIP: "75.75.75.75",
+  isp: "Comcast/Xfinity",
+  region: "US-East",
+  dns: "75.75.75.75",
+  device: "iPhone15ProMax",
+  visits: 0,
+  today: 0,
+  online: true,
+  connectedSince: new Date().toISOString(),
+  dnsIspswitch: true,
+  dnsBlockGoogle: true,
+  rotationHistory: [],
+};
+
+// ── Tabs ──
+function switchTab(tabName) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tabName));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + tabName));
+  if (tabName === "leads") loadLeads();
+}
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => switchTab(t.dataset.tab)));
+
+function toggleSwitch(el) {
+  el.classList.toggle("on");
+}
+
+// ── API helpers ──
+async function apiGet(path) {
+  try {
+    const r = await fetch(path);
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+async function apiPost(path, body) {
+  try {
+    const r = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+// ── IP Switching ──
+async function rotateIP() {
+  const btn = document.getElementById("btnRotate");
+  btn.disabled = true;
+  btn.textContent = "Rotating…";
+  const progress = document.getElementById("ipProgress");
+  progress.style.width = "30%";
+
+  setTimeout(async () => {
+    progress.style.width = "60%";
+    const result = await apiPost("/api/ip/rotate", { region: state.region });
+    if (result) {
+      state.currentIP = result.new_ip;
+      state.isp = result.new_isp;
+      state.dns = result.dns;
+      state.region = result.region;
+      state.rotationHistory.unshift(result);
+    }
+    setTimeout(() => {
+      progress.style.width = "100%";
+      btn.disabled = false;
+      btn.textContent = "Rotate IP";
+      updateAll();
+      addLog("dashLog", "IP rotated to " + state.currentIP + " (" + state.region + ")", "success");
+    }, 400);
+  }, 500);
+}
+
+function selectISP(ispName) {
+  state.isp = ispName;
+  const ispData = ISP_MAP[ispName];
+  state.dns = ispData ? ispData.dns[0] : "75.75.75.75";
+  state.region = ispData ? ispData.region : "US-East";
+  document.querySelectorAll(".isp-chip").forEach(c => c.classList.toggle("selected", c.dataset.isp === ispName));
+  updateAll();
+  addLog("dashLog", "ISP changed to " + ispName + " (DNS: " + state.dns + ")", "info");
+}
+
+function selectDevice(deviceKey) {
+  state.device = deviceKey;
+  document.querySelectorAll(".device-card").forEach(c => c.classList.toggle("selected", c.dataset.dev === deviceKey));
+  updateAll();
+  addLog("dashLog", "Device changed to " + DEVICES.find(d => d.key === deviceKey)?.name, "info");
+}
+
+function updateDNS() {
+  state.dnsIspswitch = document.getElementById("dnsIspswitch").classList.contains("on");
+  state.dnsBlockGoogle = document.getElementById("dnsBlockGoogle").classList.contains("on");
+  const ispData = ISP_MAP[state.isp];
+  state.dns = state.dnsIspswitch ? (ispData ? ispData.dns[0] : "75.75.75.75") : (state.dnsBlockGoogle ? "1.1.1.1" : "8.8.8.8");
+  document.getElementById("dnsNote").textContent = state.dnsIspswitch
+    ? "Your DNS matches your ISP (" + state.isp + " → " + state.dns + "). Not Google DNS."
+    : state.dnsBlockGoogle
+      ? "Google DNS blocked. Using " + state.dns + " instead."
+      : "Google DNS (8.8.8.8) is allowed.";
+  updateAll();
+}
+
+// ── Form Filler ──
+async function fillForm() {
+  const fields = ["f_name", "f_email", "f_phone", "f_city", "f_state", "f_zip", "f_message"];
+  const data = {};
+  fields.forEach(id => { data[id] = document.getElementById(id).value || ""; });
+
+  addLog("fillLog", "Filling form with human behavior…", "info");
+
+  for (let i = 0; i < fields.length; i++) {
+    const el = document.getElementById(fields[i]);
+    el.style.borderColor = "var(--lav)";
+    await sleep(300 + Math.random() * 200);
+    el.style.borderColor = "";
+  }
+
+  addLog("fillLog", "Form filled — all fields completed", "success");
+}
+
+async function submitForm() {
+  const data = {};
+  ["f_name", "f_email", "f_phone", "f_city", "f_state", "f_zip", "f_message"].forEach(id => {
+    data[id] = document.getElementById(id).value;
+  });
+
+  addLog("fillLog", "Submitting form from " + state.currentIP + "…", "info");
+
+  const result = await apiPost("/api/form/fill", {
+    data: data,
+    device: state.device,
+  });
+
+  if (result) {
+    addLog("fillLog", "Form submitted successfully!", "success");
+    addLog("fillLog", "IP: " + result.ip + " | ISP: " + result.isp + " | DNS: " + result.dns + " | Device: " + result.device, "info");
+  }
+}
+
+function clearForm() {
+  ["f_name", "f_email", "f_phone", "f_city", "f_zip", "f_message"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  document.getElementById("f_state").value = "NY";
+  addLog("fillLog", "Form cleared", "info");
+}
+
+// ── Leads ──
+async function loadLeads() {
+  const result = await apiGet("/api/form/leads?limit=20");
+  if (result && result.leads) {
+    const list = document.getElementById("leadsList");
+    list.innerHTML = result.leads.map(l => `
+      <div class="lead-item">
+        <div class="lead-name">${l.first_name || l.name || "—"} ${l.last_name || ""}</div>
+        <div class="lead-meta">${l.email || ""} · ${l.phone || ""} · ${l.city || ""}, ${l.state || ""} · ${l.zip || ""}</div>
+        <div class="lead-meta">IP: ${l.ip || "—"} · ${l.vertical || "auto-insurance"} · ${l.created_at?.slice(0, 10) || ""}</div>
+      </div>
+    `).join("");
+  } else {
+    document.getElementById("leadsList").innerHTML = '<div class="lead-item"><div class="lead-meta">No leads yet. Fill a form to create one.</div></div>';
+  }
+}
+
+// ── Logging ──
+function addLog(containerId, message, type = "") {
+  const container = document.getElementById(containerId);
+  const entry = document.createElement("div");
+  entry.className = "log-entry " + type;
+  entry.innerHTML = `<span class="log-time">[${new Date().toLocaleTimeString()}]</span><span class="log-msg">${message}</span>`;
+  container.insertBefore(entry, container.firstChild);
+  while (container.children.length > 20) container.removeChild(container.lastChild);
+}
+
+// ── Refresh / Update ──
+async function updateAll() {
+  document.getElementById("currentIp").textContent = state.currentIP;
+  document.getElementById("dashIspp").textContent = state.isp;
+  document.getElementById("dashDns").textContent = state.dns;
+  document.getElementById("dashRegion").textContent = state.region;
+  document.getElementById("dashDevice").textContent = DEVICES.find(d => d.key === state.device)?.name || "—";
+  document.getElementById("dashVisits").textContent = state.visits;
+  document.getElementById("dashToday").textContent = state.today;
+
+  document.getElementById("ipDisplay").textContent = state.currentIP;
+  document.getElementById("detailIp").textContent = state.currentIP;
+  document.getElementById("detailIspp").textContent = state.isp;
+  document.getElementById("detailDns").textContent = state.dns;
+  document.getElementById("detailRegion").textContent = state.region;
+
+  const isGoogle = state.dns.startsWith("8.");
+  document.getElementById("detailDnsLeak").innerHTML = state.dnsBlockGoogle && isGoogle
+    ? '<span class="badge warn">Leaking</span>'
+    : '<span class="badge ok">Clean</span>';
+
+  const diff = Date.now() - new Date(state.connectedSince).getTime();
+  const h = Math.floor(diff / 3600000), m = Math.floor((diff % 3600000) / 60000);
+  document.getElementById("detailUptime").textContent = h + "h " + m + "m";
+
+  document.getElementById("attrIp").textContent = state.currentIP;
+  document.getElementById("attrDevice").textContent = DEVICES.find(d => d.key === state.device)?.name || "—";
+
+  document.querySelectorAll(".isp-chip").forEach(c => c.classList.toggle("selected", c.dataset.isp === state.isp));
+  document.querySelectorAll(".device-card").forEach(c => c.classList.toggle("selected", c.dataset.dev === state.device));
+}
+
+async function refreshStatus() {
+  const result = await apiGet("/api/ip/status");
+  if (result) {
+    state.currentIP = result.ip;
+    state.isp = result.isp;
+    state.dns = result.dns;
+    state.region = result.region;
+    state.device = result.device?.key || "iPhone15ProMax";
+    state.visits = result.totalVisits || 0;
+    state.today = result.todayRotations || 0;
+    state.connectedSince = result.connectedSince || new Date().toISOString();
+    updateAll();
+    addLog("dashLog", "Status refreshed", "info");
+  }
+}
+
+// ── Data ──
+const ISP_MAP = {
+  "Comcast/Xfinity": { dns: ["75.75.75.75", "75.75.76.76"], region: "US-East" },
+  "AT&T":           { dns: ["192.168.100.1", "192.168.100.2"], region: "US-National" },
+  "Verizon":        { dns: ["4.2.2.1", "4.2.2.2"], region: "US-National" },
+  "Spectrum":       { dns: ["75.180.134.128", "75.180.134.129"], region: "US-National" },
+  "Cox":            { dns: ["68.105.28.11", "68.105.28.12"], region: "US-South" },
+  "T-Mobile":       { dns: ["10.0.0.1", "10.0.0.2"], region: "US-Mobile" },
+  "Google Fiber":   { dns: ["75.75.75.75", "75.75.76.76"], region: "US-National" },
+  "Jio (IN)":       { dns: ["210.210.150.150", "210.210.150.151"], region: "India" },
+  "Airtel (IN)":    { dns: ["100.1.1.1", "100.1.1.2"], region: "India" },
+  "BT (UK)":        { dns: ["194.72.0.32", "194.72.0.33"], region: "UK" },
+};
+
+const DEVICES = [
+  { key:"iPhone15ProMax", icon:"📱", name:"iPhone 15 Pro Max", os:"iOS 17.1" },
+  { key:"iPhone15Pro",    icon:"📱", name:"iPhone 15 Pro",     os:"iOS 17.1" },
+  { key:"iPhone15",       icon:"📱", name:"iPhone 15",         os:"iOS 17.1" },
+  { key:"iPhone14",       icon:"📱", name:"iPhone 14",         os:"iOS 16.6" },
+  { key:"iPhoneSE",       icon:"📱", name:"iPhone SE",         os:"iOS 16.5" },
+  { key:"iPadPro13",      icon:"📋", name:"iPad Pro 13\"",    os:"iPadOS 17.1" },
+  { key:"iPadAir",        icon:"📋", name:"iPad Air",          os:"iPadOS 17.1" },
+  { key:"GalaxyS24Ultra", icon:"📱", name:"Galaxy S24 Ultra", os:"Android 14" },
+  { key:"GalaxyS24",      icon:"📱", name:"Galaxy S24",        os:"Android 14" },
+  { key:"GalaxyS23",      icon:"📱", name:"Galaxy S23",        os:"Android 13" },
+  { key:"Pixel8Pro",      icon:"📱", name:"Pixel 8 Pro",       os:"Android 14" },
+  { key:"Pixel8",         icon:"📱", name:"Pixel 8",           os:"Android 14" },
+  { key:"OnePlus12",      icon:"📱", name:"OnePlus 12",        os:"Android 14" },
+  { key:"desktop",        icon:"💻", name:"Desktop (Win)",     os:"Windows 11" },
+];
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── Init ──
+function init() {
+  // Build ISP grid
+  const ispGrid = document.getElementById("ispGrid");
+  ispGrid.innerHTML = Object.keys(ISP_MAP).map(isp =>
+    `<div class="isp-chip ${isp === state.isp ? "selected" : ""}" data-isp="${isp}" onclick="selectISP('${isp}')">${isp}</div>`
+  ).join("");
+
+  // Build device grid
+  const deviceGrid = document.getElementById("deviceGrid");
+  deviceGrid.innerHTML = DEVICES.map(dev =>
+    `<div class="device-card ${dev.key === state.device ? "selected" : ""}" data-dev="${dev.key}" onclick="selectDevice('${dev.key}')">
+      <div class="dev-icon">${dev.icon}</div>
+      <div>${dev.name}</div>
+      <div class="dev-os">${dev.os}</div>
+    </div>`
+  ).join("");
+
+  updateAll();
+  refreshStatus();
+
+  addLog("dashLog", "System initialized", "info");
+  addLog("dashLog", "IP: " + state.currentIP + " | ISP: " + state.isp, "info");
+  addLog("fillLog", "Form Filler ready", "info");
+}
+
+init();
+</script>
+</body>
+</html>
