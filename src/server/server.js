@@ -52,6 +52,7 @@ import { sourceOf, metaPlatform } from "./attribution.js";
 import { attributionRollupRepair, ATTRIBUTION_VERSION } from "./attribution-rollup.js";
 import { createIPManager } from "./ip-manager.js";
 import { createFormFiller } from "./form-filler.js";
+import { createAutoLead } from "./auto-lead.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");       // project root (static files)
@@ -10511,6 +10512,8 @@ waCrm.start();
 const ipManager = createIPManager({ db, send, config });
 // Form Filler — human-like form filling with IP attribution
 const formFiller = createFormFiller({ db, send, config });
+// Auto Lead — admin dashboard overlay for simulating form fills
+const autoLead = createAutoLead({ db, send, config });
 const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, send });
 // Jev compare: which creative / which video will bring more leads. Gemini (full video + sound) and Jev (frames) side by side (jev-compare.js, gemini-video.js).
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
@@ -10550,6 +10553,8 @@ const handleRequest = async (req, res) => {
   if (await ipManager.handle(req, res, method, url, ip)) return;
   // Form Filler — /api/form/* routes
   if (await formFiller.handle(req, res, method, url, ip)) return;
+  // Auto Lead — /api/admin/auto-lead/* routes
+  if (await autoLead.handle(req, res, method, url, ip)) return;
   if (await affiliateHome.handle(req, res, method, url)) return;
   if (await waCrm.handle(req, res, method, url)) return;
   if (await jevCompare.handle(req, res, method, url)) return;
@@ -26943,6 +26948,44 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
   .mcpcopy:hover{border-color:var(--ink);color:var(--ink)}
   .mcpcopy.ok{color:var(--green);border-color:var(--green)}
   .mcp pre{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:var(--r-sm);padding:11px 13px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.74rem;line-height:1.55;color:var(--ink);white-space:pre;-webkit-overflow-scrolling:touch}
+  
+  /* ── Auto Lead ── */
+  .auto-lead-modal{background:var(--surface,#fff);max-width:640px;width:100%;max-height:86vh;overflow:auto;border-radius:16px;padding:24px;box-shadow:0 40px 100px rgba(0,0,0,.45);position:relative;z-index:130}
+  .auto-lead-backdrop{position:fixed;inset:0;z-index:125;background:rgba(0,0,0,.5);display:none}
+  .auto-lead-header{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .auto-lead-header h3{margin:0;font-size:1.1rem;font-weight:800;color:var(--ink)}
+  .auto-lead-close{margin-left:auto;background:none;border:0;font-size:1.2rem;cursor:pointer;color:var(--muted);padding:4px 8px;border-radius:6px}
+  .auto-lead-close:hover{background:var(--bg);color:var(--ink)}
+  .auto-lead-body{display:flex;flex-direction:column;gap:16px}
+  .auto-lead-step{display:flex;gap:16px;align-items:flex-start;padding:16px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+  .auto-lead-step.hidden{display:none}
+  .step-icon{font-size:2rem;width:48px;height:48px;display:grid;place-items:center;background:var(--surface);border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.08);flex-shrink:0}
+  .step-content{flex:1}
+  .step-content h4{margin:0 0 4px;font-size:1rem;font-weight:700;color:var(--ink)}
+  .step-detail{margin:0;font-size:.85rem;color:var(--muted);line-height:1.4}
+  .progress-bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:12px}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--lav,#8B80FF),var(--lav-d,#5B4CF0));border-radius:3px;transition:width .4s ease}
+  .device-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .device-card{padding:12px 8px;border:2px solid var(--line);border-radius:12px;cursor:pointer;text-align:center;background:var(--surface);transition:all .15s}
+  .device-card:hover{border-color:var(--lav);background:#F1F0FF}
+  .device-card.selected{border-color:var(--lav-d);background:linear-gradient(160deg,rgba(139,128,255,.2),rgba(91,76,240,.1))}
+  .dev-icon{font-size:1.5rem;margin-bottom:4px}
+  .dev-name{font-size:.8rem;font-weight:700;color:var(--ink)}
+  .dev-os{font-size:.7rem;color:var(--muted)}
+  .vm-box{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface)}
+  .vm-header{display:flex;gap:12px;margin-bottom:12px;font-size:.8rem}
+  .vm-ip,.vm-device{padding:4px 10px;border-radius:99px;background:var(--bg);font-weight:600}
+  .vm-fields{display:flex;flex-direction:column;gap:6px}
+  .vm-field{display:flex;justify-content:space-between;padding:6px 10px;border-radius:8px;background:var(--bg);font-size:.85rem;transition:opacity .3s}
+  .vm-field-label{color:var(--muted);font-weight:600}
+  .vm-field-value{color:var(--ink);font-weight:700}
+  .complete-actions{display:flex;gap:10px;margin-top:16px}
+  .btn-primary{background:linear-gradient(135deg,#6C5DFF,#5B4CF0);color:#fff;border:0;padding:10px 20px;border-radius:99px;font-weight:700;cursor:pointer;font-size:.9rem}
+  .btn-ghost{background:var(--bg);color:var(--ink);border:2px solid var(--line);padding:10px 20px;border-radius:99px;font-weight:700;cursor:pointer;font-size:.9rem}
+  .btn-ghost:hover{border-color:var(--lav)}
+  .btn-auto-lead{background:linear-gradient(135deg,#6C5DFF,#5B4CF0);color:#fff;border:0;padding:6px 14px;border-radius:99px;font-weight:700;cursor:pointer;font-size:.75rem;transition:transform .15s}
+  .btn-auto-lead:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(91,76,240,.4)}
+  @media(max-width:640px){.device-grid{grid-template-columns:repeat(2,1fr)}}
   .mcp .mcphint{font-size:.72rem;color:var(--faint);line-height:1.5}
   .chartrow{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:150px}
   .cbar{flex:1 1 0;max-width:60px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
@@ -28212,7 +28255,7 @@ const ADMIN_HTML_SRC = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-
         <th style="width:26px;text-align:center"><input type="checkbox" id="selAll" title="Select all shown" onclick="toggleSelAll(this)"></th>
         <th>When</th><th>Status</th><th>Page</th><th>Name</th><th>Phone</th><th>Pack</th><th>Amount</th>
         <th title="Lead score 1–10 (A 8–10 · B 6–7 · C 4–5 · D 1–3). Hover a badge for the reasons.">Score</th>
-        <th>Step</th><th>Addresses (GPS / typed / WhatsApp · tick ships on COD)</th><th>Pay</th><th>Order ID</th><th>Shopify</th><th>Delivery</th><th title="Every WhatsApp message this number has received or sent. ✓ sent · ✓✓ delivered · blue ✓✓ read · ✗ failed. Click to open the conversation.">WhatsApp</th><th>Nudge</th><th></th>
+        <th>Pay</th><th>Order ID</th><th>Shopify</th><th>Delivery</th><th title="Every WhatsApp message this number has received or sent. ✓ sent · ✓✓ delivered · blue ✓✓ read · ✗ failed. Click to open the conversation.">WhatsApp</th><th>Nudge</th><th><button class="btn-auto-lead" onclick="startAutoFillFromTable()" title="Auto-fill a lead from this table">Auto Fill</button></th>
       </tr></thead><tbody id="rows"></tbody></table>
     </div>
     <!-- Same slot as the leads table, never both at once: this used to sit ABOVE it, and since a
@@ -41930,6 +41973,7 @@ document.addEventListener("visibilitychange",function(){
 });
 </script>
 <script src="/js/jev-compare.js?v=__JVC_VER__" defer></script>
+<script src="/js/auto-lead-ui.js?v=1" defer></script>
 </body></html>`;
 
 /* Build fingerprint of the dashboard shell. The page polls data every 15s but its own JS
