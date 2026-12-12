@@ -159,6 +159,26 @@ export function createLeads({ db, isAuthed, send, config }) {
       start_when, start_date, consent_version, utm_source, utm_campaign, utm_content, dnc, optout, source
       FROM ins_leads ORDER BY created_at DESC LIMIT 500`).all();
   }
+  /* The person's IPv4 and IPv6, as the Deep Ledger shows them (owner, 2026-12-12: "i want the ip of every user like its shown
+     in deep ledger here as well"): visits.ip_v4 / ip_v6 come from /api/ip-pair on the ad pages; older visits fall back to the
+     one address they reached us from (the visit, else their tap). Admin only; nothing here goes to a partner. */
+  function addIps(rows) {
+    let qv = null, qc = null;
+    try { qv = db.prepare("SELECT ip, ip_v4, ip_v6, ip_type, isp, ip_org FROM visits WHERE session_id = ?"); } catch { return rows; }
+    try { qc = db.prepare("SELECT ip FROM ins_offer_clicks WHERE click_id = ? AND COALESCE(ip, '') <> '' LIMIT 1"); } catch {}
+    for (const r of rows) {
+      let v = {};
+      try { if (r.session_id) v = qv.get(r.session_id) || {}; } catch {}
+      let ip = String(v.ip || "");
+      try { if (!ip && qc && r.click_id) ip = String((qc.get(r.click_id) || {}).ip || ""); } catch {}
+      r.ip = ip;
+      r.ipv4 = v.ip_v4 || (/^\d+\.\d+\.\d+\.\d+$/.test(ip) ? ip : "");
+      r.ipv6 = v.ip_v6 || (ip.includes(":") ? ip : "");
+      r.ip_type = v.ip_type || "";
+      r.isp = [v.isp, v.ip_org].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(" · ");
+    }
+    return rows;
+  }
   function counts() {
     const since = (d) => new Date(Date.now() - d * 86400000).toISOString();
     const n = (sql, ...a) => db.prepare(sql).get(...a).n;
@@ -415,13 +435,14 @@ export function createLeads({ db, isAuthed, send, config }) {
       try { backfillSources(db, "ins_offer_clicks", "id", ["utm_source", "session_id", "detail"]); } catch {}
       const requests = db.prepare("SELECT created_at, types, last_name, email, phone, matched, status FROM ins_privacy_requests ORDER BY created_at DESC LIMIT 200").all();
       const DRAFT_COLS = `draft_id, created_at, updated_at, vertical, last_step, steps_done, first_name, last_name, email, phone,
-        address1, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, source`;
+        address1, city, state, zip, insured, start_when, answers, utm_source, utm_campaign, source, session_id, click_id`;
       // sale: what the partner paid for this person's tap (their click id), null when it has not become a sale
       let drafts;
       try { drafts = db.prepare(`SELECT ${DRAFT_COLS}, (SELECT c.payout FROM ins_conversions c WHERE c.click_id = ins_lead_drafts.click_id
         AND COALESCE(ins_lead_drafts.click_id, '') <> '' AND COALESCE(c.status, '') <> 'rejected' LIMIT 1) sale
         FROM ins_lead_drafts WHERE completed = 0 ORDER BY updated_at DESC LIMIT 500`).all(); }
       catch { drafts = db.prepare(`SELECT ${DRAFT_COLS} FROM ins_lead_drafts WHERE completed = 0 ORDER BY updated_at DESC LIMIT 500`).all(); }
+      addIps(drafts);
       const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
       const funnel = db.prepare(`SELECT vertical, COUNT(*) started, SUM(completed) completed,
         SUM(email <> '') with_email, SUM(phone <> '') with_phone FROM ins_lead_drafts WHERE created_at >= ? GROUP BY vertical`).all(since30);
@@ -443,7 +464,10 @@ export function createLeads({ db, isAuthed, send, config }) {
     if (method === "GET" && path === "/api/admin/drafts.csv") {
       if (!isAuthed(req)) { send(res, 401, { error: "unauthorized" }); return true; }
       const rows = db.prepare(`SELECT created_at, updated_at, vertical, last_step, steps_done, completed, first_name, last_name, email, phone,
-        address1, address2, city, state, zip, insured, start_when, answers, source, utm_source, utm_campaign, utm_content FROM ins_lead_drafts ORDER BY updated_at DESC`).all();
+        address1, address2, city, state, zip, insured, start_when, answers, source, utm_source, utm_campaign, utm_content, session_id, click_id
+        FROM ins_lead_drafts ORDER BY updated_at DESC`).all();
+      addIps(rows);
+      for (const r of rows) { delete r.session_id; delete r.click_id; delete r.ip_type; delete r.isp; }
       const cols = rows.length ? Object.keys(rows[0]) : ["created_at"];
       res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store",
         "Content-Disposition": `attachment; filename="smartratefind-partial-forms-${new Date().toISOString().slice(0, 10)}.csv"` });
@@ -550,6 +574,9 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
   .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 18px;padding:16px 18px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
   .facts dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
   .facts dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+  .facts dd.ip{display:flex;align-items:flex-start;gap:6px;font:600 13px ui-monospace,Menlo,monospace}
+  .facts dd.ip span{min-width:0;overflow-wrap:anywhere}
+  .facts .cp{flex:none;font:600 11px Inter,system-ui,sans-serif;padding:1px 7px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
   .empty{padding:44px 18px;text-align:center;color:var(--mut)}
   .empty b{display:block;font-size:16px;color:var(--ink);margin-bottom:4px}
 
@@ -600,7 +627,7 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
   <section class="panel" aria-label="People">
     <div class="bar">
       <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <input id="q" type="search" placeholder="Search name, email, phone, city or ZIP" autocomplete="off"></label>
+        <input id="q" type="search" placeholder="Search name, email, phone, city, ZIP or IP" autocomplete="off"></label>
       <div class="seg" id="fStatus" role="group" aria-label="Status"></div>
       <div class="seg" id="fSource" role="group" aria-label="Came from"></div>
       <span class="count" id="count"></span>
@@ -659,6 +686,10 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
   function seg(box,items,cur,set){box.textContent="";items.forEach(function(x){var b=el("button",cur===x[0]?"on":"",x[1]);b.type="button";if(x[2]!=null)b.appendChild(el("i","",String(x[2])));
     b.onclick=function(){set(x[0]);draw();};box.appendChild(b);});}
   function fact(dl,l,v){if(v==null||v==="")return;var d=el("div");d.appendChild(el("dt","",l));d.appendChild(el("dd","",cap(v)));dl.appendChild(d);}
+  // an IP address as is (no capital letter), with a Copy button like the Deep Ledger
+  function ipFact(dl,l,v){if(!v)return;var d=el("div"),dd=el("dd","ip"),b=el("button","cp","Copy");d.appendChild(el("dt","",l));dd.appendChild(el("span","",v));
+    b.type="button";b.onclick=function(ev){ev.stopPropagation();try{navigator.clipboard.writeText(v).then(function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy";},1500);});}catch(e){}};
+    dd.appendChild(b);d.appendChild(dd);dl.appendChild(d);}
   function line(parent,text,cls){var d=el("div",cls||"",text||"—");if(!text)d.className="dash";parent.appendChild(d);return d;}
 
   function person(r){
@@ -684,6 +715,8 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
     FACT.forEach(function(f){fact(dl,f[1],all[f[0]]);});
     for(var k2 in a){if(!FACT.some(function(f){return f[0]===k2;})&&!/^(car_|finished)/.test(k2))fact(dl,cap(k2.replace(/_/g," ")),a[k2]);}
     fact(dl,"Came from",SRC[srcOf(r)]);fact(dl,"Ad tag",r.utm_source);fact(dl,"Campaign",r.utm_campaign);fact(dl,"First seen",new Date(r.created_at).toLocaleString());
+    ipFact(dl,"IPv4",r.ipv4);ipFact(dl,"IPv6",r.ipv6);if(r.ip&&r.ip!==r.ipv4&&r.ip!==r.ipv6)ipFact(dl,"IP they came from",r.ip);
+    fact(dl,"Network type",r.ip_type);fact(dl,"ISP / organisation",r.isp);
     more.appendChild(dl);
     if(r.draft_id&&r.vertical==="auto-insurance"&&!(a.finished==="all"&&r.sale!=null)){   // "finish your form" link to email them
       var rs=el("div","resume"),rb=el("button","rbtn","Copy link to finish the form"),ru=el("input","rurl"),rn=el("small","rnote","Opens our form where they stopped, with their answers filled in. Works for 14 days. Carries their first Meta ad click, so a sale from it counts for that ad.");
@@ -727,7 +760,7 @@ const ADMIN_LEADS_HTML = `<!DOCTYPE html><html lang="en"><head><meta charset="ut
     var shown=rows.filter(function(x){
       if(S.status!=="all"&&x.st.k!==S.status)return false;
       if(S.source!=="all"&&x.src!==S.source)return false;
-      if(!q)return true;var r=x.r,hay=[r.first_name,r.last_name,r.email,r.city,r.state,r.zip,r.address1,carOf(x.a)].join(" ").toLowerCase();
+      if(!q)return true;var r=x.r,hay=[r.first_name,r.last_name,r.email,r.city,r.state,r.zip,r.address1,carOf(x.a),r.ip,r.ipv4,r.ipv6].join(" ").toLowerCase();
       return hay.indexOf(q)>=0||(qd.length>=3&&String(r.phone||"").indexOf(qd)>=0);});
     $("count").textContent=shown.length+(shown.length===1?" person":" people")+(shown.length!==rows.length?" of "+rows.length:"");
     var box=$("people");box.textContent="";
