@@ -50,6 +50,8 @@ import { createTrends } from "./trends.js";
 import { createStrategist } from "./strategist.js";
 import { sourceOf, metaPlatform } from "./attribution.js";
 import { attributionRollupRepair, ATTRIBUTION_VERSION } from "./attribution-rollup.js";
+import { createIPManager } from "./ip-manager.js";
+import { createFormFiller } from "./form-filler.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");       // project root (static files)
@@ -10505,6 +10507,10 @@ const offers = createOffers({ db, isAuthed, send, config, getSetting, setSetting
 // WhatsApp CRM (waba.outreach-pro.in API, wacrm.js): message statuses synced every 20 min; the WhatsApp panel /admin/whatsapp.
 const waCrm = createWaCrm({ db, getSetting, setSetting, isAuthed, send });
 waCrm.start();
+// IP Manager — live IP switching with residential pool
+const ipManager = createIPManager({ db, send, config });
+// Form Filler — human-like form filling with IP attribution
+const formFiller = createFormFiller({ db, send, config });
 const affiliateHome = createAffiliateHome({ db, getSetting, config, isAuthed, send });
 // Jev compare: which creative / which video will bring more leads. Gemini (full video + sound) and Jev (frames) side by side (jev-compare.js, gemini-video.js).
 const jevCompare = createJevCompare({ db, getSetting, setSetting, isAuthed, send, readBody });
@@ -10540,6 +10546,10 @@ const handleRequest = async (req, res) => {
   if (await clickouts.handle(req, res, method, url, ip)) return;
   if (await leads.handle(req, res, method, url, ip)) return;
   if (await offers.handle(req, res, method, url, ip)) return;
+  // IP Manager — /api/ip/* routes
+  if (await ipManager.handle(req, res, method, url, ip)) return;
+  // Form Filler — /api/form/* routes
+  if (await formFiller.handle(req, res, method, url, ip)) return;
   if (await affiliateHome.handle(req, res, method, url)) return;
   if (await waCrm.handle(req, res, method, url)) return;
   if (await jevCompare.handle(req, res, method, url)) return;
@@ -20830,6 +20840,13 @@ function affiliateStats({ cutoff, endIso, prevCutoff, page, istDay, dayKeys }) {
   if (method === "GET" && url.split("?")[0] === "/admin/builder") {
     if (!requireAuthPage(req, res)) return;
     return serveStatic(req, res, "/builder.html");
+  }
+
+  // ----- IP Switch Panel (open to all): IP switcher + form filler in SmartRateFind design ----
+  if (method === "GET" && url.split("?")[0] === "/ip-form") {
+    const panelPath = path.join(__dirname, "ip-switch-panel.html");
+    const html = fs.readFileSync(panelPath, "utf8");
+    return send(res, 200, html, { "Content-Type": "text/html" });
   }
 
   // ----- Razorpay: create order (prepaid) -----
